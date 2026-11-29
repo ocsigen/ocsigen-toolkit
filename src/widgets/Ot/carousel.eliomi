@@ -235,7 +235,8 @@ val ribbon :
     parameter to [make].
     Optional parameter [size] is the number of elements visible at the same time
     in the carousel (return by function [make]).
-    Optional parameter [gap] is the default gap on the left, in pixels.
+    Optional parameter [initial_gap] (default [0]) is the default gap on the
+    left, in pixels.
     The last argument is the list of titles, for each carousel page,
     that will be included in [<li>] tags.
 
