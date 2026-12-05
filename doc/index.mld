@@ -11,7 +11,7 @@ Ocsigen Toolkit is part of the {{:https://ocsigen.org}Ocsigen project}.
 
 You can install Ocsigen Toolkit via OPAM:
 
-{[
+{@shell[
 opam install ocsigen-toolkit
 ]}
 
@@ -74,7 +74,7 @@ as a mechanism for composing different widgets.
 Most widgets need appropriate CSS to display properly. We provide
 default CSS files, normally installed in
 
-[~/.opam/${SWITCH}/share/ocsigen-toolkit/css/]
+[$(opam var share)/ocsigen-toolkit/css/]
 
 Ocsigen Start uses these files by default. If your application does
 not use Ocsigen Start, you will need to include the CSS manually.

@@ -27,7 +27,13 @@ val nodeready : #Dom.node Js.t -> unit Lwt.t
 
     {3 Example}
 
-    [let _ = nodeready node in Console.console##debug node]
+    {[
+      let open Lwt.Syntax in
+      Lwt.async (fun () ->
+          let* () = nodeready node in
+          Console.console##debug node;
+          Lwt.return_unit)
+    ]}
 
     {3 Known issues}
 
