@@ -2,25 +2,29 @@
 
 ### Tip widget
 
-This module implement a `display` function which actually display a tip (i.e. a box over the page content).
+This module implements a `display` function which displays a tip (i.e. a box over the page content).
 
-It appends an element (which is called here "the filter") to body. The filter is meant take the whole page space, in order to capture clicks to close the tip. The filter also contains another element, called the menu which is the container for content to be displayed.
+It appends an element (which is called here "the filter") to body. The filter is meant to take the whole page space, in order to capture clicks to close the tip. The filter contains another element, called the container, which holds the content to be displayed.
 
-`filter_a`: filter attributes default is ` a_class ["ot-drp-filter"] ` and will be overriden if you provide this argument.
+`container_a`: container attributes. The default is `[a_class ["ot-tip-container"]]`, and it is replaced if you provide this argument.
 
-`menu_a`: menu attributes default is ` [ a_class ["ot-drp-menu"] ] ` and will be overriden if you provide this argument.
+`filter_a`: filter attributes. The default is `[a_class ["ot-tip-filter"]]`, and it is replaced if you provide this argument.
 
-`position`: specify how the tip whould be positioned horizontally with respect to the `origin` element. By default, the tip is above the `origin` element when there is more space above than below the `origin` element and vice versa. When position is ``Forced_top` or ``Forced_bottom`, the tip is always above (resp. the below) the `origin` element. When position is ``Top` or ``Bottom`, the tip is above (resp. the below) the `origin` element unless the tip is off the screen and in this case the tip will be below (resp. the above) the `origin` element. When position is ``Ratio r`, the tip is below the `origin` element if the `origin` element is on the top `r` part of the screen otherwise the tip will be above the `origin` element.
+`position`: specify how the tip should be positioned vertically with respect to the `origin` element. By default (``Ratio 0.5`), the tip is above the `origin` element when there is more space above than below the `origin` element and vice versa. When position is ``Forced_top` or ``Forced_bottom`, the tip is always above (resp. below) the `origin` element. When position is ``Top` or ``Bottom`, the tip is above (resp. below) the `origin` element unless it does not fit there, in which case it is below (resp. above) the `origin` element. When position is ``Ratio r`, the tip is below the `origin` element if the `origin` element is in the top `r` part of the screen, otherwise it is above the `origin` element. With ``Top`, ``Bottom` and ``Ratio r`, a tip that fits only on one side of the `origin` element is put on that side, and a tip that fits on neither side is put at the top of the screen.
 
-`side`: specify how the tip whould be positioned vertically with respect to the `origin` element. By default, the tip is centered; if it would not fit on screen, its right hand side or left hand side is aligned with the middle of the `origin` element. When side is ``Left` or ``Right`, the tip and the `origin` element are aligned on the right (resp. the left).
+`side`: specify how the tip should be positioned horizontally with respect to the `origin` element. By default, the tip is centered; if it would not fit on screen, its right hand side or left hand side is aligned with the middle of the `origin` element. When side is ``Left` or ``Right`, the tip and the `origin` element are aligned on the right (resp. the left).
 
 `origin` is the element from which the tip is supposed to pop out.
 
-`onopen filter menu side` is called after the filter is append to body.
+`onopen filter container` is called after the filter is appended to body.
 
-`onclose filter menu side` is called after the tip has been closed.
+`onclose filter container` is called after the tip has been closed.
 
-`content` is the function generating the main content. It takes the function to close the tip as parameter
+`content` is the function generating the main content. It takes the function to close the tip as parameter.
+
+The tip is also closed when the user clicks anywhere, including inside the tip, or scrolls the document.
+
+`display` returns the filter and the function that closes the tip.
 
 ```ocaml
 val display : 

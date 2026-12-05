@@ -42,6 +42,7 @@
     <p data-wodoc-page="ocsigenserver"><a href="/ocsigenserver/">Server</a></p>
     <p data-wodoc-page="lwt"><a href="/lwt/">Lwt</a></p>
     <p data-wodoc-page="tyxml"><a href="/tyxml/">Tyxml</a></p>
+    <p data-wodoc-page="ocsigen-toolkit" class="current"><a href="/ocsigen-toolkit/">Toolkit</a></p>
     <p data-wodoc-page="ocsigen-start"><a href="/ocsigen-start/">Start</a></p>
   </div>
 
@@ -214,7 +215,11 @@
 <p><a href="../../../ocsigen-toolkit.server/Ot/Nodeready/index.html">See this page in the Server API</a>.</p>
 </div>
 <header class="odoc-preamble"><h1>Module <code><span>Ot.Nodeready</span></code></h1></header>
-        <div class="odoc-content"><div class="odoc-spec"><div class="spec value anchored" id="val-nodeready"><code><span><span class="keyword">val</span> nodeready : <span><span><a href="../../../../../js_of_ocaml/dev/js_of_ocaml/Js_of_ocaml/Dom/class-type-node/index.html">Js_of_ocaml.Dom.node</a> <a href="../../../../../js_of_ocaml/dev/js_of_ocaml/Js_of_ocaml/Js/index.html#type-t">Js_of_ocaml.Js.t</a></span> <span class="arrow">&#45;&gt;</span></span> <span>unit <a href="https://ocaml.org/p/lwt/6.1.3/doc/Lwt/index.html#type-t">Lwt.t</a></span></span></code></div><div class="spec-doc"><p>Wait for a node to be inserted in the DOM.</p><p>Example</p><p><code>let _ = nodeready node in Console.console##debug node</code></p><p>Known issues</p><p>If the node is never added to the DOM, the promise is fulfilled when the page it was created for dies (see <code>Eliom.Client.Page_status</code>), and the code waiting for it then runs on a node that is not in the DOM. Until then, the node is kept in memory. A page whose DOM is kept in the history (<code>Eliom.Client.push_history_dom</code>), or whose generation was abandoned, may never die. Also, note that nodeready is fired only once: if the node is removed and added again, call it again.</p></div></div></div>
+        <div class="odoc-content"><div class="odoc-spec"><div class="spec value anchored" id="val-nodeready"><code><span><span class="keyword">val</span> nodeready : <span><span><a href="../../../../../js_of_ocaml/dev/js_of_ocaml/Js_of_ocaml/Dom/class-type-node/index.html">Js_of_ocaml.Dom.node</a> <a href="../../../../../js_of_ocaml/dev/js_of_ocaml/Js_of_ocaml/Js/index.html#type-t">Js_of_ocaml.Js.t</a></span> <span class="arrow">&#45;&gt;</span></span> <span>unit <a href="../../../../../lwt/dev/lwt/Lwt/index.html#type-t">Lwt.t</a></span></span></code></div><div class="spec-doc"><p>Wait for a node to be inserted in the DOM.</p><p>Example</p><pre class="language-ocaml"><code>  let open Lwt.Syntax in
+  Lwt.async (fun () -&gt;
+      let* () = nodeready node in
+      Console.console##debug node;
+      Lwt.return_unit)</code></pre><p>Known issues</p><p>If the node is never added to the DOM, the promise is fulfilled when the page it was created for dies (see <code>Eliom.Client.Page_status</code>), and the code waiting for it then runs on a node that is not in the DOM. Until then, the node is kept in memory. A page whose DOM is kept in the history (<code>Eliom.Client.push_history_dom</code>), or whose generation was abandoned, may never die. Also, note that nodeready is fired only once: if the node is removed and added again, call it again.</p></div></div></div>
       </article>
     </div>
   </div>

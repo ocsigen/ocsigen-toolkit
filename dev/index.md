@@ -8,7 +8,7 @@ Ocsigen Toolkit is part of the [Ocsigen project](https://ocsigen.org).
 
 You can install Ocsigen Toolkit via OPAM:
 
-```ocaml
+```shell
 opam install ocsigen-toolkit
 ```
 Add `ocsigen-toolkit.server` and `ocsigen-toolkit.client` to the libraries of the server and client parts of your application.
@@ -33,7 +33,7 @@ The widgets generally follow a reactive programming style. We use [`Eliom.Shared
 
 Most widgets need appropriate CSS to display properly. We provide default CSS files, normally installed in
 
-`~/.opam/${SWITCH}/share/ocsigen-toolkit/css/`
+`$(opam var share)/ocsigen-toolkit/css/`
 
 Ocsigen Start uses these files by default. If your application does not use Ocsigen Start, you will need to include the CSS manually.
 

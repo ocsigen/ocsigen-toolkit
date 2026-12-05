@@ -142,7 +142,7 @@ val ribbon :
   [< Html_types.li_content_fun ] Eliom.Content.Html.elt list list ->
   [> `Div ] Eliom.Content.Html.elt
 ```
-Menu (or tabs) for carousel. Current page has class `"active"`. `pos` is a signal corresponding to current position. `change` is a function to change position of carousel. This is usually the function to trigger the event given as parameter to `make`. Optional parameter `size` is the number of elements visible at the same time in the carousel (return by function `make`). Optional parameter `gap` is the default gap on the left, in pixels. The last argument is the list of titles, for each carousel page, that will be included in `<li>` tags.
+Menu (or tabs) for carousel. Current page has class `"active"`. `pos` is a signal corresponding to current position. `change` is a function to change position of carousel. This is usually the function to trigger the event given as parameter to `make`. Optional parameter `size` is the number of elements visible at the same time in the carousel (return by function `make`). Optional parameter `initial_gap` (default `0`) is the default gap on the left, in pixels. The last argument is the list of titles, for each carousel page, that will be included in `<li>` tags.
 
 If `cursor` is present, an element is added below the ribbon to visualize the current position. It corresponds to the float signal returned by `make`.
 
