@@ -210,14 +210,8 @@ let%client disable_transition elt =
   Manip.Class.add elt "notransition";
   Lwt_js_events.request_animation_frame ()
 
-let%client enable_transition ?duration elt =
-  ( match duration with
-  | None -> ()
-  | Some duration ->
-      let elt' = To_dom.of_element elt in
-      (Js.Unsafe.coerce elt'##.style)##.transitionDuration
-      := Js.string (Printf.sprintf "%.2fs" duration)
-  );
+let%client enable_transition ~duration elt =
+  (To_dom.of_element elt)##.style##.transitionDuration := duration;
   Manip.Class.remove elt "notransition";
   Lwt_js_events.request_animation_frame ()
 
@@ -233,7 +227,7 @@ let%client bind
     elt =
   let open Lwt_js_events in
   let elt' = To_dom.of_element elt in
-  let defaultduration = (Js.Unsafe.coerce elt'##.style)##.transitionDuration in
+  let defaultduration = elt'##.style##.transitionDuration in
   let handle' = To_dom.of_element handle in
   let vert = side = `Top || side = `Bottom in
   let sign = match side with `Top | `Left -> -1. | _ -> 1. in
@@ -251,10 +245,14 @@ let%client bind
     currentstop := stop;
     let duration =
       if is_attractor
-      then None
-      else Some Float.(pow (inertia_parameter2 *. abs speed) inertia_parameter3)
+      then defaultduration
+      else
+        Js.string
+          (Printf.sprintf "%.2fs"
+             Float.(pow (inertia_parameter2 *. abs speed) inertia_parameter3)
+          )
     in
-    let* () = enable_transition ?duration elt in
+    let* () = enable_transition ~duration elt in
     elt'##.style##.transform := make_stop elt side stop;
     set_before_signal stop;
     Lwt.async (fun () ->
@@ -365,11 +363,11 @@ let%client bind
     (* To allow the user to stop the transition at the current position *)
     (* FIXME: This doesn't work too well when an adress bar appears while swiping *)
     set_tongue_position (truncate !startsize);
+    elt'##.style##.transitionDuration := defaultduration;
     let a = touchmoves elt' ontouchmove in
     let b = touchend elt' >>= ontouchend in
     let c = touchcancel elt' >>= ontouchcancel in
     let* () = disable_transition elt in
-    (Js.Unsafe.coerce elt'##.style)##.transitionDuration := defaultduration;
     Lwt.pick [a; b; c]
   in
   Lwt.async (fun () -> touchstarts handle' ontouchstart);
