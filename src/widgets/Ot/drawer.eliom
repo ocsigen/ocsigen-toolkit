@@ -241,7 +241,7 @@ let%shared drawer
                         | `Bottom -> "translateY(calc(-100% + "
                         | `Left -> "translateX(calc(100% + "
                         )
-                      |> (fun t -> Printf.sprintf "%s%.2fdpx" t delta)
+                      |> (fun t -> Printf.sprintf "%s%.2fpx))" t delta)
                       |> Js.string
                     in
                     (Js.Unsafe.coerce dr##.style)##.transform := s;
