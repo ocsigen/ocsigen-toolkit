@@ -377,9 +377,10 @@ let%shared make
                       let pos = Eliom.Shared.React.S.value pos_signal in
                       ~%swipe_pos_set (-.delta /. float width_element);
                       let s =
-                        ~%make_transform ~vertical
-                          ~delta:(int_of_float (delta +. 0.5))
-                          pos
+                        Js.string
+                        @@ ~%make_transform ~vertical
+                             ~delta:(int_of_float (delta +. 0.5))
+                             pos
                       in
                       (Js.Unsafe.coerce d2'##.style)##.transform := s;
                       (Js.Unsafe.coerce d2'##.style)##.webkitTransform := s
