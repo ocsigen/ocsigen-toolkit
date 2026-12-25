@@ -309,30 +309,16 @@ let%shared drawer
             then (
               Dom.preventDefault ev;
               Dom_html.stopPropagation ev;
-              let move = ref 0. in
-              if
-                ~%position = `Top && top <= 0.
-                &&
-                ( move := top;
-                  true
-                )
-                || ~%position = `Right && left >= 0.
-                   &&
-                   ( move := left;
-                     true
-                   )
-                || ~%position = `Bottom && top >= 0.
-                   &&
-                   ( move := top;
-                     true
-                   )
-                || ~%position = `Left && left <= 0.
-                   &&
-                   ( move := left;
-                     true
-                   )
-              then perform_animation (`Move !move)
-              else Lwt.return_unit
+              (* If the finger goes back past its start point, the drawer stays
+                 open *)
+              let move =
+                match ~%position with
+                | `Top -> min top 0.
+                | `Right -> max left 0.
+                | `Bottom -> max top 0.
+                | `Left -> min left 0.
+              in
+              perform_animation (`Move move)
             )
             else Lwt.return_unit
           in
