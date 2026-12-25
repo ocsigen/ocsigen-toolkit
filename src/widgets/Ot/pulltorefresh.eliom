@@ -59,15 +59,17 @@ module Make (Conf : CONF) = struct
     );
     Lwt.return_unit
 
+  let set_position y =
+    js_container##.style##.transform
+    := Js.string (Printf.sprintf "translateY(%.2fpx)" y)
+
   let touchmove_handler_ ev =
     Dom.preventDefault ev;
-    let translateY = !distance in
     joinRefreshFlag := true;
     if !distance > dragThreshold
     then Conf.set_state @@ Some Ready
     else Conf.set_state @@ Some Pulling;
-    js_container##.style##.transform
-    := Js.string ("translateY(" ^ string_of_float translateY ^ "px)")
+    set_position !distance
 
   let touchmove_handler ev _ =
     scroll_handler ();
@@ -103,9 +105,7 @@ module Make (Conf : CONF) = struct
   let refresh () =
     Conf.set_state @@ Some Loading;
     Manip.Class.add container "ot-pull-refresh-transition-on";
-    js_container##.style##.transform
-    := Js.string
-         ("translateY(" ^ (string_of_float @@ Conf.dragThreshold) ^ "px)");
+    set_position dragThreshold;
     refreshFlag := true;
     Lwt.async (fun () ->
         let* b =
@@ -123,8 +123,7 @@ module Make (Conf : CONF) = struct
             (Dom_html.window##setTimeout
                (Js.wrap_callback (fun () ->
                     Conf.set_state @@ Some Succeeded;
-                    js_container##.style##.transform
-                    := Js.string "translateY(0)";
+                    set_position 0.;
                     refreshFlag := false
                 )
                )
@@ -135,7 +134,7 @@ module Make (Conf : CONF) = struct
         else (
           (*if page refresh fails*)
           Conf.set_state @@ Some Failed;
-          js_container##.style##.transform := Js.string "translateY(0)";
+          set_position 0.;
           ignore
             (Dom_html.window##setTimeout
                (Js.wrap_callback (fun () -> refreshFlag := false))
@@ -151,7 +150,7 @@ module Make (Conf : CONF) = struct
     if !joinRefreshFlag
     then (
       Manip.Class.add container "ot-pull-refresh-transition-on";
-      js_container##.style##.transform := Js.string "translateY(0)";
+      set_position 0.;
       ignore
         (Dom_html.window##setTimeout
            (Js.wrap_callback (fun () -> refreshFlag := false))

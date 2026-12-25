@@ -12,6 +12,8 @@
 * Ot.Carousel, Ot.Swipe: fix touch swipes with wasm_of_ocaml.
 * Ot.Lib: new function at_move_end (with moves, new_move and interrupt_move), to
   do something at the end of a CSS transition.
+* Ot.Pulltorefresh: during the refresh, the container goes to the threshold.
+  The position was invalid CSS (80.px) for round numbers.
 
 ===== 5.0.0 (2026-11-26) =====
 * Module namespace modernization
