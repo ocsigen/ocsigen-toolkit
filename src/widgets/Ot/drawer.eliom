@@ -244,10 +244,10 @@ let%shared drawer
                       |> (fun t -> Printf.sprintf "%s%.2fpx))" t delta)
                       |> Js.string
                     in
-                    (Js.Unsafe.coerce dr##.style)##.transform := s;
+                    dr##.style##.transform := s;
                     (Js.Unsafe.coerce dr##.style)##.webkitTransform := s
                 | `Close ->
-                    (Js.Unsafe.coerce dr##.style)##.transform := Js.string "";
+                    dr##.style##.transform := Js.string "";
                     (Js.Unsafe.coerce dr##.style)##.webkitTransform
                     := Js.string "";
                     Lwt.async (fun () ->
@@ -257,7 +257,7 @@ let%shared drawer
                     );
                     cl ()
                 | `Open ->
-                    (Js.Unsafe.coerce dr##.style)##.transform := Js.string "";
+                    dr##.style##.transform := Js.string "";
                     (Js.Unsafe.coerce dr##.style)##.webkitTransform
                     := Js.string "";
                     Lwt.async (fun () ->
@@ -266,7 +266,7 @@ let%shared drawer
                         Lwt.return_unit
                     )
                 | `Abort ->
-                    (Js.Unsafe.coerce dr##.style)##.transform := Js.string "";
+                    dr##.style##.transform := Js.string "";
                     (Js.Unsafe.coerce dr##.style)##.webkitTransform
                     := Js.string "";
                     Manip.Class.remove ~%bckgrnd "ot-swiping"
@@ -301,7 +301,7 @@ let%shared drawer
                 else (
                   (* We decide to take the event *)
                   Manip.Class.add ~%bckgrnd "ot-swiping";
-                  (Js.Unsafe.coerce dr##.style)##.transition
+                  dr##.style##.transition
                   := Js.string "-webkit-transform 0s, transform 0s";
                   In_progress
                 );
@@ -326,7 +326,7 @@ let%shared drawer
             if !status = In_progress
             then (
               status := Stopped;
-              (Js.Unsafe.coerce dr##.style)##.transition
+              dr##.style##.transition
               := Js.string "-webkit-transform .35s, transform .35s";
               let width = dr##.offsetWidth in
               let deltaX = clX ev -. !startx in

@@ -33,10 +33,10 @@ let%client clY ev =
 
 let%client add_transition transition_duration =
   let s = Js.string (Printf.sprintf "%.2fs" transition_duration) in
-  fun elt -> (Js.Unsafe.coerce elt##.style)##.transitionDuration := s
+  fun elt -> elt##.style##.transitionDuration := s
 
 let%client remove_transition elt =
-  (Js.Unsafe.coerce elt##.style)##.transitionDuration := Js.string "0s"
+  elt##.style##.transitionDuration := Js.string "0s"
 
 type%client status = Stopped | Start | Below | Above | Aborted | In_progress
 
