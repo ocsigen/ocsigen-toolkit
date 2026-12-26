@@ -22,6 +22,7 @@
   at the end of the swipe.
 * Ot.Drawer: a swipe closes a top or bottom drawer from 30% of its height, not
   of its width.
+* Ot.Carousel, Ot.Swipe: negative positions were one pixel off during a swipe.
 
 ===== 5.0.0 (2026-11-26) =====
 * Module namespace modernization

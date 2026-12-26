@@ -124,7 +124,9 @@ let%shared bind
           if !status <> Start
           then (
             add_transition ~%transition_duration elt';
-            let left = ~%compute_final_pos ev (truncate (clX ev -. !startx)) in
+            let left =
+              ~%compute_final_pos ev Float.(to_int (round (clX ev -. !startx)))
+            in
             elt'##.style##.left := px_of_int left;
             Option.iter (fun f -> f ev left) ~%onend;
             Lwt.async (fun () ->
@@ -145,6 +147,7 @@ let%shared bind
         in
         let onpan ev _ =
           let left = clX ev -. !startx in
+          let pos = Float.(to_int (round left)) in
           let do_pan left = elt'##.style##.left := px_of_int left in
           if !status = Start
           then
@@ -156,7 +159,7 @@ let%shared bind
                 (* We decide to take the event *)
                 Manip.Class.add elt "ot-swiping";
                 remove_transition elt';
-                Option.iter (fun f -> f ev (truncate left)) ~%onstart;
+                Option.iter (fun f -> f ev pos) ~%onstart;
                 (* We send a touchcancel to the parent (who received the start) *)
                 dispatch_event ~ev elt' "touchcancel" (clX ev) (clY ev);
                 In_progress
@@ -196,8 +199,8 @@ let%shared bind
             | _ ->
                 Dom_html.stopPropagation ev;
                 Dom.preventDefault ev;
-                Option.iter (fun f -> f ev (truncate left)) ~%onmove;
-                do_pan (int_of_float (left +. 0.5));
+                Option.iter (fun f -> f ev pos) ~%onmove;
+                do_pan pos;
                 Lwt.return_unit
           )
           else
@@ -219,7 +222,7 @@ let%shared bind
                   (clY ev);
                 onpanstart0 ( (* restart_pos + !startx *) );
                 Dom_html.stopPropagation ev;
-                do_pan (int_of_float (left +. 0.5));
+                do_pan pos;
                 Lwt.return_unit
             | None -> (* We propagate *) Lwt.return_unit
         in

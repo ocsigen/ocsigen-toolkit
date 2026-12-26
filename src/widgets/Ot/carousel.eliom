@@ -378,7 +378,7 @@ let%shared make
                       let s =
                         Js.string
                         @@ ~%make_transform ~vertical
-                             ~delta:(int_of_float (delta +. 0.5))
+                             ~delta:Float.(to_int (round delta))
                              pos
                       in
                       d2'##.style##.transform := s;
@@ -490,11 +490,12 @@ let%shared make
           in
           let pos = Eliom.Shared.React.S.value pos_signal in
           let delta =
-            int_of_float
-              (delta
-              +. (speed *. ~%transition_duration *. ~%inertia /. 2.)
-              +. 0.5
-              )
+            Float.(
+              to_int
+                (round
+                   (delta +. (speed *. ~%transition_duration *. ~%inertia /. 2.))
+                )
+            )
           in
           let rem = delta mod width in
           let nbpages =
@@ -949,12 +950,14 @@ let%shared ribbon
                                lastselectedelt##.offsetLeft
                                + lastselectedelt##.offsetWidth
                                - firstselectedelt##.offsetLeft
-                               + truncate (offset_right -. offset_left +. 0.5)
+                               + Float.(
+                                   to_int (round (offset_right -. offset_left))
+                                 )
                              in
                              let transform =
                                Js.string
                                  (Printf.sprintf "translateX(%dpx)"
-                                    (left + truncate (offset_left +. 0.5))
+                                    (left + Float.(to_int (round offset_left)))
                                  )
                              in
                              let width =
