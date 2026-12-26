@@ -383,11 +383,17 @@ let%client bind
     (* FIXME: This doesn't work too well when an adress bar appears while swiping *)
     set_tongue_position (truncate !startsize);
     elt'##.style##.transitionDuration := defaultduration;
-    let a = touchmoves elt' ontouchmove in
-    let b = touchend elt' >>= ontouchend in
-    let c = touchcancel elt' >>= ontouchcancel in
+    let following = touchmoves elt' ontouchmove in
+    let release =
+      Lwt.pick
+        [ Lwt.map (fun ev () -> ontouchend ev) (touchend elt')
+        ; Lwt.map (fun ev () -> ontouchcancel ev) (touchcancel elt')
+        ]
+    in
     let* () = disable_transition elt in
-    Lwt.pick [a; b; c]
+    let* release = release in
+    (* Another finger can still be on the tongue *)
+    Lwt.cancel following; release ()
   in
   Lwt.async (fun () -> touchstarts handle' ontouchstart);
   match update with
