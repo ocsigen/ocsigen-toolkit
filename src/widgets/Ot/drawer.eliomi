@@ -53,8 +53,11 @@ val drawer :
     If [swipe] is true (default), the user can swipe to open or close the
     drawer.
 
-    If present, function [onclose] is called just after the drawer is closed,
-    and function [onopen] just before it starts opening.
+    If present, function [onclose] is called just after the drawer is closed (not
+    if it is opened again before), and function [onopen] just before it starts
+    opening. The end of the closing is the end of the CSS transition of property
+    [transform] of the drawer: keep it if you write your own style. With another
+    property, [onclose] is called at the beginning of the closing.
 
     [wrap_close] and [wrap_open] can be used to customize calls to [close] and
     [open_] functions when the drawer closing or opening is triggered. For

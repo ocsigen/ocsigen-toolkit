@@ -119,6 +119,7 @@ let%shared drawer
     [%client Lwt.wait ()]
   in
   let touch_thread = [%client (ref Lwt.return_unit : unit Lwt.t ref)] in
+  let abort_swipe = [%client (ref (fun () -> ()) : (unit -> unit) ref)] in
   let reset_scroll_pos =
     [%client
       ( fun () ->
@@ -134,19 +135,31 @@ let%shared drawer
   let stop_open =
     [%client (snd ~%stop_open_event : ?step:React.step -> unit -> unit)]
   in
+  (* [after_move f] calls [f] at the end of the move just started, unless the
+     drawer is opened or closed again before *)
+  let after_move =
+    [%client
+      ( let moves = Lib.moves ~property:"transform" (To_dom.of_element ~%d) in
+        fun f -> Lib.at_move_end (Lib.new_move moves) f
+        : (unit -> unit) -> unit
+      )]
+  in
   let close =
     [%client
       ( fun () ->
-          ~%stop_open ();
-          remove_class ~%bckgrnd "open";
-          ~%reset_scroll_pos ();
-          add_class ~%bckgrnd "closing";
-          Lwt.cancel !(~%touch_thread);
-          Lwt_js_events.async (fun () ->
-              let* _ = Lwt_js_events.transitionend (To_dom.of_element ~%d) in
-              remove_class ~%bckgrnd "closing";
-              Option.iter (fun f -> f ()) ~%onclose;
-              Lwt.return_unit
+          if Manip.Class.contain ~%bckgrnd "ot-dr-open"
+          then (
+            ~%stop_open ();
+            !(~%abort_swipe) ();
+            remove_class ~%bckgrnd "open";
+            remove_class ~%bckgrnd "opening";
+            ~%reset_scroll_pos ();
+            add_class ~%bckgrnd "closing";
+            Lwt.cancel !(~%touch_thread);
+            ~%after_move (fun () ->
+                remove_class ~%bckgrnd "closing";
+                Option.iter (fun f -> f ()) ~%onclose
+            )
           )
         : unit -> unit
       )]
@@ -160,6 +173,7 @@ let%shared drawer
           Option.iter (fun f -> f ()) ~%onopen;
           Dom_html.document##.body##.style##.top
           := Js.string (Printf.sprintf "%.2fpx" (-. !(~%scroll_pos)));
+          remove_class ~%bckgrnd "closing";
           add_class ~%bckgrnd "opening";
           Lwt.cancel !(~%touch_thread);
           Lwt.async (fun () ->
@@ -170,11 +184,7 @@ let%shared drawer
           Eliom.Client.Page_status.onactive ~stop:(fst ~%stop_open_event)
             (fun () -> html_ManipClass_add "ot-drawer-open"
           );
-          Lwt_js_events.async (fun () ->
-              let* _ = Lwt_js_events.transitionend (To_dom.of_element ~%d) in
-              remove_class ~%bckgrnd "opening";
-              Lwt.return_unit
-          )
+          ~%after_move (fun () -> remove_class ~%bckgrnd "opening")
         : unit -> unit
       )]
   in
@@ -220,6 +230,32 @@ let%shared drawer
           let cl = ~%close in
           let animation_frame_requested = ref false in
           let action = ref (`Move 0.) in
+          let status = ref Stopped in
+          let set_transform s =
+            let s = Js.string s in
+            dr##.style##.transform := s;
+            (Js.Unsafe.coerce dr##.style)##.webkitTransform := s
+          in
+          let swipes = Lib.moves ~property:"transform" dr in
+          let end_swipe () =
+            Lib.at_move_end (Lib.new_move swipes) (fun () ->
+                dr##.style##.transition := Js.string "";
+                Manip.Class.remove ~%bckgrnd "ot-swiping"
+            )
+          in
+          (* When the program closes the drawer during a swipe *)
+          (~%abort_swipe :=
+             fun () ->
+               if !status <> Stopped || !animation_frame_requested
+               then (
+                 status := Aborted;
+                 (* Replaces the move that may be waiting for the next frame *)
+                 action := `Open;
+                 dr##.style##.transition := Js.string "";
+                 set_transform "";
+                 Manip.Class.remove ~%bckgrnd "ot-swiping"
+               )
+          );
           let perform_animation a =
             if !action = `Close && a = `Open
             then
@@ -234,42 +270,16 @@ let%shared drawer
                 animation_frame_requested := false;
                 ( match !action with
                 | `Move delta ->
-                    let s =
-                      ( match ~%position with
-                        | `Top -> "translateY(calc(100% + "
-                        | `Right -> "translateX(calc(-100% + "
-                        | `Bottom -> "translateY(calc(-100% + "
-                        | `Left -> "translateX(calc(100% + "
-                        )
-                      |> (fun t -> Printf.sprintf "%s%.2fpx))" t delta)
-                      |> Js.string
-                    in
-                    dr##.style##.transform := s;
-                    (Js.Unsafe.coerce dr##.style)##.webkitTransform := s
-                | `Close ->
-                    dr##.style##.transform := Js.string "";
-                    (Js.Unsafe.coerce dr##.style)##.webkitTransform
-                    := Js.string "";
-                    Lwt.async (fun () ->
-                        let* _ = Lwt_js_events.transitionend dr in
-                        Manip.Class.remove ~%bckgrnd "ot-swiping";
-                        Lwt.return_unit
-                    );
-                    cl ()
-                | `Open ->
-                    dr##.style##.transform := Js.string "";
-                    (Js.Unsafe.coerce dr##.style)##.webkitTransform
-                    := Js.string "";
-                    Lwt.async (fun () ->
-                        let* _ = Lwt_js_events.transitionend dr in
-                        Manip.Class.remove ~%bckgrnd "ot-swiping";
-                        Lwt.return_unit
-                    )
-                | `Abort ->
-                    dr##.style##.transform := Js.string "";
-                    (Js.Unsafe.coerce dr##.style)##.webkitTransform
-                    := Js.string "";
-                    Manip.Class.remove ~%bckgrnd "ot-swiping"
+                    ( match ~%position with
+                      | `Top -> "translateY(calc(100% + "
+                      | `Right -> "translateX(calc(-100% + "
+                      | `Bottom -> "translateY(calc(-100% + "
+                      | `Left -> "translateX(calc(100% + "
+                      )
+                    |> (fun t -> Printf.sprintf "%s%.2fpx))" t delta)
+                    |> set_transform
+                | `Close -> set_transform ""; cl (); end_swipe ()
+                | `Open -> set_transform ""; end_swipe ()
                 );
                 Lwt.return_unit
               )
@@ -279,7 +289,6 @@ let%shared drawer
           (* let hammer = Hammer.make_hammer bckgrnd in *)
           let startx = ref 0. (* position when touch starts *) in
           let starty = ref 0. (* position when touch starts *) in
-          let status = ref Stopped in
           let onpan ev _ =
             let left = clX ev -. !startx in
             let top = clY ev -. !starty in
@@ -300,6 +309,7 @@ let%shared drawer
                 then !status
                 else (
                   (* We decide to take the event *)
+                  Lib.interrupt_move swipes;
                   Manip.Class.add ~%bckgrnd "ot-swiping";
                   dr##.style##.transition
                   := Js.string "-webkit-transform 0s, transform 0s";
@@ -337,12 +347,6 @@ let%shared drawer
                 || (~%position = `Bottom && deltaY > 0.3 *. float width)
                 || (~%position = `Left && deltaX < -0.3 *. float width)
               then perform_animation `Close
-              else if
-                (~%position = `Top && deltaY >= 0.)
-                || (~%position = `Right && deltaX <= 0.)
-                || (~%position = `Bottom && deltaY <= 0.)
-                || (~%position = `Left && deltaX >= 0.)
-              then perform_animation `Abort
               else perform_animation `Open
             )
             else (

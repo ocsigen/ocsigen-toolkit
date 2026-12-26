@@ -14,6 +14,12 @@
   do something at the end of a CSS transition.
 * Ot.Pulltorefresh: during the refresh, the container goes to the threshold.
   The position was invalid CSS (80.px) for round numbers.
+* Ot.Drawer: closing a closed drawer does nothing: the background stayed over
+  the page. onclose is always called after a closing, unless the drawer is
+  opened again before its end. If your style sheet does not animate transform,
+  it is called at the beginning.
+* Ot.Drawer: class ot-swiping and the transition of a swipe are always removed
+  at the end of the swipe.
 
 ===== 5.0.0 (2026-11-26) =====
 * Module namespace modernization
