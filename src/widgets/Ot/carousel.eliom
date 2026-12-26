@@ -346,54 +346,50 @@ let%shared make
         );
         let perform_animation a =
           ~%set_nb_visible_elements (comp_nb_visible_elements ());
-          if not (React.S.value ~%disabled)
-          then (
-            match !action, a with
-            | `Change _, _ ->
-                (* We received both a panend and a swipe.
+          match !action, a with
+          | `Change _, _ ->
+              (* We received both a panend and a swipe.
              The panend can be a `Goback and the swipe a `Change.
              We ignore the `Goback. *)
+              Lwt.return_unit
+          | _ ->
+              action := a;
+              if not !animation_frame_requested
+              then (
+                animation_frame_requested := true;
+                let* () = Lwt_js_events.request_animation_frame () in
+                animation_frame_requested := false;
+                ( match !action with
+                | `Move (delta, width_element) ->
+                    let delta =
+                      if ~%allow_overswipe
+                      then delta
+                      else
+                        let global_delta =
+                          React.S.value ~%pos_signal * width_element
+                        in
+                        let m = (-width_element * maxi ()) + global_delta in
+                        min (float global_delta) (max delta (float m))
+                    in
+                    let pos = Eliom.Shared.React.S.value pos_signal in
+                    ~%swipe_pos_set (-.delta /. float width_element);
+                    let s =
+                      Js.string
+                      @@ ~%make_transform ~vertical
+                           ~delta:Float.(to_int (round delta))
+                           pos
+                    in
+                    d2'##.style##.transform := s;
+                    (Js.Unsafe.coerce d2'##.style)##.webkitTransform := s
+                | `Goback position | `Change position ->
+                    Manip.Class.add ~%d2 ot_swiping;
+                    set_top_margin ();
+                    action := `Move (0., 0);
+                    set_position ~transitionend:unset_top_margin position
+                );
                 Lwt.return_unit
-            | _ ->
-                action := a;
-                if not !animation_frame_requested
-                then (
-                  animation_frame_requested := true;
-                  let* () = Lwt_js_events.request_animation_frame () in
-                  animation_frame_requested := false;
-                  ( match !action with
-                  | `Move (delta, width_element) ->
-                      let delta =
-                        if ~%allow_overswipe
-                        then delta
-                        else
-                          let global_delta =
-                            React.S.value ~%pos_signal * width_element
-                          in
-                          let m = (-width_element * maxi ()) + global_delta in
-                          min (float global_delta) (max delta (float m))
-                      in
-                      let pos = Eliom.Shared.React.S.value pos_signal in
-                      ~%swipe_pos_set (-.delta /. float width_element);
-                      let s =
-                        Js.string
-                        @@ ~%make_transform ~vertical
-                             ~delta:Float.(to_int (round delta))
-                             pos
-                      in
-                      d2'##.style##.transform := s;
-                      (Js.Unsafe.coerce d2'##.style)##.webkitTransform := s
-                  | `Goback position | `Change position ->
-                      Manip.Class.add ~%d2 ot_swiping;
-                      set_top_margin ();
-                      action := `Move (0., 0);
-                      set_position ~transitionend:unset_top_margin position
-                  );
-                  Lwt.return_unit
-                )
-                else Lwt.return_unit
-          )
-          else Lwt.return_unit
+              )
+              else Lwt.return_unit
         in
         let status = ref Stopped in
         let compute_speed prev_speed prev_delta prev_timestamp delta =
@@ -534,7 +530,8 @@ let%shared make
         then (
           Lwt.async (fun () ->
               Lwt_js_events.touchstarts d (fun ev _ ->
-                  status := Start (clX ev, clY ev, now ());
+                  if not (React.S.value ~%disabled)
+                  then status := Start (clX ev, clY ev, now ());
                   Lwt.return_unit
               )
           );
@@ -575,7 +572,10 @@ let%shared make
                             then perform_animation (`Change (curpos - 1))
                             else Lwt.return_unit
                       )
-                      update
+                      (React.E.filter
+                         (fun _ -> not (React.S.value ~%disabled))
+                         update
+                      )
                    )
              )
              ~%update

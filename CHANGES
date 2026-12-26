@@ -28,6 +28,8 @@
   onend, for a touch that did not move the element (vertical scrolling).
 * Ot.Swipe: class ot-swiping is removed even if no transition runs at the end
   of the swipe.
+* Ot.Carousel: a swipe on a disabled carousel does nothing: class ot-swiping
+  stayed. A swipe that began before the carousel is disabled ends normally.
 
 ===== 5.0.0 (2026-11-26) =====
 * Module namespace modernization
