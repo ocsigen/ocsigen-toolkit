@@ -120,7 +120,7 @@ val make :
     - the HTML element [elt],
     - the current position [pos] (as a react signal),
     - the current position [pos_post] which is updated after the tab change is
-      completed
+      completed (not if another change or a swipe replaces it before)
     - the number of fully visible elements [vis_elts].
       It is more than 1 if element
       width ([div.car2]) is set, in CSS, to a value smaller than carousel width

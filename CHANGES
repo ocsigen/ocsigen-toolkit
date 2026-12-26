@@ -30,6 +30,10 @@
   of the swipe.
 * Ot.Carousel: a swipe on a disabled carousel does nothing: class ot-swiping
   stayed. A swipe that began before the carousel is disabled ends normally.
+* Ot.Carousel: pos_post is updated even if no transition runs (element hidden,
+  transitions disabled), and only gets the position of the last move, when it
+  ends. The end of a transition inside a page does not count any more.
+* Ot.Carousel, Ot.Drawer and Ot.Swipe also need Element.getAnimations.
 
 ===== 5.0.0 (2026-11-26) =====
 * Module namespace modernization

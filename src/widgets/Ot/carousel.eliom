@@ -289,45 +289,34 @@ let%shared make
             dist
         in
         (********************** end *)
-        let set_position ?transitionend pos =
+        let status = ref Stopped in
+        let moves = Lib.moves ~property:"transform" d2' in
+        let set_position ?(at_end = ignore) pos =
+          let move = Lib.new_move moves in
           let pos = max 0 (min pos (maxi ())) in
-          let before =
-            Js.Optdef.case
-              (Js.Unsafe.coerce d2'##.style)##.transform
-              (fun () -> (Js.Unsafe.coerce d2'##.style)##.webkitTransform)
-              (fun e -> e)
-          and s =
+          let s =
             Js.string
             @@ (Eliom.Shared.Value.local ~%make_transform) ~vertical pos
           in
           d2'##.style##.transform := s;
           (Js.Unsafe.coerce d2'##.style)##.webkitTransform := s;
-          let move =
-            not
-              (Js.strict_equals before d2'##.style##.transform
-              || Js.strict_equals before
-                   (Js.Unsafe.coerce d2'##.style)##.webkitTransform
-              )
-          in
           let step = React.Step.create () in
           pos_set ~step pos;
           ~%swipe_pos_set ~step 0.;
           React.Step.execute step;
           set_active ();
-          Lwt.async (fun () ->
-              let* () =
-                if move
-                then
-                  let* _ = Lwt_js_events.transitionend d2' in
-                  Lwt.return_unit
-                else Lwt.return_unit
-              in
-              Option.iter (fun f -> f ()) transitionend;
-              Manip.Class.remove ~%d2 ot_swiping;
-              ~%pos_post_set pos;
-              (* Remove swiping after calling f,
-           because f will possibly change the scrolling position of the page *)
-              Lwt.return_unit
+          Lib.at_move_end move (fun () ->
+              at_end ();
+              ( match !status with
+              | Ongoing _ ->
+                  (* The position changed during a swipe, which goes on *)
+                  set_top_margin ()
+              | Start _ | Stopped ->
+                  (* After [at_end], which can change the scrolling position of
+                     the page *)
+                  Manip.Class.remove ~%d2 ot_swiping
+              );
+              ~%pos_post_set pos
           )
         in
         (*VVV I recompute the size everytime we touch the carousel
@@ -385,13 +374,12 @@ let%shared make
                     Manip.Class.add ~%d2 ot_swiping;
                     set_top_margin ();
                     action := `Move (0., 0);
-                    set_position ~transitionend:unset_top_margin position
+                    set_position ~at_end:unset_top_margin position
                 );
                 Lwt.return_unit
               )
               else Lwt.return_unit
         in
-        let status = ref Stopped in
         let compute_speed prev_speed prev_delta prev_timestamp delta =
           let timestamp = now () in
           let delta_t = timestamp -. prev_timestamp in
@@ -426,6 +414,7 @@ let%shared make
                 else if abs_float move > Swipe.threshold
                 then (
                   (* We decide to take the event *)
+                  Lib.interrupt_move moves;
                   (* We send a touchcancel to the parent
                   (which received the start) *)
                   Swipe.dispatch_event ~ev d2' "touchcancel" (clX ev) (clY ev);
