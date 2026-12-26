@@ -46,10 +46,10 @@ let%client clY = Swipe.clY
 
 let%client add_transition transition_duration =
   let s = Js.string (Printf.sprintf "%.2fs" transition_duration) in
-  fun elt -> (Js.Unsafe.coerce elt##.style)##.transitionDuration := s
+  fun elt -> elt##.style##.transitionDuration := s
 
 let%client remove_transition elt =
-  (Js.Unsafe.coerce elt##.style)##.transitionDuration := Js.string "0s"
+  elt##.style##.transitionDuration := Js.string "0s"
 
 let%shared default_make_transform ~vertical ?(delta = 0) pos =
   let p = -pos * 100 in
@@ -300,12 +300,11 @@ let%shared make
             Js.string
             @@ (Eliom.Shared.Value.local ~%make_transform) ~vertical pos
           in
-          (Js.Unsafe.coerce d2'##.style)##.transform := s;
+          d2'##.style##.transform := s;
           (Js.Unsafe.coerce d2'##.style)##.webkitTransform := s;
           let move =
             not
-              (Js.strict_equals before
-                 (Js.Unsafe.coerce d2'##.style)##.transform
+              (Js.strict_equals before d2'##.style##.transform
               || Js.strict_equals before
                    (Js.Unsafe.coerce d2'##.style)##.webkitTransform
               )
@@ -377,11 +376,12 @@ let%shared make
                       let pos = Eliom.Shared.React.S.value pos_signal in
                       ~%swipe_pos_set (-.delta /. float width_element);
                       let s =
-                        ~%make_transform ~vertical
-                          ~delta:(int_of_float (delta +. 0.5))
-                          pos
+                        Js.string
+                        @@ ~%make_transform ~vertical
+                             ~delta:(int_of_float (delta +. 0.5))
+                             pos
                       in
-                      (Js.Unsafe.coerce d2'##.style)##.transform := s;
+                      d2'##.style##.transform := s;
                       (Js.Unsafe.coerce d2'##.style)##.webkitTransform := s
                   | `Goback position | `Change position ->
                       Manip.Class.add ~%d2 ot_swiping;
@@ -963,7 +963,7 @@ let%shared ribbon
                              let style =
                                (To_dom.of_element cursor_elt)##.style
                              in
-                             (Js.Unsafe.coerce style)##.transform := transform;
+                             style##.transform := transform;
                              (Js.Unsafe.coerce style)##.webkitTransform
                              := transform;
                              style##.width := width

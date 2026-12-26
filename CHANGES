@@ -1,3 +1,16 @@
+===== dev =====
+* Ot.Tongue: stop_signal_after and px_signal_after are updated when the last
+  move ends, also if the tongue was already at its target. They get no value
+  for a move replaced by another one or interrupted by a swipe. This needs
+  Element.getAnimations in the browser (Chrome 84, Firefox 75, Safari 13.1).
+* Ot.Tongue: the duration of the inertia of a swipe is not used any more for
+  the next moves of the update event.
+* Ot.Tongue: the tongue always reaches its stop at the end of a swipe, even if
+  another finger is still moving on it.
+* Ot.Drawer: the drawer follows the finger during a swipe.
+* Ot.Drawer: a touch with two fingers does not block the next swipes any more.
+* Ot.Carousel, Ot.Swipe: fix touch swipes with wasm_of_ocaml.
+
 ===== 5.0.0 (2026-11-26) =====
 * Module namespace modernization
 ** Public modules are now accessed as Ot.Form, Ot.Carousel,
