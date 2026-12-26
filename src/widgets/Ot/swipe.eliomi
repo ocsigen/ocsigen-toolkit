@@ -19,6 +19,8 @@ val bind :
    [compute_final_pos] is a function that will compute the final position
    of the element w.r.t. the position where it has been released (in pixels).
    Use [(fun _ p -> p)] if you want it to stay where it was released.
+   The position it receives is between [min] and [max]. It is not called, nor
+   [onend], for a touch that did not move the element.
 
    Use [?min] and [?max] if you want to limit the move.
    If outside range, events will be propagated to parent

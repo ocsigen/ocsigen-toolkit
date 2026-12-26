@@ -120,22 +120,24 @@ let%shared bind
         let startx = ref 0. (* position when touch starts *) in
         let starty = ref 0. (* position when touch starts *) in
         let status = ref Stopped in
+        (* Set if the current touch moved the element *)
+        let position = ref None in
         let onpanend ev _ =
-          if !status <> Start
-          then (
-            add_transition ~%transition_duration elt';
-            let left =
-              ~%compute_final_pos ev Float.(to_int (round (clX ev -. !startx)))
-            in
-            elt'##.style##.left := px_of_int left;
-            Option.iter (fun f -> f ev left) ~%onend;
-            Lwt.async (fun () ->
-                let* _ = Lwt_js_events.transitionend elt' in
-                Manip.Class.remove elt "ot-swiping";
-                Lwt.return_unit
-            )
-          );
           status := Stopped;
+          Option.iter
+            (fun pos ->
+              position := None;
+              add_transition ~%transition_duration elt';
+              let left = ~%compute_final_pos ev pos in
+              elt'##.style##.left := px_of_int left;
+              Option.iter (fun f -> f ev left) ~%onend;
+              Lwt.async (fun () ->
+                  let* _ = Lwt_js_events.transitionend elt' in
+                  Manip.Class.remove elt "ot-swiping";
+                  Lwt.return_unit
+              )
+            )
+            !position;
           Lwt.return_unit
         in
         let onpanstart0 () = status := Start in
@@ -148,7 +150,10 @@ let%shared bind
         let onpan ev _ =
           let left = clX ev -. !startx in
           let pos = Float.(to_int (round left)) in
-          let do_pan left = elt'##.style##.left := px_of_int left in
+          let do_pan pos =
+            position := Some pos;
+            elt'##.style##.left := px_of_int pos
+          in
           if !status = Start
           then
             status :=

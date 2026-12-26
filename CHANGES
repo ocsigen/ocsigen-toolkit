@@ -23,6 +23,9 @@
 * Ot.Drawer: a swipe closes a top or bottom drawer from 30% of its height, not
   of its width.
 * Ot.Carousel, Ot.Swipe: negative positions were one pixel off during a swipe.
+* Ot.Swipe: compute_final_pos gets the real position of the element, between
+  min and max, and not the one of the finger. It is not called any more, nor
+  onend, for a touch that did not move the element (vertical scrolling).
 
 ===== 5.0.0 (2026-11-26) =====
 * Module namespace modernization
