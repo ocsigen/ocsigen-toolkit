@@ -338,14 +338,17 @@ let%shared drawer
               status := Stopped;
               dr##.style##.transition
               := Js.string "-webkit-transform .35s, transform .35s";
-              let width = dr##.offsetWidth in
               let deltaX = clX ev -. !startx in
               let deltaY = clY ev -. !starty in
-              if
-                (~%position = `Top && deltaY < -0.3 *. float width)
-                || (~%position = `Right && deltaX > 0.3 *. float width)
-                || (~%position = `Bottom && deltaY > 0.3 *. float width)
-                || (~%position = `Left && deltaX < -0.3 *. float width)
+              (* Towards the closed position *)
+              let distance, size =
+                match ~%position with
+                | `Top -> -.deltaY, dr##.offsetHeight
+                | `Right -> deltaX, dr##.offsetWidth
+                | `Bottom -> deltaY, dr##.offsetHeight
+                | `Left -> -.deltaX, dr##.offsetWidth
+              in
+              if distance > 0.3 *. float size
               then perform_animation `Close
               else perform_animation `Open
             )

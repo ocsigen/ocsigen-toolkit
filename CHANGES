@@ -20,6 +20,8 @@
   it is called at the beginning.
 * Ot.Drawer: class ot-swiping and the transition of a swipe are always removed
   at the end of the swipe.
+* Ot.Drawer: a swipe closes a top or bottom drawer from 30% of its height, not
+  of its width.
 
 ===== 5.0.0 (2026-11-26) =====
 * Module namespace modernization
