@@ -1,3 +1,40 @@
+===== dev =====
+* Ot.Tongue: stop_signal_after and px_signal_after are updated when the last
+  move ends, also if the tongue was already at its target. They get no value
+  for a move replaced by another one or interrupted by a swipe. This needs
+  Element.getAnimations in the browser (Chrome 84, Firefox 75, Safari 13.1).
+* Ot.Tongue: the duration of the inertia of a swipe is not used any more for
+  the next moves of the update event.
+* Ot.Tongue: the tongue always reaches its stop at the end of a swipe, even if
+  another finger is still moving on it.
+* Ot.Drawer: the drawer follows the finger during a swipe.
+* Ot.Drawer: a touch with two fingers does not block the next swipes any more.
+* Ot.Carousel, Ot.Swipe: fix touch swipes with wasm_of_ocaml.
+* Ot.Lib: new function at_move_end (with moves, new_move and interrupt_move), to
+  do something at the end of a CSS transition.
+* Ot.Pulltorefresh: during the refresh, the container goes to the threshold.
+  The position was invalid CSS (80.px) for round numbers.
+* Ot.Drawer: closing a closed drawer does nothing: the background stayed over
+  the page. onclose is always called after a closing, unless the drawer is
+  opened again before its end. If your style sheet does not animate transform,
+  it is called at the beginning.
+* Ot.Drawer: class ot-swiping and the transition of a swipe are always removed
+  at the end of the swipe.
+* Ot.Drawer: a swipe closes a top or bottom drawer from 30% of its height, not
+  of its width.
+* Ot.Carousel, Ot.Swipe: negative positions were one pixel off during a swipe.
+* Ot.Swipe: compute_final_pos gets the real position of the element, between
+  min and max, and not the one of the finger. It is not called any more, nor
+  onend, for a touch that did not move the element (vertical scrolling).
+* Ot.Swipe: class ot-swiping is removed even if no transition runs at the end
+  of the swipe.
+* Ot.Carousel: a swipe on a disabled carousel does nothing: class ot-swiping
+  stayed. A swipe that began before the carousel is disabled ends normally.
+* Ot.Carousel: pos_post is updated even if no transition runs (element hidden,
+  transitions disabled), and only gets the position of the last move, when it
+  ends. The end of a transition inside a page does not count any more.
+* Ot.Carousel, Ot.Drawer and Ot.Swipe also need Element.getAnimations.
+
 ===== 5.0.0 (2026-11-26) =====
 * Module namespace modernization
 ** Public modules are now accessed as Ot.Form, Ot.Carousel,

@@ -80,6 +80,31 @@ val click_outside :
     Will only catch clicks inside the element given as optional
     parameter [?inside] (default is [Dom_html.document##.body]). *)
 
+type moves
+(** The successive moves of an element, when a move can replace another one
+    before its end *)
+
+type move
+(** One of these moves *)
+
+val moves : property:string -> #Dom_html.element Js.t -> moves
+(** For an element moved by CSS transitions of [property] *)
+
+val new_move : moves -> move
+(** To call when a move begins: it replaces the current one *)
+
+val interrupt_move : moves -> unit
+(** To call when something else, such as a swipe, interrupts the current move *)
+
+val at_move_end : move -> (unit -> unit) -> unit
+(** [at_move_end move f] calls [f] at the end of the CSS transition of the
+    element itself (not of its descendants), unless this move was replaced or
+    interrupted before. Call it just after the change of style.
+
+    [f] is called at once if no transition runs, for example if the change does
+    not modify the computed style, and also if the transition is cancelled
+    because the element is hidden or removed from the page. *)
+
 [%%shared.start]
 
 module List : sig

@@ -46,10 +46,10 @@ let%client clY = Swipe.clY
 
 let%client add_transition transition_duration =
   let s = Js.string (Printf.sprintf "%.2fs" transition_duration) in
-  fun elt -> (Js.Unsafe.coerce elt##.style)##.transitionDuration := s
+  fun elt -> elt##.style##.transitionDuration := s
 
 let%client remove_transition elt =
-  (Js.Unsafe.coerce elt##.style)##.transitionDuration := Js.string "0s"
+  elt##.style##.transitionDuration := Js.string "0s"
 
 let%shared default_make_transform ~vertical ?(delta = 0) pos =
   let p = -pos * 100 in
@@ -289,46 +289,34 @@ let%shared make
             dist
         in
         (********************** end *)
-        let set_position ?transitionend pos =
+        let status = ref Stopped in
+        let moves = Lib.moves ~property:"transform" d2' in
+        let set_position ?(at_end = ignore) pos =
+          let move = Lib.new_move moves in
           let pos = max 0 (min pos (maxi ())) in
-          let before =
-            Js.Optdef.case
-              (Js.Unsafe.coerce d2'##.style)##.transform
-              (fun () -> (Js.Unsafe.coerce d2'##.style)##.webkitTransform)
-              (fun e -> e)
-          and s =
+          let s =
             Js.string
             @@ (Eliom.Shared.Value.local ~%make_transform) ~vertical pos
           in
-          (Js.Unsafe.coerce d2'##.style)##.transform := s;
+          d2'##.style##.transform := s;
           (Js.Unsafe.coerce d2'##.style)##.webkitTransform := s;
-          let move =
-            not
-              (Js.strict_equals before
-                 (Js.Unsafe.coerce d2'##.style)##.transform
-              || Js.strict_equals before
-                   (Js.Unsafe.coerce d2'##.style)##.webkitTransform
-              )
-          in
           let step = React.Step.create () in
           pos_set ~step pos;
           ~%swipe_pos_set ~step 0.;
           React.Step.execute step;
           set_active ();
-          Lwt.async (fun () ->
-              let* () =
-                if move
-                then
-                  let* _ = Lwt_js_events.transitionend d2' in
-                  Lwt.return_unit
-                else Lwt.return_unit
-              in
-              Option.iter (fun f -> f ()) transitionend;
-              Manip.Class.remove ~%d2 ot_swiping;
-              ~%pos_post_set pos;
-              (* Remove swiping after calling f,
-           because f will possibly change the scrolling position of the page *)
-              Lwt.return_unit
+          Lib.at_move_end move (fun () ->
+              at_end ();
+              ( match !status with
+              | Ongoing _ ->
+                  (* The position changed during a swipe, which goes on *)
+                  set_top_margin ()
+              | Start _ | Stopped ->
+                  (* After [at_end], which can change the scrolling position of
+                     the page *)
+                  Manip.Class.remove ~%d2 ot_swiping
+              );
+              ~%pos_post_set pos
           )
         in
         (*VVV I recompute the size everytime we touch the carousel
@@ -347,55 +335,51 @@ let%shared make
         );
         let perform_animation a =
           ~%set_nb_visible_elements (comp_nb_visible_elements ());
-          if not (React.S.value ~%disabled)
-          then (
-            match !action, a with
-            | `Change _, _ ->
-                (* We received both a panend and a swipe.
+          match !action, a with
+          | `Change _, _ ->
+              (* We received both a panend and a swipe.
              The panend can be a `Goback and the swipe a `Change.
              We ignore the `Goback. *)
+              Lwt.return_unit
+          | _ ->
+              action := a;
+              if not !animation_frame_requested
+              then (
+                animation_frame_requested := true;
+                let* () = Lwt_js_events.request_animation_frame () in
+                animation_frame_requested := false;
+                ( match !action with
+                | `Move (delta, width_element) ->
+                    let delta =
+                      if ~%allow_overswipe
+                      then delta
+                      else
+                        let global_delta =
+                          React.S.value ~%pos_signal * width_element
+                        in
+                        let m = (-width_element * maxi ()) + global_delta in
+                        min (float global_delta) (max delta (float m))
+                    in
+                    let pos = Eliom.Shared.React.S.value pos_signal in
+                    ~%swipe_pos_set (-.delta /. float width_element);
+                    let s =
+                      Js.string
+                      @@ ~%make_transform ~vertical
+                           ~delta:Float.(to_int (round delta))
+                           pos
+                    in
+                    d2'##.style##.transform := s;
+                    (Js.Unsafe.coerce d2'##.style)##.webkitTransform := s
+                | `Goback position | `Change position ->
+                    Manip.Class.add ~%d2 ot_swiping;
+                    set_top_margin ();
+                    action := `Move (0., 0);
+                    set_position ~at_end:unset_top_margin position
+                );
                 Lwt.return_unit
-            | _ ->
-                action := a;
-                if not !animation_frame_requested
-                then (
-                  animation_frame_requested := true;
-                  let* () = Lwt_js_events.request_animation_frame () in
-                  animation_frame_requested := false;
-                  ( match !action with
-                  | `Move (delta, width_element) ->
-                      let delta =
-                        if ~%allow_overswipe
-                        then delta
-                        else
-                          let global_delta =
-                            React.S.value ~%pos_signal * width_element
-                          in
-                          let m = (-width_element * maxi ()) + global_delta in
-                          min (float global_delta) (max delta (float m))
-                      in
-                      let pos = Eliom.Shared.React.S.value pos_signal in
-                      ~%swipe_pos_set (-.delta /. float width_element);
-                      let s =
-                        ~%make_transform ~vertical
-                          ~delta:(int_of_float (delta +. 0.5))
-                          pos
-                      in
-                      (Js.Unsafe.coerce d2'##.style)##.transform := s;
-                      (Js.Unsafe.coerce d2'##.style)##.webkitTransform := s
-                  | `Goback position | `Change position ->
-                      Manip.Class.add ~%d2 ot_swiping;
-                      set_top_margin ();
-                      action := `Move (0., 0);
-                      set_position ~transitionend:unset_top_margin position
-                  );
-                  Lwt.return_unit
-                )
-                else Lwt.return_unit
-          )
-          else Lwt.return_unit
+              )
+              else Lwt.return_unit
         in
-        let status = ref Stopped in
         let compute_speed prev_speed prev_delta prev_timestamp delta =
           let timestamp = now () in
           let delta_t = timestamp -. prev_timestamp in
@@ -430,6 +414,7 @@ let%shared make
                 else if abs_float move > Swipe.threshold
                 then (
                   (* We decide to take the event *)
+                  Lib.interrupt_move moves;
                   (* We send a touchcancel to the parent
                   (which received the start) *)
                   Swipe.dispatch_event ~ev d2' "touchcancel" (clX ev) (clY ev);
@@ -490,11 +475,12 @@ let%shared make
           in
           let pos = Eliom.Shared.React.S.value pos_signal in
           let delta =
-            int_of_float
-              (delta
-              +. (speed *. ~%transition_duration *. ~%inertia /. 2.)
-              +. 0.5
-              )
+            Float.(
+              to_int
+                (round
+                   (delta +. (speed *. ~%transition_duration *. ~%inertia /. 2.))
+                )
+            )
           in
           let rem = delta mod width in
           let nbpages =
@@ -533,7 +519,8 @@ let%shared make
         then (
           Lwt.async (fun () ->
               Lwt_js_events.touchstarts d (fun ev _ ->
-                  status := Start (clX ev, clY ev, now ());
+                  if not (React.S.value ~%disabled)
+                  then status := Start (clX ev, clY ev, now ());
                   Lwt.return_unit
               )
           );
@@ -574,7 +561,10 @@ let%shared make
                             then perform_animation (`Change (curpos - 1))
                             else Lwt.return_unit
                       )
-                      update
+                      (React.E.filter
+                         (fun _ -> not (React.S.value ~%disabled))
+                         update
+                      )
                    )
              )
              ~%update
@@ -949,12 +939,14 @@ let%shared ribbon
                                lastselectedelt##.offsetLeft
                                + lastselectedelt##.offsetWidth
                                - firstselectedelt##.offsetLeft
-                               + truncate (offset_right -. offset_left +. 0.5)
+                               + Float.(
+                                   to_int (round (offset_right -. offset_left))
+                                 )
                              in
                              let transform =
                                Js.string
                                  (Printf.sprintf "translateX(%dpx)"
-                                    (left + truncate (offset_left +. 0.5))
+                                    (left + Float.(to_int (round offset_left)))
                                  )
                              in
                              let width =
@@ -963,7 +955,7 @@ let%shared ribbon
                              let style =
                                (To_dom.of_element cursor_elt)##.style
                              in
-                             (Js.Unsafe.coerce style)##.transform := transform;
+                             style##.transform := transform;
                              (Js.Unsafe.coerce style)##.webkitTransform
                              := transform;
                              style##.width := width

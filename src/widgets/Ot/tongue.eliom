@@ -210,14 +210,8 @@ let%client disable_transition elt =
   Manip.Class.add elt "notransition";
   Lwt_js_events.request_animation_frame ()
 
-let%client enable_transition ?duration elt =
-  ( match duration with
-  | None -> ()
-  | Some duration ->
-      let elt' = To_dom.of_element elt in
-      (Js.Unsafe.coerce elt'##.style)##.transitionDuration
-      := Js.string (Printf.sprintf "%.2fs" duration)
-  );
+let%client enable_transition ~duration elt =
+  (To_dom.of_element elt)##.style##.transitionDuration := duration;
   Manip.Class.remove elt "notransition";
   Lwt_js_events.request_animation_frame ()
 
@@ -233,7 +227,7 @@ let%client bind
     elt =
   let open Lwt_js_events in
   let elt' = To_dom.of_element elt in
-  let defaultduration = (Js.Unsafe.coerce elt'##.style)##.transitionDuration in
+  let defaultduration = elt'##.style##.transitionDuration in
   let handle' = To_dom.of_element handle in
   let vert = side = `Top || side = `Bottom in
   let sign = match side with `Top | `Left -> -1. | _ -> 1. in
@@ -246,27 +240,23 @@ let%client bind
   let previoustimestamp = ref 0. in
   let startsize = ref 0. (* height or width of visible part in pixel *) in
   let animation_frame_requested = ref false in
+  let moves = Lib.moves ~property:"transform" elt' in
   let set speed (stop, is_attractor) =
-    let previousstop = !currentstop in
+    let move = Lib.new_move moves in
     currentstop := stop;
     let duration =
       if is_attractor
-      then None
-      else Some Float.(pow (inertia_parameter2 *. abs speed) inertia_parameter3)
+      then defaultduration
+      else
+        Js.string
+          (Printf.sprintf "%.2fs"
+             Float.(pow (inertia_parameter2 *. abs speed) inertia_parameter3)
+          )
     in
-    let* () = enable_transition ?duration elt in
+    let* () = enable_transition ~duration elt in
     elt'##.style##.transform := make_stop elt side stop;
     set_before_signal stop;
-    Lwt.async (fun () ->
-        let* () =
-          if stop <> previousstop
-          then
-            let* _ = Lwt_js_events.transitionend elt' in
-            Lwt.return_unit
-          else Lwt.return_unit
-        in
-        set_after_signal stop; Lwt.return_unit
-    );
+    Lib.at_move_end move (fun () -> set_after_signal stop);
     Lwt.return_unit
   in
   Lwt.async (fun () ->
@@ -319,6 +309,8 @@ let%client bind
        | `Right -> pxr pos
   in
   let ontouchmove ev _ =
+    (* Also cancels a move started by an update during the swipe *)
+    Lib.interrupt_move moves;
     let pos = cl ev in
     if pos <> !currentpos
     then (
@@ -357,6 +349,7 @@ let%client bind
     set speed (!currentstop, true)
   in
   let ontouchstart ev _ =
+    Lib.interrupt_move moves;
     startpos := cl ev;
     currentpos := !startpos;
     previouspos := !startpos;
@@ -365,12 +358,18 @@ let%client bind
     (* To allow the user to stop the transition at the current position *)
     (* FIXME: This doesn't work too well when an adress bar appears while swiping *)
     set_tongue_position (truncate !startsize);
-    let a = touchmoves elt' ontouchmove in
-    let b = touchend elt' >>= ontouchend in
-    let c = touchcancel elt' >>= ontouchcancel in
+    elt'##.style##.transitionDuration := defaultduration;
+    let following = touchmoves elt' ontouchmove in
+    let release =
+      Lwt.pick
+        [ Lwt.map (fun ev () -> ontouchend ev) (touchend elt')
+        ; Lwt.map (fun ev () -> ontouchcancel ev) (touchcancel elt')
+        ]
+    in
     let* () = disable_transition elt in
-    (Js.Unsafe.coerce elt'##.style)##.transitionDuration := defaultduration;
-    Lwt.pick [a; b; c]
+    let* release = release in
+    (* Another finger can still be on the tongue *)
+    Lwt.cancel following; release ()
   in
   Lwt.async (fun () -> touchstarts handle' ontouchstart);
   match update with

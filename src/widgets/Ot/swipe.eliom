@@ -33,10 +33,10 @@ let%client clY ev =
 
 let%client add_transition transition_duration =
   let s = Js.string (Printf.sprintf "%.2fs" transition_duration) in
-  fun elt -> (Js.Unsafe.coerce elt##.style)##.transitionDuration := s
+  fun elt -> elt##.style##.transitionDuration := s
 
 let%client remove_transition elt =
-  (Js.Unsafe.coerce elt##.style)##.transitionDuration := Js.string "0s"
+  elt##.style##.transitionDuration := Js.string "0s"
 
 type%client status = Stopped | Start | Below | Above | Aborted | In_progress
 
@@ -52,11 +52,12 @@ let%client dispatch_event ~ev elt name x y =
               object%js
                 val identifier = identifier ev
                 val target = target
-                val clientX = x
-                val clientY = y
+                val clientX = Js.float x
+                val clientY = Js.float y
               end
           in
-          if touch##.target = Js.null then failwith "new Touch() not supported";
+          if not (Js.Opt.test touch##.target)
+          then failwith "new Touch() not supported";
           let opt =
             object%js
               val bubbles = Js._true
@@ -79,8 +80,8 @@ let%client dispatch_event ~ev elt name x y =
             object%js
               val identifier = identifier ev
               val target = target
-              val clientX = x
-              val clientY = y
+              val clientX = Js.float x
+              val clientY = Js.float y
             end
           in
           let touches =
@@ -119,20 +120,23 @@ let%shared bind
         let startx = ref 0. (* position when touch starts *) in
         let starty = ref 0. (* position when touch starts *) in
         let status = ref Stopped in
+        (* Set if the current touch moved the element *)
+        let position = ref None in
+        let moves = Lib.moves ~property:"left" elt' in
         let onpanend ev _ =
-          if !status <> Start
-          then (
-            add_transition ~%transition_duration elt';
-            let left = ~%compute_final_pos ev (truncate (clX ev -. !startx)) in
-            elt'##.style##.left := px_of_int left;
-            Option.iter (fun f -> f ev left) ~%onend;
-            Lwt.async (fun () ->
-                let* _ = Lwt_js_events.transitionend elt' in
-                Manip.Class.remove elt "ot-swiping";
-                Lwt.return_unit
-            )
-          );
           status := Stopped;
+          Option.iter
+            (fun pos ->
+              position := None;
+              add_transition ~%transition_duration elt';
+              let left = ~%compute_final_pos ev pos in
+              elt'##.style##.left := px_of_int left;
+              Option.iter (fun f -> f ev left) ~%onend;
+              Lib.at_move_end (Lib.new_move moves) (fun () ->
+                  Manip.Class.remove elt "ot-swiping"
+              )
+            )
+            !position;
           Lwt.return_unit
         in
         let onpanstart0 () = status := Start in
@@ -144,7 +148,11 @@ let%shared bind
         in
         let onpan ev _ =
           let left = clX ev -. !startx in
-          let do_pan left = elt'##.style##.left := px_of_int left in
+          let pos = Float.(to_int (round left)) in
+          let do_pan pos =
+            position := Some pos;
+            elt'##.style##.left := px_of_int pos
+          in
           if !status = Start
           then
             status :=
@@ -153,9 +161,10 @@ let%shared bind
               else if abs_float left > threshold
               then (
                 (* We decide to take the event *)
+                Lib.interrupt_move moves;
                 Manip.Class.add elt "ot-swiping";
                 remove_transition elt';
-                Option.iter (fun f -> f ev (truncate left)) ~%onstart;
+                Option.iter (fun f -> f ev pos) ~%onstart;
                 (* We send a touchcancel to the parent (who received the start) *)
                 dispatch_event ~ev elt' "touchcancel" (clX ev) (clY ev);
                 In_progress
@@ -195,8 +204,8 @@ let%shared bind
             | _ ->
                 Dom_html.stopPropagation ev;
                 Dom.preventDefault ev;
-                Option.iter (fun f -> f ev (truncate left)) ~%onmove;
-                do_pan (int_of_float (left +. 0.5));
+                Option.iter (fun f -> f ev pos) ~%onmove;
+                do_pan pos;
                 Lwt.return_unit
           )
           else
@@ -218,7 +227,7 @@ let%shared bind
                   (clY ev);
                 onpanstart0 ( (* restart_pos + !startx *) );
                 Dom_html.stopPropagation ev;
-                do_pan (int_of_float (left +. 0.5));
+                do_pan pos;
                 Lwt.return_unit
             | None -> (* We propagate *) Lwt.return_unit
         in
