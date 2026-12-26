@@ -26,6 +26,8 @@
 * Ot.Swipe: compute_final_pos gets the real position of the element, between
   min and max, and not the one of the finger. It is not called any more, nor
   onend, for a touch that did not move the element (vertical scrolling).
+* Ot.Swipe: class ot-swiping is removed even if no transition runs at the end
+  of the swipe.
 
 ===== 5.0.0 (2026-11-26) =====
 * Module namespace modernization

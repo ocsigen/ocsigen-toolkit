@@ -122,6 +122,7 @@ let%shared bind
         let status = ref Stopped in
         (* Set if the current touch moved the element *)
         let position = ref None in
+        let moves = Lib.moves ~property:"left" elt' in
         let onpanend ev _ =
           status := Stopped;
           Option.iter
@@ -131,10 +132,8 @@ let%shared bind
               let left = ~%compute_final_pos ev pos in
               elt'##.style##.left := px_of_int left;
               Option.iter (fun f -> f ev left) ~%onend;
-              Lwt.async (fun () ->
-                  let* _ = Lwt_js_events.transitionend elt' in
-                  Manip.Class.remove elt "ot-swiping";
-                  Lwt.return_unit
+              Lib.at_move_end (Lib.new_move moves) (fun () ->
+                  Manip.Class.remove elt "ot-swiping"
               )
             )
             !position;
@@ -162,6 +161,7 @@ let%shared bind
               else if abs_float left > threshold
               then (
                 (* We decide to take the event *)
+                Lib.interrupt_move moves;
                 Manip.Class.add elt "ot-swiping";
                 remove_transition elt';
                 Option.iter (fun f -> f ev pos) ~%onstart;
