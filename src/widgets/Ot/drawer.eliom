@@ -355,46 +355,15 @@ let%shared drawer
             startx := clX ev;
             starty := clY ev;
             let* () = onpan ev a in
-            (* Lwt.pick and Lwt_js_events.touch*** seem to behave oddly.
-           This wrapping is an attempt to understand why. *)
-            let a =
-              Lwt.catch
-                (fun () -> Lwt_js_events.touchmoves bckgrnd' onpan)
-                (function
-                  | Lwt.Canceled -> Lwt.return_unit
-                  | e ->
-                      let s = Printexc.to_string e in
-                      Printf.printf "Drawer>touchmoves>exception: %s\n%!" s;
-                      Lwt.fail e
-                  )
-            and b =
-              Lwt.catch
-                (fun () ->
-                  let* ev = Lwt_js_events.touchend bckgrnd' in
-                  onpanend ev ()
-                )
-                (function
-                  | Lwt.Canceled -> Lwt.return_unit
-                  | e ->
-                      let s = Printexc.to_string e in
-                      Printf.printf "Drawer>touchend>exception: %s\n%!" s;
-                      Lwt.fail e
-                  )
-            and c =
-              Lwt.catch
-                (fun () ->
-                  let* ev = Lwt_js_events.touchcancel bckgrnd' in
-                  onpanend ev ()
-                )
-                (function
-                  | Lwt.Canceled -> Lwt.return_unit
-                  | e ->
-                      let s = Printexc.to_string e in
-                      Printf.printf "Drawer>touchcancel>exception: %s\n%!" s;
-                      Lwt.fail e
-                  )
+            let following = Lwt_js_events.touchmoves bckgrnd' onpan in
+            let* ev =
+              Lwt.pick
+                [ Lwt_js_events.touchend bckgrnd'
+                ; Lwt_js_events.touchcancel bckgrnd'
+                ]
             in
-            Lwt.pick [a; b; c]
+            (* Another finger can still be on the drawer *)
+            Lwt.cancel following; onpanend ev ()
           in
           Lwt.wakeup (snd ~%bind_touch) (fun () ->
               let t = Lwt_js_events.touchstarts bckgrnd' onpanstart in
