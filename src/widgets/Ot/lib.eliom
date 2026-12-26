@@ -113,6 +113,44 @@ let%client rec click_outside
       else Lwt.return ev
     )
 
+type%client moves =
+  {elt : Dom_html.element Js.t; property : string; mutable last_move : int}
+
+type%client move = {moves : moves; number : int}
+
+let%client moves ~property elt =
+  {elt :> Dom_html.element Js.t; property; last_move = 0}
+
+let%client new_move moves =
+  moves.last_move <- moves.last_move + 1;
+  {moves; number = moves.last_move}
+
+let%client interrupt_move moves = ignore (new_move moves)
+
+let%client transition_done {elt; property; _} =
+  let is_transition animation =
+    (* Only CSS transitions have [transitionProperty] *)
+    Js.Optdef.case
+      (Js.Unsafe.coerce animation)##.transitionProperty
+      (fun () -> false)
+      (fun p -> Js.to_string p = property)
+  in
+  match Array.find_opt is_transition (Js.to_array elt##getAnimations) with
+  | None -> Lwt.return_unit
+  | Some animation ->
+      Lwt.catch
+        (fun () -> Lwt.map ignore (Promise.to_lwt animation##.finished))
+        (* The transition was cancelled *)
+        (function Promise.Rejected _ -> Lwt.return_unit | e -> Lwt.reraise e
+          )
+
+let%client at_move_end {moves; number} f =
+  Lwt.async (fun () ->
+      let* () = transition_done moves in
+      if moves.last_move = number then f ();
+      Lwt.return_unit
+  )
+
 [%%shared
 module List = struct
   let iteri2 f l1 l2 =

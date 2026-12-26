@@ -10,6 +10,8 @@
 * Ot.Drawer: the drawer follows the finger during a swipe.
 * Ot.Drawer: a touch with two fingers does not block the next swipes any more.
 * Ot.Carousel, Ot.Swipe: fix touch swipes with wasm_of_ocaml.
+* Ot.Lib: new function at_move_end (with moves, new_move and interrupt_move), to
+  do something at the end of a CSS transition.
 
 ===== 5.0.0 (2026-11-26) =====
 * Module namespace modernization
