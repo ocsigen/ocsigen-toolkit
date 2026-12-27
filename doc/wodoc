@@ -12,6 +12,13 @@
 (url-prefix /ocsigen-toolkit)
 (css /css/style.css /css/ocsigen-odoc.css)  ; shared Ocsigen theme (wodoc's default is a built-in one)
 (landing index.html)
+
+;; The live demos that the API shows in frames: a client-side program
+;; (doc/demo), built by `dune build @doc-manual`.
+(doc-manual true)
+(profile release)
+(static-copy _build/default/doc/demo/site demo)
+
 (nav
  (section "Ocsigen Toolkit"
   (link "Overview" index.html index)))

@@ -1,0 +1,20 @@
+; The interfaces of the widgets show the source of the demos. `dune test` checks
+; that they are the same, and `dune promote` updates the interfaces.
+
+(executable
+ (name embed))
+
+(rule
+ (deps
+  (glob_files %{project_root}/src/widgets/Ot/*.eliomi))
+ (action
+  (with-stdout-to
+   rules.inc
+   (run ./embed.exe rules %{deps}))))
+
+(subdir
+ interfaces
+ (dynamic_include ../rules.inc))
+
+(cram
+ (deps embed.exe))

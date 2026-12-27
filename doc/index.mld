@@ -25,7 +25,10 @@ provides various runnable examples of Ocsigen Toolkit widgets. See the
 {{!/ocsigen-start/page-index}Ocsigen Start
 manual} for details.
 
-See the widgets in action in
+{b Try some of the widgets}: {!Ot.Carousel}, {!Ot.Popup} and {!Ot.Toggle} have a
+live demo in their documentation.
+
+You can also see the widgets in action in
 {{:https://ocsigen.org/ocsigen-start/demo/}Ocsigen Start's demo application}
 (also available for Android and iOS, or in your mobile browser).
 
@@ -138,6 +141,27 @@ let%client close_with_swipe panel on_close =
             panel##.style##.transform :=
               Js.string (Ot.Swipe.translate `Y height))))
     panel swipe
+]}
+
+{1 Live demos}
+
+The live demos in the documentation of the widgets are client-side programs:
+static files, without any OCaml server. In a client-server application, their
+code goes in client sections ([let%client]).
+
+Load the style sheets of the toolkit before yours, so that your rules win.
+
+Most widgets can also be created in shared code ([let%shared]), so that the
+server can send a page that already contains them. The functions that run in the
+browser are then client values. For example, this button opens the popup of the
+demo of {!Ot.Popup}, whether the server or the client created it:
+
+{[
+let%shared popup_button () =
+  Eliom.Content.Html.F.(
+    button
+      ~a:[a_onclick [%client fun _ -> Lwt.async open_popup]]
+      [txt "Open a popup"])
 ]}
 
 {1 Widgets overview}
