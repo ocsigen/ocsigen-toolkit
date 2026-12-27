@@ -130,6 +130,68 @@ test("vertical carousel", async ({ page }) => {
   await expect(text(page, "pos")).toHaveText("1");
 });
 
+for (const [name, [prev, next], otherKeys] of [
+  ["arrow-keys", ["ArrowLeft", "ArrowRight"], ["ArrowUp", "ArrowDown"]],
+  ["arrow-keys-vertical", ["ArrowUp", "ArrowDown"], ["ArrowLeft", "ArrowRight"]],
+])
+  test.describe(name, () => {
+    // What happened to each arrow key
+    const keys = (page) =>
+      page.evaluate(() =>
+        window.keys.map(({ ev, stopped }) => ({ prevented: ev.defaultPrevented, stopped })),
+      );
+    const taken = { prevented: true, stopped: true };
+    const ignored = { prevented: false, stopped: false };
+
+    test.beforeEach(async ({ page }) => {
+      await open(page, name);
+      await page.evaluate(() => {
+        window.keys = [];
+        const capture = (ev) => {
+          if (ev.key.startsWith("Arrow")) window.keys.push({ ev, stopped: true });
+        };
+        const bubble = (ev) => {
+          for (const key of window.keys) if (key.ev === ev) key.stopped = false;
+        };
+        window.addEventListener("keydown", capture, true);
+        window.addEventListener("keydown", bubble);
+      });
+      await page.locator("#box").focus();
+    });
+
+    test("the keys alone move the carousel", async ({ page }) => {
+      await page.keyboard.press(next);
+      await expect(text(page, "pos")).toHaveText("1");
+      await page.keyboard.press(next);
+      await expect(text(page, "pos")).toHaveText("2");
+      await page.keyboard.press(prev);
+      await expect(text(page, "pos")).toHaveText("1");
+      await expect(text(page, "changes")).toHaveText("3");
+      expect(await keys(page)).toEqual([taken, taken, taken]);
+    });
+
+    for (const modifier of ["Alt", "Control", "Meta"])
+      test(`the keys with ${modifier} are left to the browser`, async ({ page }) => {
+        await page.keyboard.press(`${modifier}+${next}`);
+        await page.keyboard.press(`${modifier}+${prev}`);
+        expect(await keys(page)).toEqual([ignored, ignored]);
+        await expect(text(page, "changes")).toHaveText("0");
+      });
+
+    test("the keys of the other direction do nothing", async ({ page }) => {
+      for (const key of otherKeys) await page.keyboard.press(key);
+      expect(await keys(page)).toEqual([ignored, ignored]);
+      await expect(text(page, "changes")).toHaveText("0");
+    });
+
+    test("the keys in an input do nothing", async ({ page }) => {
+      await page.locator("#input").focus();
+      await page.keyboard.press(next);
+      expect(await keys(page)).toEqual([ignored]);
+      await expect(text(page, "changes")).toHaveText("0");
+    });
+  });
+
 test.describe("ribbon", () => {
   test.beforeEach(({ page }) => open(page, "ribbon"));
   const last = ".ot-car-ribbon-list-item:last-child";

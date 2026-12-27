@@ -465,14 +465,20 @@ val next :
 
 [%%client.start]
 
-(*  Make arrow keys cause event change.
-    Returns a thread that never stops until you call [Lwt.cancel] on it. *)
 val bind_arrow_keys :
      ?use_capture:bool
   -> ?vertical:bool
   -> change:([> `Goto of int | `Next | `Prev] -> unit)
   -> #Dom_html.eventTarget Js.t
   -> unit Lwt.t
+(** Make the arrow keys pressed in the element call [change]: left ([`Prev]) and
+    right ([`Next]), or up and down if [vertical] is [true] (default: [false]).
+    The default action and the propagation of the event are then stopped.
+    Nothing happens if the target of the event is an [<input>], a [<textarea>]
+    or has attribute [contenteditable], or if Alt, Ctrl or Meta is pressed:
+    Alt+Left still goes back in the history of the browser.
+
+    Returns a thread that never stops until you call [Lwt.cancel] on it. *)
 
 val set_default_fail :
   (exn -> [< Html_types.div_content] Eliom.Content.Html.elt) -> unit
