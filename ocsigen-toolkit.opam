@@ -23,6 +23,9 @@ depends: [
 ]
 dev-repo: "git+https://github.com/ocsigen/ocsigen-toolkit.git"
 x-maintenance-intent: ["(latest)"]
+# these distributions don't offer a recent enough binaryen for wasm_of_ocaml
+x-ci-accept-failures: ["centos-10" "opensuse-15.6" "opensuse-16.0"]
+
 x-extra-doc-deps: ["ocsigen-start"]
 
 # The default build without "@doc" {with-doc}: the server and client
