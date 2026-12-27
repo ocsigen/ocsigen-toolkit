@@ -73,3 +73,52 @@
 @keyframes ot-autocomplete-loading {
     100% { transform: rotate(360deg); }
 }
+
+/* Several values. The list of values is before the input:
+     ul.ot-autocomplete-values
+       li.ot-autocomplete-value
+         button.ot-autocomplete-remove
+*/
+
+.ot-autocomplete-multiple {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3em;
+}
+
+/* The values and the input are on the same lines. */
+.ot-autocomplete-values {
+    display: contents;
+    list-style: none;
+}
+
+.ot-autocomplete-value {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 0.2em;
+    padding-inline-start: 0.6em;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    background-color: #f5f5f5;
+    color: black;
+}
+
+.ot-autocomplete-remove {
+    padding: 0 0.4em;
+    border: none;
+    background: none;
+    color: inherit;
+    font-size: inherit;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.ot-autocomplete-remove:hover {
+    color: #c00;
+}
+
+.ot-autocomplete-multiple > .ot-autocomplete-input {
+    min-width: 6em;
+}

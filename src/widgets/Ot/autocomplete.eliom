@@ -30,7 +30,7 @@ type%client search_state =
   | Running
 
 (* The client side of a widget. The functions come from the arguments of the
-   widget, except [choose] and [clear], that change its value. *)
+   widget, except [suggested], and [choose] and [clear], that change its value. *)
 type%client 'a t =
   { container : Dom_html.element Js.t
   ; input : Dom_html.inputElement Js.t
@@ -41,6 +41,7 @@ type%client 'a t =
   ; of_string : string -> 'a option
   ; render : 'a -> Html_types.div_content elt list
   ; search : string -> 'a list Lwt.t
+  ; suggested : 'a -> bool (* Whether a result of [search] is displayed *)
   ; choose : 'a -> unit
   ; clear : unit -> unit
   ; mutable value_text : string
@@ -167,7 +168,8 @@ let%client search ?(delay = 0.) w =
             Lwt.catch
               (fun () ->
                 let* values = w.search (text w) in
-                Lwt.return_ok (List.mapi (suggestion w) values)
+                Lwt.return_ok
+                  (List.mapi (suggestion w) (List.filter w.suggested values))
               )
               Lwt.return_error
           in
@@ -253,16 +255,16 @@ let%client new_id =
     incr last;
     Printf.sprintf "ot-autocomplete-%d" !last
 
+let%client bind events target f =
+  Lwt.async (fun () ->
+      events target (fun ev (_ : unit Lwt.t) -> f ev; Lwt.return_unit)
+  )
+
 let%client setup w =
   let list = To_dom.of_ul w.list in
   let id = new_id () in
   list##.id := Js.string id;
   set_attribute w.input "aria-controls" id;
-  let bind events target f =
-    Lwt.async (fun () ->
-        events target (fun ev (_ : unit Lwt.t) -> f ev; Lwt.return_unit)
-    )
-  in
   bind Lwt_js_events.inputs w.input (fun _ -> on_input w);
   bind Lwt_js_events.keydowns w.input (on_keydown w);
   bind Lwt_js_events.focuses w.input (fun _ -> on_focus w);
@@ -295,9 +297,8 @@ let%client setup w =
     )
   )
 
-(* -- Input with one value ---------------------------------------- *)
-
-let%client setup_one
+(* The arguments that have the same meaning for one or several values *)
+let%client create
     ~container
     ~input
     ~list
@@ -307,27 +308,69 @@ let%client setup_one
     ~render
     ~to_string
     ~search
+    ~suggested
+    ~choose
+    ~clear
+    ~value_text =
+  { container = To_dom.of_element container
+  ; input = To_dom.of_input input
+  ; list
+  ; delay
+  ; min_length
+  ; to_string
+  ; of_string = Option.value ~default:(fun _ -> None) of_string
+  ; render = Option.value ~default:(fun x -> [D.txt (to_string x)]) render
+  ; search
+  ; suggested
+  ; choose
+  ; clear
+  ; value_text
+  ; items = [||]
+  ; highlighted = None
+  ; request = 0
+  ; search_state = Idle
+  }
+
+let%shared container ~a contents =
+  D.div
+    ~a:
+      (D.a_class ["ot-autocomplete"] :: (a :> Html_types.div_attrib attrib list))
+    contents
+
+let%shared input_and_list ~a_inp ~list_label text =
+  ( D.Raw.input
+      ~a:
+        (D.a_class ["ot-autocomplete-input"]
+        :: D.a_value text :: D.a_autocomplete `Off :: D.a_role ["combobox"]
+        :: D.a_aria "autocomplete" ["list"]
+        :: D.a_aria "expanded" ["false"]
+        :: (a_inp :> Html_types.input_attrib attrib list)
+        )
+      ()
+  , D.ul
+      ~a:
+        [ D.a_class ["ot-autocomplete-list"]
+        ; D.a_role ["listbox"]
+        ; D.a_aria "label" [list_label]
+        ]
+      [] )
+
+(* The client fragments are unsafe because a safe one would make the type of the
+   values monomorphic. *)
+
+(* -- Input with one value ---------------------------------------- *)
+
+let%client setup_one
+    create
+    ~to_string
     ((signal : _ React.S.t), (set : ?step:React.step -> _ -> unit)) =
   let value_text = function None -> "" | Some x -> to_string x in
-  let input = To_dom.of_input input in
   let w =
-    { container = To_dom.of_element container
-    ; input
-    ; list
-    ; delay
-    ; min_length
-    ; to_string
-    ; of_string = Option.value ~default:(fun _ -> None) of_string
-    ; render = Option.value ~default:(fun x -> [D.txt (to_string x)]) render
-    ; search
-    ; choose = (fun x -> set (Some x))
-    ; clear = (fun () -> set None)
-    ; value_text = value_text (React.S.value signal)
-    ; items = [||]
-    ; highlighted = None
-    ; request = 0
-    ; search_state = Idle
-    }
+    create
+      ~suggested:(fun _ -> true)
+      ~choose:(fun x -> set (Some x))
+      ~clear:(fun () -> set None)
+      ~value_text:(value_text (React.S.value signal))
   in
   on_event w (React.S.changes signal) (fun value ->
       set_text w (value_text value);
@@ -335,8 +378,6 @@ let%client setup_one
   );
   setup w
 
-(* The client fragments are unsafe because a safe one would make the type of the
-   values monomorphic. *)
 let%shared make
     ?(a = [])
     ?(a_inp = [])
@@ -359,44 +400,148 @@ let%shared make
       equal
   in
   let signal, set = Eliom.Shared.React.S.create ?eq value in
-  let text =
-    match value with
-    | None -> ""
-    | Some value -> Eliom.Shared.Value.local to_string value
+  let input, list =
+    input_and_list ~a_inp ~list_label
+      (Option.fold ~none:"" ~some:(Eliom.Shared.Value.local to_string) value)
   in
-  let input =
-    D.Raw.input
-      ~a:
-        (D.a_class ["ot-autocomplete-input"]
-        :: D.a_value text :: D.a_autocomplete `Off :: D.a_role ["combobox"]
-        :: D.a_aria "autocomplete" ["list"]
-        :: D.a_aria "expanded" ["false"]
-        :: (a_inp :> Html_types.input_attrib attrib list)
-        )
-      ()
+  let container = container ~a [input; list] in
+  ignore
+    [%client.unsafe
+      ( setup_one ~to_string:~%to_string
+          (create ~container:~%container ~input:~%input ~list:~%list
+             ~delay:~%delay ~min_length:~%min_length ~of_string:~%of_string
+             ~render:~%render ~to_string:~%to_string ~search:~%search
+          )
+          (~%signal, ~%set)
+        : unit
+      )];
+  container, input, (signal, set)
+
+(* -- Input with several values ----------------------------------- *)
+
+let%client remove
+    ~equal
+    ~input
+    ((signal : _ list React.S.t), (set : ?step:React.step -> _ list -> unit))
+    x =
+  set (List.filter (fun y -> not (equal x y)) (React.S.value signal));
+  (To_dom.of_input input)##focus
+
+let%shared chosen_value
+    ~to_string
+    ~(remove : ('a -> unit) Eliom.Client_value.t)
+    ~remove_label
+    (x : 'a) =
+  let text = to_string x in
+  F.li
+    ~a:[F.a_class ["ot-autocomplete-value"]]
+    [ F.txt text
+    ; F.button
+        ~a:
+          [ F.a_class ["ot-autocomplete-remove"]
+          ; F.a_button_type `Button
+          ; F.a_title remove_label
+          ; F.a_aria "label" [remove_label; text]
+          ; F.a_onclick [%client.unsafe fun _ -> ~%remove ~%x]
+          ]
+        [F.txt "\u{d7}"]
+    ]
+
+let%client setup_multiple
+    create
+    ~equal
+    ~max
+    ((signal : _ list React.S.t), (set : ?step:React.step -> _ list -> unit)) =
+  let chosen x = List.exists (equal x) (React.S.value signal) in
+  let w =
+    create
+      ~suggested:(fun x -> not (chosen x))
+      ~choose:(fun x -> if not (chosen x) then set (React.S.value signal @ [x]))
+      ~clear:ignore ~value_text:""
   in
-  let list =
-    D.ul
-      ~a:
-        [ D.a_class ["ot-autocomplete-list"]
-        ; D.a_role ["listbox"]
-        ; D.a_aria "label" [list_label]
-        ]
-      []
+  let read_only = Js.to_bool w.input##.readOnly in
+  let check_max values =
+    match max with
+    | None -> ()
+    | Some max ->
+        let full = List.compare_length_with values max >= 0 in
+        set_class w.container "ot-autocomplete-full" full;
+        w.input##.readOnly := Js.bool (full || read_only);
+        (* The user could not erase it. *)
+        if full then set_text w ""
+  in
+  check_max (React.S.value signal);
+  on_event w (React.S.changes signal) (fun values ->
+      check_max values;
+      close w;
+      if has_focus w || edited w then on_focus w
+  );
+  setup w;
+  bind Lwt_js_events.keydowns w.input (fun ev ->
+      (* [repeat]: the user is erasing the text with the key held down. *)
+      if
+        ev##.keyCode = 8 (* backspace *)
+        && text w = ""
+        && not (Js.to_bool ev##.repeat)
+      then
+        match List.rev (React.S.value signal) with
+        | [] -> ()
+        | _ :: rest -> set (List.rev rest)
+  )
+
+let%shared make_multiple
+    ?(a = [])
+    ?(a_inp = [])
+    ?(delay = 0.3)
+    ?(min_length = 1)
+    ?(list_label = "Suggestions")
+    ?(max : int option)
+    ?(remove_label = "Remove")
+    ?(equal : ('a -> 'a -> bool) Eliom.Shared.Value.t option)
+    ?(of_string : (string -> 'a option) Eliom.Client_value.t option)
+    ?(render :
+       ('a -> Html_types.div_content elt list) Eliom.Client_value.t option
+       )
+    ?(value : 'a list = [])
+    ~(to_string : ('a -> string) Eliom.Shared.Value.t)
+    (search : (string -> 'a list Lwt.t) Eliom.Client_value.t) =
+  let equal =
+    match equal with Some equal -> equal | None -> [%shared.unsafe ( = )]
+  in
+  let signal, set =
+    Eliom.Shared.React.S.create
+      ~eq:[%shared.unsafe List.equal (Eliom.Shared.Value.local ~%equal)]
+      value
+  in
+  let input, list = input_and_list ~a_inp ~list_label "" in
+  let remove =
+    [%client.unsafe remove ~equal:~%equal ~input:~%input (~%signal, ~%set)]
+  in
+  (* A reactive list keeps the elements of the other values when one is added:
+     the user may be clicking on the button of one of them. *)
+  let values =
+    Eliom.Shared.ReactiveData.RList.map
+      [%shared.unsafe
+        chosen_value
+          ~to_string:(Eliom.Shared.Value.local ~%to_string)
+          ~remove:~%remove ~remove_label:~%remove_label]
+      (Eliom.Shared.ReactiveData.RList.from_signal ~eq:equal signal)
   in
   let container =
-    D.div
+    container
       ~a:
-        (D.a_class ["ot-autocomplete"]
+        (F.a_class ["ot-autocomplete-multiple"]
         :: (a :> Html_types.div_attrib attrib list)
         )
-      [input; list]
+      [R.ul ~a:[F.a_class ["ot-autocomplete-values"]] values; input; list]
   in
   ignore
     [%client.unsafe
-      ( setup_one ~container:~%container ~input:~%input ~list:~%list
-          ~delay:~%delay ~min_length:~%min_length ~of_string:~%of_string
-          ~render:~%render ~to_string:~%to_string ~search:~%search
+      ( setup_multiple ~equal:~%equal ~max:~%max
+          (create ~container:~%container ~input:~%input ~list:~%list
+             ~delay:~%delay ~min_length:~%min_length ~of_string:~%of_string
+             ~render:~%render ~to_string:~%to_string ~search:~%search
+          )
           (~%signal, ~%set)
         : unit
       )];

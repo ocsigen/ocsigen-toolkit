@@ -138,3 +138,47 @@ val make :
     [a] and [a_inp] are attributes of the returned element and of the input.
     [list_label] is the name of the list for screen readers ("Suggestions" by
     default). *)
+
+val make_multiple :
+     ?a:[< Html_types.div_attrib] Eliom.Content.Html.attrib list
+  -> ?a_inp:[< Html_types.input_attrib] Eliom.Content.Html.attrib list
+  -> ?delay:float
+  -> ?min_length:int
+  -> ?list_label:string
+  -> ?max:int
+  -> ?remove_label:string
+  -> ?equal:('a -> 'a -> bool) Eliom.Shared.Value.t
+  -> ?of_string:(string -> 'a option) Eliom.Client_value.t
+  -> ?render:
+       ('a -> Html_types.div_content Eliom.Content.Html.elt list)
+       Eliom.Client_value.t
+  -> ?value:'a list
+  -> to_string:('a -> string) Eliom.Shared.Value.t
+  -> (string -> 'a list Lwt.t) Eliom.Client_value.t
+  -> [> `Div] Eliom.Content.Html.elt
+     * [> `Input] Eliom.Content.Html.elt
+     * 'a list Form.react_component
+(** [make_multiple ~to_string search] is like {!make}, for several values. The
+    values chosen by the user are displayed before the input, with [to_string],
+    in the order of their choice. A value is not suggested any more once it is
+    chosen.
+
+    A button after each value removes it. [remove_label] is the name of this
+    button for screen readers, followed by the text of the value ("Remove" by
+    default). The Backspace key, in the empty input, removes the last value.
+
+    Once there are [max] values, the input is read-only until one of them is
+    removed. Without [max], there is no limit. The setter does not check it.
+
+    The setter does not change the text that the user is typing, unless there are
+    [max] values. If [a_inp] makes the input read-only, the values can still be
+    removed.
+
+    When the user leaves the field, or presses Enter, the text is added to the
+    values if it is the one of exactly one suggestion, or if [of_string] accepts
+    it. Otherwise it is erased when the user leaves the field.
+
+    The returned element also has class [ot-autocomplete-multiple], and
+    [ot-autocomplete-full] when there are [max] values. The values are in a list
+    with class [ot-autocomplete-values]. Each one has class
+    [ot-autocomplete-value], and its button class [ot-autocomplete-remove]. *)
