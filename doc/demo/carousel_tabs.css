@@ -1,0 +1,16 @@
+.demo-tabs .ot-carousel {
+    width: 100%;
+    height: auto; /* full_height needs it: the default height is fixed */
+}
+
+/* The tabs stay visible when the window scrolls */
+.demo-tabs-header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background-color: white;
+}
+
+.demo-tabs-header .ot-active {
+    color: #0b62c4;
+}
