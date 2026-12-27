@@ -34,7 +34,7 @@
   "The Ocsigen Toolkit is a set of user interface widgets that facilitate the development of Eliom applications.")
  (depends
   (ocaml
-   (>= "4.08.0"))
+   (>= "4.14"))
   (js_of_ocaml
    (>= "6.4.1"))
   (eliom
