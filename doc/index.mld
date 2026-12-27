@@ -25,8 +25,9 @@ provides various runnable examples of Ocsigen Toolkit widgets. See the
 {{!/ocsigen-start/page-index}Ocsigen Start
 manual} for details.
 
-{b Try some of the widgets}: {!Ot.Carousel}, {!Ot.Popup} and {!Ot.Toggle} have a
-live demo in their documentation.
+{b Try the widgets}: the documentation of almost all of them has a live demo.
+Follow the links {{!overview}below}, or see
+{{:https://ocsigen.org/ocsigen-toolkit/dev/demo/}the list of the demos}.
 
 You can also see the widgets in action in
 {{:https://ocsigen.org/ocsigen-start/demo/}Ocsigen Start's demo application}
@@ -165,7 +166,7 @@ let%shared popup_button () =
       [txt "Open a popup"])
 ]}
 
-{1 Widgets overview}
+{1:overview Widgets overview}
 
 - {!Ot.Autocomplete}:
   text input that suggests values while the user is typing, for one or
@@ -208,7 +209,7 @@ let%shared popup_button () =
 - {!Ot.Time_picker}:
   clock-like widget that allows the user to pick a time
 - {!/ocsigen-toolkit.client/Ot.Tip} (client only):
-  a box displayed over the page content, closed by a click outside it
+  a box displayed over the page content, closed by a click anywhere
 - {!Ot.Toggle}:
   binary toggle widget
 

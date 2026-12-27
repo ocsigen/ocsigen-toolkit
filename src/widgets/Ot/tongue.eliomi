@@ -1,5 +1,43 @@
 [%%shared.start]
 
+(** {2 Tongue}
+
+    A panel that comes from a side of the screen and stops at the positions that
+    you choose. The user moves it with a finger on a touch screen, and the
+    program with a React event.
+
+    {%html:<!--wodoc:iframe src="../../../demo/index.html#tongue" title="Live demo of Ot.Tongue" width=375 height=280 loading=lazy-->%}
+
+    {{:https://ocsigen.org/ocsigen-toolkit/dev/demo/#tongue}Open the demo in its own page},
+    or see {{:https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/tongue.css}its
+    style sheet}.
+
+    Here the tongue has two positions: 70 pixels, or its whole content.
+
+    {@ocaml file=tongue.ml[
+    open Eliom.Content.Html
+
+    let demo () =
+      let update, move = React.E.create () in
+      let tongue =
+        Ot.Tongue.tongue ~side:`Bottom
+          ~stops:[`Px 70; `Full_content]
+          ~init:(`Px 70) ~update
+          [ F.div
+              ~a:[F.a_class ["demo-tongue"]]
+              [ F.p [F.txt "Drag me up and down with your finger,"]
+              ; F.p [F.txt "or use the buttons."]
+              ]
+          ]
+      in
+      [ F.button ~a:[F.a_onclick (fun _ -> move `Full_content)] [F.txt "Open"]
+      ; F.button ~a:[F.a_onclick (fun _ -> move (`Px 70))] [F.txt "Close"]
+      ; (tongue.Ot.Tongue.elt :> Html_types.div_content elt)
+      ]
+    ]}
+
+    [ot_tongue.css] is required. The demo adds the colors. *)
+
 type simple_stop = [`Percent of int | `Px of int | `Full_content]
 
 type stop =

@@ -24,11 +24,64 @@ open Js_of_ocaml
 
 (** {2 Picture uploader widget}
 
-    [Picture_uploader] allows the user to see a picture he wants to
-    send to the before sending it server.  Also, controllers can be
-    added to allow the user to specify a cropping area. No cropping is
-    actually done on the client side, it MUST be handled on server
-    side. *)
+    [Picture_uploader] allows the user to see a picture before sending it to the
+    server. Also, controllers can be added to allow the user to specify a
+    cropping area, with a mouse or a finger. No cropping is actually done on the
+    client side, it MUST be handled on server side: the function that sends the
+    file receives the whole file, and the part to remove on each side, in
+    percent.
+
+    {%html:<!--wodoc:iframe src="../../../demo/index.html#picture-uploader" title="Live demo of Ot.Picture_uploader" width=375 height=340 loading=lazy-->%}
+
+    {{:https://ocsigen.org/ocsigen-toolkit/dev/demo/#picture-uploader}Open the demo in its own page},
+    or see {{:https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/picture_uploader.css}its
+    style sheet}.
+
+    This demo uses {!mk_form}. It does not send anything: it shows what an
+    application would send. To send the file to an Eliom service, use the
+    functions [mk_service] and [ocaml_service_upload]. [~crop:(Some 1.)] asks for
+    a square.
+
+    {@ocaml file=picture_uploader.ml[
+    open Js_of_ocaml
+    open Eliom.Content.Html
+    open Lwt.Syntax
+
+    (* An application would send to its server the file and the part to remove on each
+       side, in percent *)
+    let upload result ?progress:_ ?cropping file =
+      let top, right, bottom, left =
+        match cropping with
+        | Some cropping -> React.S.value cropping
+        | None -> 0., 0., 0., 0.
+      in
+      Manip.replaceChildren result
+        [ F.txt
+            (Printf.sprintf
+               "%s: %d bytes. Remove %.0f%% (top), %.0f%% (right), %.0f%% \
+                (bottom), %.0f%% (left)."
+               (Js.to_string file##.name)
+               file##.size top right bottom left
+            )
+        ];
+      Lwt.return_unit
+
+    let demo () =
+      let result = D.p [D.txt "The picture stays in your browser."] in
+      let form =
+        let* form =
+          Ot.Picture_uploader.mk_form ~crop:(Some 1.)
+            ~input:([], [F.txt "Choose a picture"])
+            ~submit:([], [F.txt "Send"])
+            (upload result)
+        in
+        Lwt.return [form]
+      in
+      [Ot.Spinner.with_spinner_no_lwt ~a:[F.a_class ["demo-picture"]] form; result]
+    ]}
+
+    [ot_picture_uploader.css] is required. The demo changes the size of the
+    picture and the look of the first button. *)
 
 type cropping = (float * float * float * float) React.S.t
 

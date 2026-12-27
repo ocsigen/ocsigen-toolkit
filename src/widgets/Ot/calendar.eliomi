@@ -18,9 +18,43 @@
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
  *)
 
-(** Calendar widget *)
-
 [%%shared.start]
+
+(** {2 Calendar widget}
+
+    {!make_date_picker} returns a calendar and the date that the user chooses, a
+    React signal: the rest of the page can follow it.
+
+    {%html:<!--wodoc:iframe src="../../../demo/index.html#calendar" title="Live demo of Ot.Calendar" width=375 height=425 loading=lazy-->%}
+
+    {{:https://ocsigen.org/ocsigen-toolkit/dev/demo/#calendar}Open the demo in its own page},
+    or see {{:https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/calendar.css}its
+    style sheet}.
+
+    {@ocaml file=calendar.ml[
+    open Eliom.Content.Html
+
+    let string_of_date (year, month, day) =
+      Printf.sprintf "%04d-%02d-%02d" year month day
+
+    let demo () =
+      let calendar, date = Ot.Calendar.make_date_picker () in
+      [ calendar
+      ; F.p [F.txt "You chose "; R.txt (React.S.map string_of_date date); F.txt "."]
+      ]
+    ]}
+
+    {!make} has more options: highlight some days, or call a function after each
+    click. With [make], only the highlighted days are clickable, unless you give
+    [~click_non_highlighted:true]. The highlighted days have class
+    [ot-c-highlight]: the toolkit has no style for it, so add yours. Both
+    functions can allow only the dates of a period, and take the names of the days
+    and of the months as a parameter, to translate them.
+
+    The days and the arrows do not work with the keyboard.
+
+    The style of the calendar is in [ot_datetime.css], with the time picker and
+    the toggle. *)
 
 type intl =
   { i_days : string list

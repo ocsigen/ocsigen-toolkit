@@ -19,11 +19,51 @@
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
  *)
 
+[%%shared.start]
+
+(** {2 Tip widget}
+
+    A small box next to an element, above or below it, where there is enough
+    space. It closes with a click anywhere, or when the page scrolls.
+    This module exists only in the browser.
+
+    {%html:<!--wodoc:iframe src="../../../demo/index.html#tip" title="Live demo of Ot.Tip" width=375 height=150 loading=lazy-->%}
+
+    {{:https://ocsigen.org/ocsigen-toolkit/dev/demo/#tip}Open the demo in its own page},
+    or see {{:https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/tip.css}its
+    style sheet}.
+
+    {@ocaml file=tip.ml[
+    open Js_of_ocaml
+    open Eliom.Content.Html
+
+    let show_tip origin =
+      ignore
+        (Ot.Tip.display
+           ~container_a:[F.a_class ["ot-tip-menu"; "demo-tip"]]
+           ~origin
+           ~content:(fun _close -> [F.div [F.txt "Click anywhere to close me."]])
+           ()
+        )
+
+    let demo () =
+      let help =
+        F.button
+          ~a:
+            [ F.a_aria "label" ["Help"]
+            ; F.a_onclick (fun ev -> Js.Opt.iter ev##.currentTarget show_tip)
+            ]
+          [F.txt "?"]
+      in
+      [F.p [F.txt "Do you need some help? "; help]]
+    ]}
+
+    [ot_tip.css] is required. It has no colors: the demo adds them, and the
+    arrow. Keep the class [ot-tip-menu]: it places the box. *)
+
 [%%client.start]
 
 open Js_of_ocaml
-
-(** {2 Tip widget} *)
 
 (** This module implements a [display] function which displays a tip
     (i.e. a box over the page content).
