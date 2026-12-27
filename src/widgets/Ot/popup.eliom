@@ -138,9 +138,22 @@ let%client popup
   if close_on_background_click
   then
     Eliom.Client.Page_status.while_active ~stop (fun () ->
-        (* Close the popup when user clicks on background *)
-        let* event = Lwt_js_events.click box_dom in
-        if event##.target = Js.some box_dom then close () else Lwt.return_unit
+        (* Close the popup when user clicks on background. Some browsers also
+           send this click if the button is pressed in the popup and released on
+           the background, for example to select text. *)
+        let on_background event = event##.target = Js.some box_dom in
+        let pressed_inside = ref false in
+        Lwt.join
+          [ Lwt_js_events.mousedowns ~use_capture:true box_dom (fun event _ ->
+                pressed_inside := not (on_background event);
+                Lwt.return_unit
+            )
+          ; Lwt_js_events.clicks box_dom (fun event _ ->
+                if on_background event && not !pressed_inside
+                then close ()
+                else Lwt.return_unit
+            )
+          ]
     );
   (* Popups are added at the end of the body: the last one is above the others *)
   let is_last () =
