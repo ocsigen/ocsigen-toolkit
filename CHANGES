@@ -65,6 +65,8 @@
 * Ot.Pulltorefresh: if the refresh function raises an exception, the refresh
   fails. The content stayed shifted, and blocked the next touches.
 * Ot.Pulltorefresh: a touch cancelled by the browser does not refresh any more.
+* Ot.Pulltorefresh: an exception in the header function during a pull or a
+  refresh is logged. The content stayed shifted, and there was no refresh.
 * Ot.Carousel.wheel: the wheel has one face for each element by default, not 20
   faces: two elements do not appear at the same place any more when it turns
   fast. A quarter of a turn is empty after the last element, and there are at

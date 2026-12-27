@@ -43,15 +43,20 @@ test("a second finger does not refresh", async ({ page, browserName }) => {
   await expectAt(page, "#content", { y: rest });
 });
 
-test("a refresh can fail", async ({ page }) => {
-  await open(page, "pull-failing");
-  for (const calls of ["1", "2"]) {
-    await swipe(page, [200, 100], [200, 300]);
-    await expect(refreshed(page)).toHaveText(calls);
-    await expectAt(page, "#content", { y: rest });
-    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
-  }
-});
+for (const [name, hash] of [
+  ["a refresh can fail", "pull-failing"],
+  ["an exception in the header does not block the widget", "pull-header-failing"],
+]) {
+  test(name, async ({ page }) => {
+    await open(page, hash);
+    for (const calls of ["1", "2"]) {
+      await swipe(page, [200, 100], [200, 300]);
+      await expect(refreshed(page)).toHaveText(calls);
+      await expectAt(page, "#content", { y: rest });
+      await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+    }
+  });
+}
 
 test("the page follows the finger", async ({ page }) => {
   const f = await finger(page);

@@ -469,9 +469,9 @@ let scroll_page () =
   let carousel, _, _, state = carousel pages in
   (carousel :> Html_types.div_content elt) :: state
 
-let pull_page ?(fail = false) () =
+let pull_page ?header ?(fail = false) () =
   let refreshed, on_refresh = counter () in
-  [ Ot.Pulltorefresh.make ~app_only:false ~dragThreshold:15.
+  [ Ot.Pulltorefresh.make ?header ~app_only:false ~dragThreshold:15.
       ~a:[F.a_id "pull"]
       ~content:
         (F.div
@@ -628,6 +628,10 @@ let show_page () =
     | "#swipe" -> swipe_page ()
     | "#pull" -> pull_page ()
     | "#pull-failing" -> pull_page ~fail:true ()
+    | "#pull-header-failing" ->
+        pull_page
+          ~header:(function None -> [] | Some _ -> failwith "On purpose")
+          ()
     | "#calendar" -> date_picker ~init:(2026, 12, 20) ()
     | "#calendar-today" -> date_picker ()
     | "#calendar-period" -> calendar_period_page ()
