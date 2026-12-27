@@ -85,7 +85,7 @@ module Make (Conf : CONF) = struct
           let target = ev##.changedTouches##item 0 in
           Js.Optdef.iter target (fun target ->
               let dY = -. !dragStart +. Js.to_float target##.clientY in
-              distance := Float.sqrt dY *. scale;
+              distance := Float.sqrt (Float.max 0. dY) *. scale;
               if !first_move
               then
                 scrollingX :=
@@ -96,7 +96,13 @@ module Make (Conf : CONF) = struct
             the page is scrolled down*)
           if !top && !distance > 0. && not !scrollingX
           then touchmove_handler_ ev
-          else joinRefreshFlag := false
+          else if !joinRefreshFlag
+          then (
+            (* back above the start point, or the page was scrolled *)
+            joinRefreshFlag := false;
+            Conf.set_state None;
+            set_position 0.
+          )
         )
     );
     first_move := false;
