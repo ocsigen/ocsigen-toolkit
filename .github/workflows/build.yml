@@ -55,6 +55,12 @@ jobs:
 
       - run: opam exec -- dune build @install
 
+      # The live demos of the documentation, which are not in the package
+      - run: opam exec -- dune build @doc-manual
+
+      # The documentation of the widgets shows the code of the demos
+      - run: opam exec -- dune test
+
       # Browser tests (test/e2e), not required to pass for now
       - name: Browser tests
         if: runner.os == 'Linux' && matrix.ocaml-compiler == '5.4'
