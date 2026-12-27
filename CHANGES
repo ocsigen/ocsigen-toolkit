@@ -1,4 +1,6 @@
 ===== dev =====
+* New module Ot.Autocomplete: a text input that suggests values while the user
+  is typing. It needs css/ot_autocomplete.css.
 * Ot.Swipe: new implementation of the elements moved with a finger, now used by
   Carousel, Drawer, Tongue and Pulltorefresh, and available to write your own
   widgets (functions create, gesture and move). See the manual.
