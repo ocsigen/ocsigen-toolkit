@@ -77,6 +77,7 @@
   turns fast. A click on an element does not go to a hidden one any more. If you
   have your own copy of the style sheet, update it: the transition of
   .ot-carpage is removed, and .ot-hidden-wheel-face uses visibility, not opacity.
+* Ot.Popup: new function prompt, to ask the user for a line of text.
 * Ot.Calendar: new style. The classes are the same, and the colors are CSS
   variables (--ot-c-accent...). The calendar fits in its container, from 280px
   to 320px: it was 390px wide. If you have your own style sheet, the arrows are

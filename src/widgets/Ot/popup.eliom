@@ -188,3 +188,59 @@ let%client confirm ?(a = []) question yes no =
       ; no, (fun () -> Lwt.return_false), ["ot-popup-no"]
       ]
     []
+
+let%client new_question_id =
+  let last = ref 0 in
+  fun () ->
+    incr last;
+    Printf.sprintf "ot-popup-question-%d" !last
+
+let%client prompt ?(a = []) ?(a_inp = []) ?(value = "") question ok cancel =
+  let a = (a :> Html_types.div_attrib attrib list) in
+  let a_inp = (a_inp :> Html_types.input_attrib attrib list) in
+  let question = (question :> Html_types.div_content elt list) in
+  let question_id = new_question_id () in
+  let input =
+    D.Raw.input
+      ~a:(a_value value :: a_aria "labelledby" [question_id] :: a_inp)
+      ()
+  in
+  let answer = ref None in
+  let t, w = Lwt.wait () in
+  let* _ =
+    popup
+      ~a:(a_class ["ot-popup-prompt"] :: a)
+      ~close_on_escape:true
+      ~onclose:(fun () -> Lwt.wakeup w !answer; Lwt.return_unit)
+      (fun do_close ->
+        let validate ev =
+          Dom.preventDefault ev;
+          answer := Some (Js.to_string (To_dom.of_input input)##.value);
+          Lwt.async do_close
+        in
+        (* A form, so that the browser handles the Enter key and the validation
+           attributes of the input *)
+        Lwt.return
+          (F.Raw.form
+             ~a:[a_class ["ot-popup-prompt-form"]; a_onsubmit validate]
+             [ hcf
+                 ~header:[div ~a:[a_id question_id] question]
+                 ~footer:
+                   [ F.Raw.button
+                       ~a:[a_button_type `Submit; a_class ["ot-popup-yes"]]
+                       ok
+                   ; F.Raw.button
+                       ~a:
+                         [ a_button_type `Button
+                         ; a_class ["ot-popup-no"]
+                         ; a_onclick (fun _ -> Lwt.async do_close)
+                         ]
+                       cancel
+                   ]
+                 [input]
+             ]
+          )
+      )
+  in
+  let input = To_dom.of_input input in
+  input##focus; input##select; t

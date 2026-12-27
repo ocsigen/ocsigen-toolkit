@@ -160,6 +160,30 @@ val confirm :
     [yes] is the content of the 'yes' button (returning true)
     [no] is the content of the 'no' button (returning false) *)
 
+val prompt :
+     ?a:[< div_attrib] attrib list
+  -> ?a_inp:[< input_attrib] attrib list
+  -> ?value:string
+  -> [< header_content_fun] elt list
+  -> ([< button_content_fun] as 'a) elt list
+  -> 'a elt list
+  -> string option Lwt.t
+(** Ask the user for a line of text, like [window.prompt].
+    [prompt ?a ?a_inp ?value question ok cancel] returns [Some text] when the
+    user clicks on the [ok] button or hits the enter key, and [None] with the
+    [cancel] button or the escape key.
+    [a] is a list of attributes to add to the popup
+    [a_inp] is a list of attributes to add to the input. The browser checks its
+    constraints before validating, for example [a_pattern "[a-z]+"]. An empty
+    text is accepted unless you add [a_required ()].
+    [value] is the initial text (default: empty)
+    [question] is the content of the popup header. It must not contain buttons
+    or forms, because it is displayed in a form.
+
+    If you call [prompt] when the enter key is pressed (event [keydown]), call
+    [preventDefault] on this event. Otherwise the same key press also validates
+    the prompt. *)
+
 val enable_page_scroll : unit -> unit
 (** Allows to fix the body manually (see [?enable_scrolling_hack] above) *)
 
