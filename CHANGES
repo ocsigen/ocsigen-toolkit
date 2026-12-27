@@ -78,6 +78,8 @@
   have your own copy of the style sheet, update it: the transition of
   .ot-carpage is removed, and .ot-hidden-wheel-face uses visibility, not opacity.
 * Ot.Popup: new function prompt, to ask the user for a line of text.
+* Ot.Popup: the escape key does not close the popups that are under another one
+  any more, and is ignored if its default action is prevented.
 * Ot.Calendar: new style. The classes are the same, and the colors are CSS
   variables (--ot-c-accent...). The calendar fits in its container, from 280px
   to 320px: it was 390px wide. If you have your own style sheet, the arrows are

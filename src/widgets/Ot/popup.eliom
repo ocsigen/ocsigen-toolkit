@@ -142,11 +142,28 @@ let%client popup
         let* event = Lwt_js_events.click box_dom in
         if event##.target = Js.some box_dom then close () else Lwt.return_unit
     );
+  (* Popups are added at the end of the body: the last one is above the others *)
+  let is_last () =
+    let popups =
+      Dom_html.document##getElementsByClassName (Js.string "ot-popup-background")
+    in
+    popups##item (popups##.length - 1) = Js.some box_dom
+  in
   if close_on_escape
   then
     Eliom.Client.Page_status.while_active ~stop (fun () ->
         Lwt_js_events.keydowns Dom_html.window @@ fun ev _ ->
-        if ev##.keyCode = 27 then close () else Lwt.return_unit
+        if
+          ev##.keyCode = 27
+          && (not (Js.to_bool ev##.defaultPrevented))
+          && is_last ()
+        then (
+          (* So that the popup below, which is now the last one, ignores this
+             event if it receives it later *)
+          Dom.preventDefault ev;
+          close ()
+        )
+        else Lwt.return_unit
     );
   popup := Some box;
   Manip.appendToBody box;

@@ -128,7 +128,8 @@ val popup :
     background of the popup closes it.
 
     If [close_on_escape] (default: true if [close_button] is supplied) then
-    hitting the escape key will close the popup.
+    hitting the escape key will close the popup, unless another popup is open
+    above it, or the default action of the event is prevented.
 *)
 
 val ask_question :
