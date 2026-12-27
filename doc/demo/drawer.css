@@ -1,0 +1,19 @@
+.demo-drawer-menu {
+    margin: 0;
+    padding: 1rem;
+    list-style: none;
+}
+
+.demo-drawer-menu button {
+    width: 100%;
+    padding: 0.75rem;
+    border: none;
+    background: none;
+    text-align: left;
+    cursor: pointer;
+}
+
+/* Some space for the button of the drawer, on the top left corner */
+.demo-drawer-page {
+    margin-top: 50px;
+}

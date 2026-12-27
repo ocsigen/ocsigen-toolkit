@@ -7,7 +7,8 @@ body {
     color: #333;
 }
 
-button {
+button,
+input {
     font: inherit;
 }
 

@@ -1,0 +1,20 @@
+.demo-tip {
+    margin: 14px 0;
+    padding: 0.75rem;
+    border-radius: 4px;
+    background-color: #333;
+    color: white;
+}
+
+/* The arrow: a square of 28 pixels, with only one side visible */
+.demo-tip > .ot-tip-src {
+    border: 14px solid transparent;
+}
+
+.demo-tip.ot-tip-top > .ot-tip-src {
+    border-bottom-color: #333;
+}
+
+.demo-tip.ot-tip-bottom > .ot-tip-src {
+    border-top-color: #333;
+}

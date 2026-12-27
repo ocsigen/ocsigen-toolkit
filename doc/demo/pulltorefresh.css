@@ -1,0 +1,18 @@
+/* The style sheet of the widget expects this value */
+.ot-pull-refresh-head-container {
+    box-sizing: border-box;
+}
+
+/* The widget hides what goes out of it: here it is as large as the page */
+.ot-pull-refresh-wrapper {
+    margin: -1rem;
+}
+
+.ot-pull-refresh-container {
+    display: flow-root;
+    min-height: 100vh;
+}
+
+.demo-pull {
+    padding: 1px 1rem;
+}

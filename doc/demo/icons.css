@@ -1,0 +1,17 @@
+/* Most icons have the size of the text */
+.demo-icons .ot-icon {
+    font-size: 2rem;
+}
+
+.demo-icons {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+    text-align: center;
+}
+
+.demo-icons > div {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}

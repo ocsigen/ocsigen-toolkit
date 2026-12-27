@@ -1,0 +1,36 @@
+.demo-menu {
+    display: inline-block;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.demo-menu:hover {
+    background-color: #eee;
+}
+
+.demo-menu > .ot-dropdown-button {
+    box-sizing: border-box;
+    padding: 0.5rem 1rem;
+}
+
+.demo-menu > .ot-dropdown-menu {
+    left: 0;
+    right: auto;
+    background-color: white;
+}
+
+.demo-menu > .ot-dropdown-menu button {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 0.5rem 1rem;
+    border: none;
+    background: none;
+    text-align: left;
+    cursor: pointer;
+}
+
+.demo-menu > .ot-dropdown-menu button:hover {
+    background-color: #eee;
+}

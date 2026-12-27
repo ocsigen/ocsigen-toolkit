@@ -1,0 +1,19 @@
+.demo-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 2.5rem;
+}
+
+.demo-row > :first-child {
+    width: 3.5rem;
+}
+
+.demo-row > :last-child {
+    margin-left: auto;
+    color: #0b62c4;
+}
+
+.demo-row > input {
+    min-width: 0;
+}

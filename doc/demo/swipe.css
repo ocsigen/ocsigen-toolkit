@@ -1,0 +1,17 @@
+.demo-lines {
+    min-height: 12rem;
+    margin-bottom: 0.5rem;
+    overflow: hidden;
+}
+
+.demo-line {
+    box-sizing: border-box;
+    height: 3rem;
+    padding: 0.75rem;
+    border-bottom: 1px solid #ccc;
+    background-color: #f4f4f4;
+    cursor: grab;
+    /* A long press must not select the text */
+    -webkit-user-select: none;
+    user-select: none;
+}

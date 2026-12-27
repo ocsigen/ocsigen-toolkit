@@ -53,7 +53,7 @@ redirect. Add `--local` to fetch the shared `/css//img/` assets and preview offl
 
 The documentation of the widgets, in their interfaces, shows them in frames. All the
 frames load the same client-side program, [`doc/demo`](demo): the fragment of the URL
-selects the demo (`demo/index.html#popup`), and without it the page shows all of them.
+selects the demo (`demo/index.html#popup`), and without it the page lists them.
 `wodoc build` compiles the program (`dune build @doc-manual`) and publishes it in
 `demo/`, so each version of the documentation keeps its own demos.
 
@@ -69,7 +69,10 @@ To add a demo:
 1. Write `doc/demo/<widget>.ml`, with a function `demo`, and add it to the list in
    `doc/demo/demo.ml`. If the demo needs some style, write `doc/demo/<widget>.css`.
    A widget can have several demos (`carousel_tabs.ml`): all the style sheets are
-   loaded together, so start their selectors with a class of the demo.
+   loaded together, so start their selectors with a class of the demo, or of the widget
+   if it has only one demo.
+   If the widget only follows a finger, `Finger.of_mouse` lets the reader try it with a
+   mouse (`Ot.Swipe` has a parameter for that).
 2. In the interface of the widget, add the frame, the links to the demo and to its
    style sheet, and an empty block `{@ocaml file=<widget>.ml[` ... `]}`, like in
    [`toggle.eliomi`](../src/widgets/Ot/toggle.eliomi).
