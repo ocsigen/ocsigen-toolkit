@@ -47,6 +47,12 @@ let carousel_page ?vertical () =
   :: button "disable" (fun () -> set_disabled true)
   :: state
 
+(* An event arrives before the carousel is in the page *)
+let early_page () =
+  let elt, _, change, state = carousel (List.mapi page colours) in
+  change (`Goto 2);
+  (elt :> Html_types.div_content elt) :: state
+
 (* Two carousels: each one follows the other *)
 let synchronized_page () =
   let elt, pos, change, state = carousel (List.mapi page colours) in
@@ -82,18 +88,18 @@ let nested_page () =
   :: state
 
 (* A wheel with [length] elements, 100px below the top of the page *)
-let wheel_page ?faces length () =
+let wheel_page ?loop ?faces length () =
   let update, change = React.E.create () in
   let elt, pos, swipe_pos =
     Ot.Carousel.wheel
       ~a:[F.a_id "carousel"]
-      ?faces ~update
+      ?loop ?faces ~update
       (List.init length (fun i -> F.div [F.txt (Printf.sprintf "face %d" i)]))
   in
   let vis_elts = React.S.const 1 in
   [ (elt :> Html_types.div_content elt)
-  ; Ot.Carousel.previous ~a:[F.a_id "prev"] ~change ~pos []
-  ; Ot.Carousel.next ~a:[F.a_id "next"] ~change ~pos ~vis_elts ~length []
+  ; Ot.Carousel.previous ~a:[F.a_id "prev"] ?loop ~change ~pos []
+  ; Ot.Carousel.next ~a:[F.a_id "next"] ?loop ~change ~pos ~vis_elts ~length []
   ; button "first" (fun () -> change (`Goto 0))
   ; button "last" (fun () -> change (`Goto (length - 1)))
   ; show_int "pos" pos
@@ -298,12 +304,15 @@ let show_page () =
     match Js.to_string Dom_html.window##.location##.hash with
     | "#carousel" -> carousel_page ()
     | "#vertical" -> carousel_page ~vertical:true ()
+    | "#early" -> early_page ()
     | "#synchronized" -> synchronized_page ()
     | "#nested" -> nested_page ()
     | "#raising" -> raising_page ()
     | "#ribbon" -> ribbon_page ()
     | "#wheel" -> wheel_page 30 ()
     | "#wheel-short" -> wheel_page 3 ()
+    | "#wheel-loop" -> wheel_page ~loop:true 30 ()
+    | "#wheel-loop-short" -> wheel_page ~loop:true 3 ()
     | "#wheel-faces" -> wheel_page ~faces:20 40 ()
     | "#drawer-left" -> drawer_page `Left
     | "#drawer-right" -> drawer_page `Right

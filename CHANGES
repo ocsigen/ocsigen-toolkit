@@ -30,6 +30,8 @@
 * Ot.Carousel: a swipe on a disabled carousel does nothing: class ot-swiping
   stayed.
 * Ot.Carousel: pos_post is always updated at the end of a move, and only then.
+* Ot.Carousel: an update event that arrives before the carousel is in the page is
+  taken into account.
 * Ot.Carousel, Ot.Tongue: an update event during a swipe ends the swipe. The
   events are handled just after the update step of React. If several ones arrive
   at the same time, only the last one counts.
@@ -64,6 +66,8 @@
   fast. A quarter of a turn is empty after the last element, and there are at
   least 12 faces. The wheel is larger if the list is long: use ~faces:20 to get
   the previous one.
+* Ot.Carousel.wheel: with ~loop:true, the first element comes after the last one.
+  Use it also for the buttons Ot.Carousel.previous and next.
 
 ===== 5.0.0 (2026-11-26) =====
 * Module namespace modernization

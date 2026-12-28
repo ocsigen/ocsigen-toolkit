@@ -67,15 +67,19 @@ test.describe("horizontal", () => {
     await expect(page.locator(".ot-car2")).not.toHaveClass(/ot-swiping/);
   });
 
-  test("the number of visible pages changes", async ({ page }) => {
-    const width = (w) => page.addStyleTag({ content: `.ot-car2 { width: ${w} !important }` });
-    await width("25%");
-    await page.setViewportSize({ width: 401, height: 600 });
-    await page.waitForTimeout(100);
-    await width("100%");
-    await swipe(page, [250, 75], [50, 75]);
-    await expect(text(page, "pos")).toHaveText("1");
-  });
+  for (const [event, move, pos] of [
+    ["a swipe", (page) => swipe(page, [250, 75], [50, 75]), "1"],
+    ["an event", (page) => page.click("#last"), "3"],
+  ])
+    test(`the number of visible pages changes before ${event}`, async ({ page }) => {
+      const width = (w) => page.addStyleTag({ content: `.ot-car2 { width: ${w} !important }` });
+      await width("25%");
+      await page.setViewportSize({ width: 401, height: 600 });
+      await page.waitForTimeout(100);
+      await width("100%");
+      await move(page);
+      await expect(text(page, "pos")).toHaveText(pos);
+    });
 
   test("the first page does not go to the right", async ({ page }) => {
     const f = await finger(page);
@@ -109,6 +113,13 @@ test.describe("horizontal", () => {
     await expect(text(page, "pos_post")).toHaveText("3");
     await expectAt(page, "#page3", { x: 0 });
   });
+});
+
+test("an event before the carousel is in the page", async ({ page }) => {
+  await open(page, "early");
+  await expectAt(page, "#page2", { x: 0 });
+  await expect(text(page, "pos")).toHaveText("2");
+  await expect(text(page, "pos_post")).toHaveText("2");
 });
 
 test("vertical carousel", async ({ page }) => {

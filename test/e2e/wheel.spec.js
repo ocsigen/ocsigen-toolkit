@@ -1,5 +1,5 @@
 "use strict";
-const { test, expect, open, swipe } = require("./helpers");
+const { test, expect, open, swipe, fast, finger, drag } = require("./helpers");
 
 const text = (page, id) => page.locator(`#${id}`);
 
@@ -70,6 +70,66 @@ test.describe("a wheel that stops", () => {
     await stopped(page);
     expect(await angle(page)).toBeCloseTo(30, 2);
   });
+});
+
+test.describe("a wheel that loops", () => {
+  test.beforeEach(({ page }) => open(page, "wheel-loop"));
+
+  test("the last face is before the first one", async ({ page }) => {
+    const visible = await faces(page);
+    const first = visible.indexOf(0);
+    expect(visible.slice(first - 2, first + 3)).toEqual([28, 29, 0, 1, 2]);
+    await expect(page.locator(".ot-hidden-wheel-face")).toHaveCount(0);
+  });
+
+  test("events go beyond the ends, by the shortest way", async ({ page }) => {
+    await expect(text(page, "prev")).not.toHaveClass(/ot-blurred/);
+    await page.click("#prev");
+    await expect(text(page, "pos")).toHaveText("29");
+    await stopped(page);
+    expect(await angle(page)).toBeCloseTo(-12, 2);
+    await expect(page.locator(".ot-active")).toHaveText("face 29");
+    await expect(text(page, "next")).not.toHaveClass(/ot-blurred/);
+    await page.click("#first");
+    await expect(text(page, "pos")).toHaveText("0");
+    expect(await angle(page)).toBeCloseTo(0, 2);
+    await page.click("#last");
+    await expect(text(page, "pos")).toHaveText("29");
+    expect(await angle(page)).toBeCloseTo(-12, 2);
+    await page.click("#next");
+    await expect(text(page, "pos")).toHaveText("0");
+  });
+
+  test("a finger goes beyond the ends", async ({ page }) => {
+    const f = await finger(page);
+    await f.down(200, 110);
+    await drag(f, [200, 110], [200, 165]);
+    await expect(text(page, "swipe_pos")).toHaveText(/-(1\.[89]|2)/);
+    await f.wait(200);
+    await f.up();
+    await expect(text(page, "pos")).toHaveText("28");
+    await stopped(page);
+    await swipe(page, [200, 110], [200, 30]);
+    await expect(text(page, "pos")).toHaveText("1");
+  });
+
+  test("more than one turn", async ({ page }) => {
+    for (let i = 0; i < 6; i++) await swipe(page, [200, 190], [200, 10], fast);
+    await stopped(page);
+    const turned = (await angle(page)) / 12;
+    expect(turned).toBeGreaterThan(30);
+    const pos = Math.round(turned) % 30;
+    await expect(text(page, "pos")).toHaveText(String(pos));
+    expect(await faces(page)).toContain(pos);
+  });
+});
+
+test("a wheel with too few faces does not loop", async ({ page }) => {
+  await open(page, "wheel-loop-short");
+  expect(await faces(page)).toEqual([0, 1, 2]);
+  await page.click("#prev");
+  await stopped(page);
+  await expect(text(page, "pos")).toHaveText("0");
 });
 
 test("fewer faces than elements", async ({ page }) => {
