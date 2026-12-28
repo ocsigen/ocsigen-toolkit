@@ -11,8 +11,7 @@
    ocsigen-toolkit
    --libraries
    calendar
-   --preprocess
-   lwt_ppx
+   --preprocess=lwt_ppx,--,-internal-prefix,Ot
    --dune
    %{dep:dune})))
 
@@ -63,7 +62,10 @@
    ocsigen-ppx-rpc
    js_of_ocaml-ppx_deriving_json
    --rpc-raw
-   lwt_ppx))
+   lwt_ppx
+   --
+   -internal-prefix
+   Ot))
  (libraries eliom.server calendar))
 
 (subdir
@@ -108,4 +110,6 @@
     ../.ot.objs/byte
     .
     --
-    --rpc-raw))))
+    --rpc-raw
+    -internal-prefix
+    Ot))))
