@@ -191,25 +191,43 @@ let%shared drawer
       )]
   in
   let close = wrap_close close in
-  let open_ =
+  (* What an open drawer needs outside of its elements *)
+  let set_open =
     [%client
       ( fun () ->
           ~%scroll_pos := Js.to_float Dom_html.window##.scrollY;
-          Option.iter (fun f -> f ()) ~%onopen;
-          ~%move
-            ~by:(if ~%is_open () then 0. else ~%distance ())
-            ~onend:(fun () -> remove_class ~%bckgrnd "opening")
-            (fun () ->
-              add_class ~%bckgrnd "open";
-              Dom_html.document##.body##.style##.top
-              := Js.string (Printf.sprintf "%.2fpx" (-. !(~%scroll_pos)));
-              remove_class ~%bckgrnd "closing";
-              add_class ~%bckgrnd "opening"
-            );
+          Dom_html.document##.body##.style##.top
+          := Js.string (Printf.sprintf "%.2fpx" (-. !(~%scroll_pos)));
           bind_click_outside ~%bckgrnd ~%d ~%close;
           Eliom.Client.Page_status.onactive ~stop:(fst ~%stop_open_event)
             (fun () -> html_ManipClass_add "ot-drawer-open"
           )
+        : unit -> unit
+      )]
+  in
+  if opened
+  then
+    ignore
+      [%client
+        ( Eliom.Client.Page_status.onactive ~once:true (fun () ->
+              if ~%is_open () then ~%set_open ()
+          )
+          : unit
+        )];
+  let open_ =
+    [%client
+      ( fun () ->
+          Option.iter (fun f -> f ()) ~%onopen;
+          let was_open = ~%is_open () in
+          if not was_open then ~%set_open ();
+          ~%move
+            ~by:(if was_open then 0. else ~%distance ())
+            ~onend:(fun () -> remove_class ~%bckgrnd "opening")
+            (fun () ->
+              add_class ~%bckgrnd "open";
+              remove_class ~%bckgrnd "closing";
+              add_class ~%bckgrnd "opening"
+            )
         : unit -> unit
       )]
   in

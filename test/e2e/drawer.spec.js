@@ -128,10 +128,35 @@ test("a short fast swipe closes the drawer", async ({ page }) => {
   await expectClosed(page);
 });
 
-test("a drawer opened from the beginning", async ({ page }) => {
-  await open(page, "drawer-opened");
-  await swipe(page, [300, 300], [100, 300]);
+test.describe("a drawer opened from the beginning", () => {
+  test.beforeEach(async ({ page }) => {
+    await open(page, "drawer-opened");
+    await expect(page.locator("html")).toHaveClass("ot-drawer-open");
+  });
+  test.afterEach(async ({ page }) => {
+    await expectClosed(page);
+    await expect(page.locator("html")).not.toHaveClass(/ot-drawer/);
+  });
+
+  test("is closed by a swipe", ({ page }) => swipe(page, [300, 300], [100, 300]));
+
+  test("is closed by a click outside", ({ page }) => page.mouse.click(390, 300));
+});
+
+test("the page is where it was after the drawer is closed", async ({ page }) => {
+  await open(page, "drawer-left");
+  await page.evaluate(() => {
+    document.body.style.height = "2000px";
+    window.scrollTo(0, 300);
+    // Opening an open drawer changes nothing
+    document.getElementById("open").click();
+    document.getElementById("open").click();
+  });
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await expectAt(page, "#open", { y: -100 });
+  await page.evaluate(() => document.getElementById("close").click());
   await expectClosed(page);
+  expect(await page.evaluate(() => window.scrollY)).toBe(300);
 });
 
 test("wrap_close can keep the drawer open", async ({ page }) => {
