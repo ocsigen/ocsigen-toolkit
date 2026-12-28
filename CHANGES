@@ -59,6 +59,11 @@
 * Ot.Pulltorefresh: if the refresh function raises an exception, the refresh
   fails. The content stayed shifted, and blocked the next touches.
 * Ot.Pulltorefresh: a touch cancelled by the browser does not refresh any more.
+* Ot.Carousel.wheel: the wheel has one face for each element by default, not 20
+  faces: two elements do not appear at the same place any more when it turns
+  fast. A quarter of a turn is empty after the last element, and there are at
+  least 12 faces. The wheel is larger if the list is long: use ~faces:20 to get
+  the previous one.
 
 ===== 5.0.0 (2026-11-26) =====
 * Module namespace modernization

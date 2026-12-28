@@ -939,12 +939,15 @@ let%shared wheel_make_transform z faces face_size ~vertical ?(delta = 0) pos =
   then Printf.sprintf "translateZ(%dpx) rotateX(%.3fdeg)" (-z) angle
   else Printf.sprintf "translateZ(%dpx) rotateY(%.3fdeg)" (-z) angle
 
-let%shared wheel_page_attribute pos z faces ~vertical page_number =
+let%shared wheel_page_style z faces ~vertical page_number =
   let v = if vertical then "X" else "Y" in
   let angle = -.float page_number *. 360. /. float faces in
-  let style =
-    Printf.sprintf "transform: rotate%s(%.3fdeg) translateZ(%dpx)" v angle z
-  in
+  a_style
+    (Printf.sprintf "transform: rotate%s(%.3fdeg) translateZ(%dpx)" v angle z)
+
+(* If there are more pages than faces, several pages have the same place: the
+   ones that are more than half a turn from the current position are hidden. *)
+let%shared wheel_page_visibility pos faces page_number =
   let cls =
     Eliom.Shared.React.S.map
       [%shared
@@ -962,7 +965,10 @@ let%shared wheel_page_attribute pos z faces ~vertical page_number =
           ]]
       pos
   in
-  [R.a_class cls; a_style style]
+  R.a_class cls
+
+(* With fewer faces, the wheel is too small to look like a cylinder *)
+let%shared wheel_min_faces = 12
 
 let%shared wheel
     ?(a = [])
@@ -973,10 +979,21 @@ let%shared wheel
     ?allow_overswipe
     ?update
     ?disabled
-    ?(faces = 20)
+    ?faces
     ?(face_size = 25)
     content =
   let a = a_class ["ot-wheel"] :: a in
+  let nb_pages = List.length content in
+  let may_hide_pages = Option.is_some faces in
+  let faces =
+    match faces with
+    | Some faces -> faces
+    | None ->
+        (* At least a quarter of the turn is empty: as the wheel shows less than
+           a quarter of a turn on each side of the current page, the last page
+           is not seen before the first one, except with [allow_overswipe]. *)
+        max wheel_min_faces (((4 * nb_pages) + 2) / 3)
+  in
   let z =
     int_of_float (float face_size /. (2. *. tan (3.14159 /. float faces)))
   in
@@ -987,7 +1004,13 @@ let%shared wheel
     make ~a ~vertical ~position ?transition_duration ?inertia ?allow_overswipe
       ?update ?disabled
       ~make_transform:[%shared wheel_make_transform ~%z ~%faces ~%face_size]
-      ~make_page_attribute:[%shared wheel_page_attribute ~%pos2 ~%z ~%faces]
+      ~make_page_attribute:
+        [%shared
+          fun ~vertical page_number ->
+            let style = wheel_page_style ~%z ~%faces ~vertical page_number in
+            if ~%may_hide_pages
+            then [wheel_page_visibility ~%pos2 ~%faces page_number; style]
+            else [style]]
       content
   in
   let _ =

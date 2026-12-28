@@ -81,6 +81,25 @@ let nested_page () =
   :: show_int "inner_pos" inner.Ot.Carousel.pos
   :: state
 
+(* A wheel with [length] elements, 100px below the top of the page *)
+let wheel_page ?faces length () =
+  let update, change = React.E.create () in
+  let elt, pos, swipe_pos =
+    Ot.Carousel.wheel
+      ~a:[F.a_id "carousel"]
+      ?faces ~update
+      (List.init length (fun i -> F.div [F.txt (Printf.sprintf "face %d" i)]))
+  in
+  let vis_elts = React.S.const 1 in
+  [ (elt :> Html_types.div_content elt)
+  ; Ot.Carousel.previous ~a:[F.a_id "prev"] ~change ~pos []
+  ; Ot.Carousel.next ~a:[F.a_id "next"] ~change ~pos ~vis_elts ~length []
+  ; button "first" (fun () -> change (`Goto 0))
+  ; button "last" (fun () -> change (`Goto (length - 1)))
+  ; show_int "pos" pos
+  ; show "swipe_pos" (React.S.map (Printf.sprintf "%.2f") swipe_pos)
+  ]
+
 let ribbon_page () =
   let elt, pos, change, state = carousel (List.mapi page colours) in
   let title i _ =
@@ -283,6 +302,9 @@ let show_page () =
     | "#nested" -> nested_page ()
     | "#raising" -> raising_page ()
     | "#ribbon" -> ribbon_page ()
+    | "#wheel" -> wheel_page 30 ()
+    | "#wheel-short" -> wheel_page 3 ()
+    | "#wheel-faces" -> wheel_page ~faces:20 40 ()
     | "#drawer-left" -> drawer_page `Left
     | "#drawer-right" -> drawer_page `Right
     | "#drawer-top" -> drawer_page `Top

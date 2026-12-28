@@ -180,14 +180,27 @@ val wheel :
   -> [> `Div] Eliom.Content.Html.elt
      * int Eliom.Shared.React.S.t
      * float React.S.t Eliom.Client_value.t
-(** Carousel with 3D effect. Faces are displayed on a cylinder.
-    Give the number of faces you want as parameter [faces] (default: 20).
+(** Carousel with 3D effect. The elements are displayed on the faces of a
+    cylinder.
+
+    By default, the wheel stops at the first and last elements. The cylinder has
+    one face for each element, and a quarter of a turn is empty, between the last
+    element and the first one. If the list is short, more faces are empty: there
+    are at least 12 faces.
+
+    The size of the cylinder depends on the number of faces: the default style
+    sheet leaves enough space around the wheel for about 35 faces. If the list is
+    long, set a larger margin in your style sheet, or use [faces] to choose the
+    number of faces. If there are more elements than faces, the ones that are more
+    than half a turn from the current position are hidden, with class
+    [ot-hidden-wheel-face].
+
     The size of the faces (height for vertical carousel, width for horizontal)
     must be given as parameter [face_size]
     and must match the size given in the CSS (in pixel, default is 25).
     This carousel is vertical by default.
 
-    Function [make] returns:
+    Function [wheel] returns:
     - the element,
     - the current position (as a react signal),
     - the current swipe position. Value -1.0 corresponds to previous page,
