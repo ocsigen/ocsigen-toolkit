@@ -195,7 +195,7 @@ let page ?(content = []) i colour =
 
 let carousel ?vertical ?disabled pages =
   let update, change = React.E.create () in
-  let {Ot.Carousel.elt; pos; pos_post; swipe_pos; _} =
+  let {Ot.Carousel.elt; pos; pos_post; swipe_pos; vis_elts} =
     Ot.Carousel.make ~a:[F.a_id "carousel"] ?vertical ?disabled ~update pages
   in
   ( elt
@@ -203,6 +203,7 @@ let carousel ?vertical ?disabled pages =
   , change
   , [ show_int "pos" pos
     ; show_int "pos_post" pos_post
+    ; show_int "vis_elts" vis_elts
     ; show "swipe_pos" (React.S.map (Printf.sprintf "%.2f") swipe_pos)
     ; button "last" (fun () -> change (`Goto (List.length pages - 1)))
     ; button "next" (fun () -> change `Next)

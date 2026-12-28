@@ -81,6 +81,13 @@ test.describe("horizontal", () => {
       await expect(text(page, "pos")).toHaveText(pos);
     });
 
+  test("the active pages after a resize", async ({ page }) => {
+    await page.addStyleTag({ content: ".ot-car2 { width: 50% !important }" });
+    await page.setViewportSize({ width: 401, height: 600 });
+    await expect(text(page, "vis_elts")).toHaveText("2");
+    await expect(page.locator(".ot-carpage.ot-active")).toHaveCount(2);
+  });
+
   test("the first page does not go to the right", async ({ page }) => {
     const f = await finger(page);
     await f.down(50, 75);

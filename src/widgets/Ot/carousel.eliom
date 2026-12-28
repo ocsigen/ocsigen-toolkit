@@ -64,6 +64,40 @@ type%shared 'a t =
   ; swipe_pos : float React.S.t Eliom.Client_value.t
   }
 
+(* The places of the pages, computed from the sizes measured by the browser *)
+type%client layout =
+  { last : int (* the last position *)
+  ; rest : int -> float
+        (* the distance in pixels between the first position and this one *)
+  ; moved : int -> float -> float
+        (* [moved pos offset] is the number of pages between [pos] and a place at
+           [offset] pixels from it. It is positive after [pos], for a negative
+           offset. *)
+  ; visible : int -> int
+        (* the number of fully visible pages at this position, at least 1 *)
+  }
+
+let%client size_along ~vertical elt =
+  if vertical then elt##.offsetHeight else elt##.offsetWidth
+
+(* All the pages have the size of [container] *)
+let%client equal_layout ~vertical ~nb_pages carousel container =
+  let size = size_along ~vertical container in
+  let visible =
+    if size = 0
+    then 1
+    else
+      (* +1 below is to avoid rounding error observed on Chrome for MacOS: *)
+      (* We consider that 1 element is visible when less than 1 is visible
+         (for example if we want margins between elements) *)
+      max 1 (truncate (float (size_along ~vertical carousel + 1) /. float size))
+  in
+  { last = max 0 (nb_pages - visible)
+  ; rest = (fun pos -> float (pos * size))
+  ; moved = (fun _ offset -> -.offset /. float size)
+  ; visible = (fun _ -> visible)
+  }
+
 (* See [make]. If [loop] is true, the first page comes after the last one:
    [make_transform] must show each page again every [n] positions, where [n] is
    the number of pages. [onmove] gets the position on the screen when the carousel
@@ -139,7 +173,6 @@ let%shared make_gen
         )
       [d2]
   in
-  let maxi = List.length pages - 1 in
   let nb_visible_elements, set_nb_visible_elements =
     Eliom.Shared.React.S.create 1
   in
@@ -150,38 +183,12 @@ let%shared make_gen
         let d = To_dom.of_element ~%d in
         (* The scroll position of each page: *)
         let scroll_pages = List.map (fun _ -> ref 0) ~%pages in
-        let width_element () =
-          if vertical then d2'##.offsetHeight else d2'##.offsetWidth
-        in
-        let comp_nb_visible_elements () =
-          (* Number of fully visible pages *)
-          (* Returns at least 1 *)
-          (* We suppose that all elements have the same width *)
-          let width_element = width_element () in
-          if width_element = 0
-          then 1
-          else
-            let width_carousel =
-              if vertical then d##.offsetHeight else d##.offsetWidth
-            in
-            (* +1 below is to avoid rounding error observed on Chrome for MacOS: *)
-            (* We consider that 1 element is visible when less than 1 is visible
-           (for example if we want margins between elements) *)
-            max 1 (truncate (float (width_carousel + 1) /. float width_element))
-        in
-        let update_nb_visible_elements () =
-          ~%set_nb_visible_elements (comp_nb_visible_elements ())
-        in
-        Lwt.async (fun () ->
-            let* () = Nodeready.nodeready d2' in
-            update_nb_visible_elements ();
-            Lwt.return_unit
-        );
-        let maxi () = ~%maxi - React.S.value ~%nb_visible_elements + 1 in
         let loop = ~%loop in
-        let nb_pages = ~%maxi + 1 in
+        let nb_pages = List.length ~%pages in
         let pos_signal = ~%pos_signal in
         let pos_set = ~%pos_set in
+        let measure () = equal_layout ~vertical ~nb_pages d d2' in
+        let layout = ref (measure ()) in
         (* The place of the current page. Without [loop], place [i] is page [i].
            With [loop], there is a place for each integer, and page [i] is at
            places [i], [i + nb_pages], [i - nb_pages]... *)
@@ -190,7 +197,7 @@ let%shared make_gen
           if loop then ((place mod nb_pages) + nb_pages) mod nb_pages else place
         in
         let valid_place place =
-          if loop then place else max 0 (min place (maxi ()))
+          if loop then place else max 0 (min place !layout.last)
         in
         (* The place of [page] that is the nearest to the current one *)
         let nearest_place page =
@@ -300,7 +307,7 @@ let%shared make_gen
         let displayed_position () =
           match Swipe.offset mobile with
           | 0. -> float !place
-          | offset -> float !place -. (offset /. float (width_element ()))
+          | offset -> float !place +. !layout.moved !place offset
         in
         let moving = ref false in
         (* Whether [follow_move] will be called in the next frame *)
@@ -328,11 +335,21 @@ let%shared make_gen
           React.Step.execute step;
           set_active ()
         in
+        let relayout () =
+          layout := measure ();
+          let visible = !layout.visible !place in
+          if visible <> React.S.value ~%nb_visible_elements
+          then (
+            ~%set_nb_visible_elements visible;
+            set_active ()
+          )
+        in
         (* To call before all moves, by the program or by a finger *)
         let start_move () =
-          update_nb_visible_elements ();
           Manip.Class.add ~%d2 ot_swiping;
           set_top_margin ();
+          (* After the margins: a scroll bar can appear *)
+          relayout ();
           moving := true;
           report_position ()
         in
@@ -342,9 +359,8 @@ let%shared make_gen
           start_move ();
           let new_place = valid_place new_place in
           target := Some new_place;
-          let pages = !place - new_place in
           Swipe.move ~duration:~%transition_duration ?velocity
-            ~by:(float (pages * width_element ()))
+            ~by:(!layout.rest !place -. !layout.rest new_place)
             ~onend:(fun () ->
               target := None;
               moving := false;
@@ -362,48 +378,50 @@ let%shared make_gen
         Eliom.Lib.Dom_reference.retain d
           ~keep:
             (React.S.map
-               (fun _ -> update_nb_visible_elements ())
+               (fun _ -> relayout ())
                (if vertical then Size.height else Size.width)
             );
         Lwt.async (fun () ->
             let* () = Nodeready.nodeready d2' in
+            relayout ();
             show_place (valid_place !place);
             report_position ();
             ~%pos_post_set (React.S.value pos_signal);
             Lwt.return_unit
         );
-        ( if ~%swipeable
-          then
-            let width () = float (width_element ()) in
-            Swipe.gesture
-              ~axis:(if vertical then `Y else `X)
-              ~enabled:(fun () -> not (React.S.value ~%disabled))
-              ~range:(fun () ->
-                if loop || ~%allow_overswipe
-                then neg_infinity, infinity
-                else (
-                  (* The size can change without a resize of the window *)
-                  update_nb_visible_elements ();
-                  let width = width () in
-                  ( width *. float (min 0 (!place - maxi ()))
-                  , width *. float !place )
-                )
+        if ~%swipeable
+        then
+          Swipe.gesture
+            ~axis:(if vertical then `Y else `X)
+            ~enabled:(fun () -> not (React.S.value ~%disabled))
+            ~range:(fun () ->
+              if loop || ~%allow_overswipe
+              then neg_infinity, infinity
+              else (
+                (* The size can change without a resize of the window *)
+                relayout ();
+                let {rest; last; _} = !layout in
+                let first_offset = rest !place in
+                min 0. (first_offset -. rest last), first_offset
               )
-              ~onstart:(fun () ->
-                target := None;
-                start_move ()
-              )
-              ~onmove:(fun offset -> ~%swipe_pos_set (-.offset /. width ()))
-              ~onend:(fun ~velocity offset ->
-                let inertia =
-                  velocity *. ~%transition_duration *. ~%inertia /. 2.
-                in
-                let pages = Float.round ((offset +. inertia) /. width ()) in
-                go_to ~velocity (!place - int_of_float pages)
-              )
-              ~oncancel:(fun _ -> go_to !place)
-              d mobile
-        );
+            )
+            ~onstart:(fun () ->
+              target := None;
+              start_move ()
+            )
+            ~onmove:(fun offset -> ~%swipe_pos_set (!layout.moved !place offset))
+            ~onend:(fun ~velocity offset ->
+              let inertia =
+                velocity *. ~%transition_duration *. ~%inertia /. 2.
+              in
+              relayout ();
+              let pages =
+                Float.round (!layout.moved !place (offset +. inertia))
+              in
+              go_to ~velocity (!place + int_of_float pages)
+            )
+            ~oncancel:(fun _ -> go_to !place)
+            d mobile;
         ignore
           (Option.map
              (fun update ->
@@ -419,7 +437,7 @@ let%shared make_gen
                                if !target <> Some (valid_place new_place)
                                then go_to new_place
                            | `Next ->
-                               if loop || !place < maxi ()
+                               if loop || !place < !layout.last
                                then go_to (!place + 1)
                            | `Prev ->
                                if loop || !place > 0 then go_to (!place - 1)
