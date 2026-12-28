@@ -16,10 +16,10 @@
    %{dep:dune})))
 
 ; The server library needs the interfaces of js_of_ocaml for the types of
-; client values in shared signatures (Dom_html.touchEvent Js.t, File.file
-; Js.t...), but must not link it: ocsigenserver loads the library with its
-; dependencies, and the module Js of js_of_ocaml fails at initialisation
-; outside a browser. So only the include directory is added.
+; client values in shared signatures (File.file Js.t...), but must not link it:
+; ocsigenserver loads the library with its dependencies, and the module Js of
+; js_of_ocaml fails at initialisation outside a browser. So only the include
+; directory is added.
 
 (rule
  (target type_includes)

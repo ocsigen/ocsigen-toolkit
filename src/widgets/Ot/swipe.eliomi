@@ -19,36 +19,44 @@
 
 type axis = [`X | `Y]
 
-open Js_of_ocaml
-
 val bind :
-     ?transition_duration:float
-  -> ?min:(unit -> int) Eliom.Client_value.t
-  -> ?max:(unit -> int) Eliom.Client_value.t
-  -> compute_final_pos:
-       (Dom_html.touchEvent Js.t -> int -> int) Eliom.Client_value.t
-  -> ?onstart:(Dom_html.touchEvent Js.t -> int -> unit) Eliom.Client_value.t
-  -> ?onmove:(Dom_html.touchEvent Js.t -> int -> unit) Eliom.Client_value.t
-  -> ?onend:(Dom_html.touchEvent Js.t -> int -> unit) Eliom.Client_value.t
+     ?axis:axis
+  -> ?mouse:bool
+  -> ?transition_duration:float
+  -> ?min:(unit -> float) Eliom.Client_value.t
+  -> ?max:(unit -> float) Eliom.Client_value.t
+  -> compute_final_pos:(velocity:float -> float -> float) Eliom.Client_value.t
+  -> ?onstart:(float -> unit) Eliom.Client_value.t
+  -> ?onmove:(float -> unit) Eliom.Client_value.t
+  -> ?onend:(float -> unit) Eliom.Client_value.t
   -> Html_types.div_content Eliom.Content.Html.elt
-  -> unit
-(**
-   [bind ~compute_final_pos elt] makes [elt] left-right
-   swipable on touch screens.
-   [compute_final_pos] is a function that will compute the final position
-   of the element w.r.t. the position where it has been released (in pixels).
-   Use [(fun _ p -> p)] if you want it to stay where it was released.
-   The position it receives is between [min] and [max]. It is not called, nor
-   [onend], for a touch that did not move the element.
+  -> (?duration:float -> float -> unit) Eliom.Client_value.t
+(** [bind ~compute_final_pos elt] makes [elt] movable with a finger, along the
+    horizontal axis by default. Positions are in pixels, from the place of the
+    element in the page. It returns a function that moves the element to a
+    position. Use [~duration:0.] to move it without animation.
 
-   Use [?min] and [?max] if you want to limit the move.
-   If outside range, events will be propagated to parent
-   (which makes it possible to have a swipeable element inside another one).
+    [compute_final_pos ~velocity pos] is the final position of an element
+    released at position [pos], with a speed of [velocity] pixels per second.
+    Use [(fun ~velocity:_ pos -> pos)] if you want it to stay where it was
+    released.
 
-   [?onstart] and [?onmove] and [?onend]
-   can be used to execute some side effect on touch start, touch move and
-   touch end. The second parameter is the current move.
- *)
+    [min] and [max] limit the move of the finger.
+
+    [onstart], [onmove] and [onend] are called with the position when the
+    element starts to follow the finger, at each move, and with the final
+    position when it is released. They are not called for a touch that does not
+    move the element. [onend] is not called if the program moves the element
+    during the swipe.
+
+    [transition_duration] is the maximum duration of the animation, in seconds
+    (0.3 by default). It is shorter after a fast swipe.
+
+    See {!gesture} for [mouse].
+
+    The element has class [ot-swiping] from the beginning of the swipe to the end
+    of the animation. The module sets the CSS property [transform] of the
+    element: do not use it for something else. *)
 
 (** {2 Writing a widget} *)
 
@@ -67,6 +75,8 @@ type t
     The functions below exist on the client only. *)
 
 [%%client.start]
+
+open Js_of_ocaml
 
 val create : transform:(float -> string) -> #Dom_html.element Js.t -> t
 (** [create ~transform elt]: [transform offset] is the value of the CSS
@@ -155,12 +165,3 @@ val gesture :
 
 val clX : Dom_html.touchEvent Js.t -> float
 val clY : Dom_html.touchEvent Js.t -> float
-val threshold : float
-
-val dispatch_event :
-     ev:Dom_html.touchEvent Js.t
-  -> Dom_html.element Js.t
-  -> string
-  -> float
-  -> float
-  -> unit

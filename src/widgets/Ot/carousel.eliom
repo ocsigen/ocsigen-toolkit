@@ -41,16 +41,6 @@ open%client Js_of_ocaml
 [%%shared open Eliom.Content.Html.F]
 [%%shared open Lwt.Syntax]
 
-let%client clX = Swipe.clX
-let%client clY = Swipe.clY
-
-let%client add_transition transition_duration =
-  let s = Js.string (Printf.sprintf "%.2fs" transition_duration) in
-  fun elt -> elt##.style##.transitionDuration := s
-
-let%client remove_transition elt =
-  elt##.style##.transitionDuration := Js.string "0s"
-
 let%shared default_make_transform ~vertical ?(delta = 0) pos =
   let p = -pos * 100 in
   if vertical
@@ -64,29 +54,6 @@ let%shared default_make_transform ~vertical ?(delta = 0) pos =
    For example some content cannot have border-radius on Chrome ... *)
 
 let%client ot_swiping = "ot-swiping"
-
-[%%client
-let now () = Js.to_float (new%js Js.date_now)##getTime /. 1000.
-let average_time = 0.1
-
-(* the time, in seconds,
-                          for computing the moving average
-                          (the current speed is the average speed
-                          on that period) *)
-
-type status =
-  | Stopped
-  | Start of (float * float * float)
-    (* Just started, x, y positions, timestamp *)
-  | Ongoing of (float * float * int * float * float * float)
-
-(* Ongoing swipe, (x start position,
-                       y start position,
-                       element width,
-                       current speed average over average_time,
-                       previous position,
-                       previous timestamp)
-*)]
 
 type%shared 'a t =
   { elt : 'a Eliom.Content.Html.elt
@@ -171,8 +138,7 @@ let%shared make
   in
   let _ =
     [%client
-      ( let add_transition = add_transition ~%transition_duration in
-        let vertical = ~%vertical in
+      ( let vertical = ~%vertical in
         let d2' = To_dom.of_element ~%d2 in
         let d = To_dom.of_element ~%d in
         (* The scroll position of each page: *)
@@ -196,16 +162,17 @@ let%shared make
            (for example if we want margins between elements) *)
             max 1 (truncate (float (width_carousel + 1) /. float width_element))
         in
+        let update_nb_visible_elements () =
+          ~%set_nb_visible_elements (comp_nb_visible_elements ())
+        in
         Lwt.async (fun () ->
             let* () = Nodeready.nodeready d2' in
-            ~%set_nb_visible_elements (comp_nb_visible_elements ());
+            update_nb_visible_elements ();
             Lwt.return_unit
         );
         let maxi () = ~%maxi - React.S.value ~%nb_visible_elements + 1 in
         let pos_signal = ~%pos_signal in
         let pos_set = ~%pos_set in
-        let action = ref (`Move (0., 0)) in
-        let animation_frame_requested = ref false in
         (**********************
        setting class active on visible pages (only)
        *)
@@ -224,8 +191,9 @@ let%shared make
         (**********************
        full_height
        *)
+        let margins = ref false in
         let set_top_margin () =
-          if not vertical
+          if not (vertical || !margins)
           then
             let dist =
               match ~%full_height with
@@ -239,6 +207,7 @@ let%shared make
             in
             Option.iter
               (fun dist ->
+                margins := true;
                 let delta = max 0 (dist - int_of_float (Size.client_top d)) in
                 let pos = React.S.value pos_signal in
                 Lib.List.iteri2
@@ -273,6 +242,7 @@ let%shared make
           in
           Option.iter
             (fun dist ->
+              margins := false;
               let delta = -max 0 (dist - int_of_float (Size.client_top d)) in
               let pos = React.S.value pos_signal in
               Lib.List.iteri2
@@ -289,35 +259,45 @@ let%shared make
             dist
         in
         (********************** end *)
-        let status = ref Stopped in
-        let moves = Lib.moves ~property:"transform" d2' in
-        let set_position ?(at_end = ignore) pos =
-          let move = Lib.new_move moves in
-          let pos = max 0 (min pos (maxi ())) in
-          let s =
-            Js.string
-            @@ (Eliom.Shared.Value.local ~%make_transform) ~vertical pos
-          in
-          d2'##.style##.transform := s;
-          (Js.Unsafe.coerce d2'##.style)##.webkitTransform := s;
+        let mobile =
+          Swipe.create d2' ~transform:(fun offset ->
+              ~%make_transform ~vertical
+                ~delta:Float.(to_int (round offset))
+                (React.S.value pos_signal)
+          )
+        in
+        let show_page pos =
+          d2'##.style##.transform := Js.string (~%make_transform ~vertical pos);
           let step = React.Step.create () in
           pos_set ~step pos;
           ~%swipe_pos_set ~step 0.;
           React.Step.execute step;
-          set_active ();
-          Lib.at_move_end move (fun () ->
-              at_end ();
-              ( match !status with
-              | Ongoing _ ->
-                  (* The position changed during a swipe, which goes on *)
-                  set_top_margin ()
-              | Start _ | Stopped ->
-                  (* After [at_end], which can change the scrolling position of
-                     the page *)
-                  Manip.Class.remove ~%d2 ot_swiping
-              );
+          set_active ()
+        in
+        let valid_position pos = max 0 (min pos (maxi ())) in
+        (* To call before all moves, by the program or by a finger *)
+        let start_move () =
+          update_nb_visible_elements ();
+          Manip.Class.add ~%d2 ot_swiping;
+          set_top_margin ()
+        in
+        (* The page where the carousel goes by itself *)
+        let target = ref None in
+        let go_to ?velocity pos =
+          start_move ();
+          let pos = valid_position pos in
+          target := Some pos;
+          let pages = React.S.value pos_signal - pos in
+          Swipe.move ~duration:~%transition_duration ?velocity
+            ~by:(float (pages * width_element ()))
+            ~onend:(fun () ->
+              target := None;
+              unset_top_margin ();
+              Manip.Class.remove ~%d2 ot_swiping;
               ~%pos_post_set pos
-          )
+            )
+            mobile
+            (fun () -> show_page pos)
         in
         (*VVV I recompute the size everytime we touch the carousel
         and when the window is resized (?).
@@ -326,207 +306,44 @@ let%shared make
         Eliom.Lib.Dom_reference.retain d
           ~keep:
             (React.S.map
-               (fun _ -> ~%set_nb_visible_elements (comp_nb_visible_elements ()))
+               (fun _ -> update_nb_visible_elements ())
                (if vertical then Size.height else Size.width)
             );
         Lwt.async (fun () ->
             let* () = Nodeready.nodeready d2' in
-            set_position ~%position; add_transition d2'; Lwt.return_unit
+            let pos = valid_position ~%position in
+            show_page pos; ~%pos_post_set pos; Lwt.return_unit
         );
-        let perform_animation a =
-          ~%set_nb_visible_elements (comp_nb_visible_elements ());
-          match !action, a with
-          | `Change _, _ ->
-              (* We received both a panend and a swipe.
-             The panend can be a `Goback and the swipe a `Change.
-             We ignore the `Goback. *)
-              Lwt.return_unit
-          | _ ->
-              action := a;
-              if not !animation_frame_requested
-              then (
-                animation_frame_requested := true;
-                let* () = Lwt_js_events.request_animation_frame () in
-                animation_frame_requested := false;
-                ( match !action with
-                | `Move (delta, width_element) ->
-                    let delta =
-                      if ~%allow_overswipe
-                      then delta
-                      else
-                        let global_delta =
-                          React.S.value ~%pos_signal * width_element
-                        in
-                        let m = (-width_element * maxi ()) + global_delta in
-                        min (float global_delta) (max delta (float m))
-                    in
-                    let pos = Eliom.Shared.React.S.value pos_signal in
-                    ~%swipe_pos_set (-.delta /. float width_element);
-                    let s =
-                      Js.string
-                      @@ ~%make_transform ~vertical
-                           ~delta:Float.(to_int (round delta))
-                           pos
-                    in
-                    d2'##.style##.transform := s;
-                    (Js.Unsafe.coerce d2'##.style)##.webkitTransform := s
-                | `Goback position | `Change position ->
-                    Manip.Class.add ~%d2 ot_swiping;
-                    set_top_margin ();
-                    action := `Move (0., 0);
-                    set_position ~at_end:unset_top_margin position
-                );
-                Lwt.return_unit
-              )
-              else Lwt.return_unit
-        in
-        let compute_speed prev_speed prev_delta prev_timestamp delta =
-          let timestamp = now () in
-          let delta_t = timestamp -. prev_timestamp in
-          let speed =
-            if delta_t = 0.
-            then prev_speed
-            else
-              let cur_speed = (delta -. prev_delta) /. delta_t in
-              if delta_t >= average_time
-              then cur_speed
-              else
-                (((average_time -. delta_t) *. prev_speed)
-                +. (delta_t *. cur_speed)
+        ( if ~%swipeable
+          then
+            let width () = float (width_element ()) in
+            Swipe.gesture
+              ~axis:(if vertical then `Y else `X)
+              ~enabled:(fun () -> not (React.S.value ~%disabled))
+              ~range:(fun () ->
+                if ~%allow_overswipe
+                then neg_infinity, infinity
+                else (
+                  (* The size can change without a resize of the window *)
+                  update_nb_visible_elements ();
+                  let pos = React.S.value pos_signal and width = width () in
+                  width *. float (min 0 (pos - maxi ())), width *. float pos
                 )
-                /. average_time
-          in
-          timestamp, speed
-        in
-        let onpan ev _ =
-          ( match !status with
-          | Start (startx, starty, prev_timestamp) ->
-              let move =
-                if vertical then clY ev -. starty else clX ev -. startx
-              in
-              status :=
-                if
-                  abs_float
-                    (if vertical then clX ev -. startx else clY ev -. starty)
-                  >= abs_float move
-                then
-                  Stopped (* swiping in wrong direction (vertical/horizontal) *)
-                else if abs_float move > Swipe.threshold
-                then (
-                  (* We decide to take the event *)
-                  Lib.interrupt_move moves;
-                  (* We send a touchcancel to the parent
-                  (which received the start) *)
-                  Swipe.dispatch_event ~ev d2' "touchcancel" (clX ev) (clY ev);
-                  Manip.Class.add ~%d2 ot_swiping;
-                  set_top_margin ();
-                  remove_transition d2';
-                  let timestamp = now () in
-                  let delta_t = timestamp -. prev_timestamp in
-                  let speed = if delta_t = 0. then 0. else move /. delta_t in
-                  Ongoing
-                    (startx, starty, width_element (), speed, move, timestamp)
-                )
-                else !status
-          | _ -> ()
-          );
-          ( match !status with
-          | Ongoing
-              ( startx
-              , starty
-              , width_element
-              , prev_speed
-              , prev_delta
-              , prev_timestamp
-              ) ->
-              Dom.preventDefault ev;
-              Dom_html.stopPropagation ev;
-              (* in case there is a carousel
-                                         in a carousel, e.g. *)
-              let delta =
-                if vertical then clY ev -. starty else clX ev -. startx
-              in
-              let timestamp, speed =
-                compute_speed prev_speed prev_delta prev_timestamp delta
-              in
-              status :=
-                Ongoing (startx, starty, width_element, speed, delta, timestamp);
-              Lwt.async (fun () ->
-                  perform_animation (`Move (delta, width_element))
               )
-          | _ -> ()
-          );
-          Lwt.return_unit
-        in
-        (* let hammer = Hammer.make_hammer d2 in *)
-        let do_end ev startx starty prev_speed prev_delta prev_timestamp =
-          Dom_html.stopPropagation ev;
-          (* in case there is a carousel
-                                      in a carousel, e.g. *)
-          add_transition d2';
-          status := Stopped;
-          let width, delta =
-            if vertical
-            then d2'##.offsetHeight, clY ev -. starty
-            else d2'##.offsetWidth, clX ev -. startx
-          in
-          let _timestamp, speed =
-            compute_speed prev_speed prev_delta prev_timestamp delta
-          in
-          let pos = Eliom.Shared.React.S.value pos_signal in
-          let delta =
-            Float.(
-              to_int
-                (round
-                   (delta +. (speed *. ~%transition_duration *. ~%inertia /. 2.))
-                )
-            )
-          in
-          let rem = delta mod width in
-          let nbpages =
-            -((delta / width)
-             +
-             if rem > width / 2 then 1 else if rem < -(width / 2) then -1 else 0
-             )
-          in
-          let newpos = pos + nbpages in
-          let newpos =
-            let maxi = maxi () in
-            if newpos < 0 then 0 else if newpos > maxi then maxi else newpos
-          in
-          if newpos <> pos
-          then perform_animation (`Change newpos)
-          else perform_animation (`Goback newpos)
-        in
-        let touchend ev _ =
-          match !status with
-          | Start (startx, starty, timestamp) ->
-              do_end ev startx starty 0. 0. timestamp
-          | Ongoing (startx, starty, _width, speed, delta, timestamp) ->
-              do_end ev startx starty speed delta timestamp
-          | _ -> Lwt.return_unit
-        in
-        let touchcancel _ev _ =
-          match !status with
-          | Start _ | Ongoing _ ->
-              add_transition d2';
-              status := Stopped;
-              let pos = Eliom.Shared.React.S.value pos_signal in
-              perform_animation (`Goback pos)
-          | _ -> Lwt.return_unit
-        in
-        if ~%swipeable
-        then (
-          Lwt.async (fun () ->
-              Lwt_js_events.touchstarts d (fun ev _ ->
-                  if not (React.S.value ~%disabled)
-                  then status := Start (clX ev, clY ev, now ());
-                  Lwt.return_unit
+              ~onstart:(fun () ->
+                target := None;
+                start_move ()
               )
-          );
-          Lwt.async (fun () -> Lwt_js_events.touchmoves d onpan);
-          Lwt.async (fun () -> Lwt_js_events.touchends d touchend);
-          Lwt.async (fun () -> Lwt_js_events.touchcancels d touchcancel)
+              ~onmove:(fun offset -> ~%swipe_pos_set (-.offset /. width ()))
+              ~onend:(fun ~velocity offset ->
+                let inertia =
+                  velocity *. ~%transition_duration *. ~%inertia /. 2.
+                in
+                let pages = Float.round ((offset +. inertia) /. width ()) in
+                go_to ~velocity (React.S.value pos_signal - int_of_float pages)
+              )
+              ~oncancel:(fun _ -> go_to (React.S.value pos_signal))
+              d mobile
         );
         ignore
           (Option.map
@@ -534,32 +351,17 @@ let%shared make
                Eliom.Lib.Dom_reference.retain d
                  ~keep:
                    (React.E.map
-                      (fun v ->
-                        let maxi = maxi () in
-                        match v with
-                        | `Goto pos ->
-                            let pos =
-                              if pos < 0
-                              then 0
-                              else if pos > maxi
-                              then maxi
-                              else pos
-                            in
-                            perform_animation (`Change pos)
-                        | `Next ->
-                            let curpos =
-                              Eliom.Shared.React.S.value pos_signal
-                            in
-                            if curpos < maxi
-                            then perform_animation (`Change (curpos + 1))
-                            else Lwt.return_unit
-                        | `Prev ->
-                            let curpos =
-                              Eliom.Shared.React.S.value pos_signal
-                            in
-                            if curpos > 0
-                            then perform_animation (`Change (curpos - 1))
-                            else Lwt.return_unit
+                      (Lib.after_react_step (fun v ->
+                           let pos = React.S.value pos_signal in
+                           match v with
+                           | `Goto pos ->
+                               (* Do not restart the move, for example if the
+                                  event comes from the change of [pos] *)
+                               if !target <> Some (valid_position pos)
+                               then go_to pos
+                           | `Next -> if pos < maxi () then go_to (pos + 1)
+                           | `Prev -> if pos > 0 then go_to (pos - 1)
+                       )
                       )
                       (React.E.filter
                          (fun _ -> not (React.S.value ~%disabled))
@@ -782,18 +584,48 @@ let%shared ribbon
   in
   ignore
     [%client
-      ( let add_transition = add_transition ~%transition_duration in
+      ( let transition_duration = ~%transition_duration in
+        let set_cursor_transition cursor duration =
+          cursor##.style##.transitionDuration
+          := Js.string (Printf.sprintf "%.2fs" duration)
+        in
+        let add_transition cursor =
+          set_cursor_transition cursor transition_duration
+        in
+        let remove_transition cursor = set_cursor_transition cursor 0. in
         let the_ul = ~%the_ul in
         let nb_pages = ~%nb_pages in
         let container = ~%container in
         let container' = To_dom.of_element container in
         let initial_gap = ~%initial_gap in
-        let the_ul' = To_dom.of_element the_ul in
         let cursor_elt' = Option.map To_dom.of_element ~%cursor_elt in
         let containerwidth, set_containerwidth =
           React.S.create container'##.offsetWidth
         in
         let curleft, set_curleft = React.S.create initial_gap in
+        let set_curleft left = set_curleft Float.(to_int (round left)) in
+        (* Moving the ribbon with fingers: *)
+        let fmax () = float initial_gap in
+        let fmin () =
+          let ul_width = (To_dom.of_element the_ul)##.scrollWidth in
+          float (React.S.value containerwidth - ul_width - initial_gap)
+        in
+        let move_ribbon =
+          Swipe.bind ~min:fmin ~max:fmax ~transition_duration
+            ~compute_final_pos:(fun ~velocity left ->
+              let inertia = velocity *. transition_duration /. 2. in
+              max (fmin ()) (min (fmax ()) (left +. inertia))
+            )
+            ~onstart:(fun _ -> Option.iter remove_transition cursor_elt')
+            ~onmove:set_curleft
+            ~onend:(fun left ->
+              Option.iter add_transition cursor_elt';
+              set_curleft left
+            )
+            the_ul
+        in
+        (* No animation when the page is displayed *)
+        let animated = ref false in
         Lwt.async (fun () ->
             let* () = Nodeready.nodeready container' in
             (* Ribbon position: *)
@@ -861,9 +693,15 @@ let%shared ribbon
                                ((containerwidth - ul_width) / 2)
                            else newleft
                          in
+                         let newleft = float newleft in
                          set_curleft newleft;
-                         the_ul'##.style##.left
-                         := Js.string (string_of_int newleft ^ "px")
+                         if !animated
+                         then (
+                           (* A swipe of the ribbon removes it *)
+                           Option.iter add_transition cursor_elt';
+                           move_ribbon newleft
+                         )
+                         else move_ribbon ~duration:0. newleft
                      | _ -> ()
                    )
                    ~%pos ~%size containerwidth
@@ -970,41 +808,10 @@ let%shared ribbon
         Lwt.async (fun () ->
             let* () = Nodeready.nodeready container' in
             let* () = Lwt_js_events.request_animation_frame () in
-            add_transition the_ul';
+            animated := true;
             Option.iter add_transition cursor_elt';
             Lwt.return_unit
-        );
-        (* Moving the ribbon with fingers: *)
-        let fmax () = initial_gap in
-        let fmin () =
-          let ul_width = (To_dom.of_element the_ul)##.scrollWidth in
-          React.S.value containerwidth - ul_width - initial_gap
-        in
-        Swipe.bind ~min:fmin ~max:fmax
-          ~compute_final_pos:(fun ev p ->
-            let cw = React.S.value containerwidth in
-            let pos =
-              max (-the_ul'##.scrollWidth + (cw / 2)) (min (cw / 2) p)
-            in
-            (* Limit the movement
-            (make this configurable by optional parameter?): *)
-            let pos = min (fmax ()) pos in
-            let pos = max (fmin ()) pos in
-            set_curleft pos; pos
-          )
-          ~onmove:(fun ev p ->
-            Dom.preventDefault ev;
-            let pos = p in
-            (* Limit the movement
-            (make this configurable by optional parameter?): *)
-            let pos = min (fmax ()) pos in
-            let pos = max (fmin ()) pos in
-            set_curleft pos
-          )
-          ~onstart:(fun _ _ -> Option.iter remove_transition cursor_elt')
-          ~onend:(fun ev _ -> Option.iter add_transition cursor_elt')
-          the_ul;
-        Lwt.return_unit
+        )
         : _
       )];
   container
