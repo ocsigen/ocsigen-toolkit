@@ -1,0 +1,168 @@
+(* The page of the browser tests: the hash of the URL selects the widget. The
+   tests read the state of the widgets in the elements created by [show]. *)
+
+open Js_of_ocaml
+open Eliom.Content.Html
+
+let show id signal = F.p ~a:[F.a_id id] [R.txt signal]
+let show_int id signal = show id (React.S.map string_of_int signal)
+
+(* A counter of the calls of a function *)
+let counter () =
+  let count, set = React.S.create 0 in
+  count, fun () -> set (React.S.value count + 1)
+
+let button id f = F.button ~a:[F.a_id id; F.a_onclick (fun _ -> f ())] [F.txt id]
+let colours = ["tomato"; "gold"; "mediumseagreen"; "steelblue"]
+
+let page ?(content = []) i colour =
+  F.div
+    ~a:
+      [ F.a_id (Printf.sprintf "page%d" i)
+      ; F.a_style ("height: 150px; background: " ^ colour)
+      ]
+    content
+
+let carousel ?vertical ?disabled pages =
+  let update, change = React.E.create () in
+  let {Ot.Carousel.elt; pos; pos_post; swipe_pos; _} =
+    Ot.Carousel.make ~a:[F.a_id "carousel"] ?vertical ?disabled ~update pages
+  in
+  ( elt
+  , pos
+  , change
+  , [ show_int "pos" pos
+    ; show_int "pos_post" pos_post
+    ; show "swipe_pos" (React.S.map (Printf.sprintf "%.2f") swipe_pos)
+    ; button "last" (fun () -> change (`Goto (List.length pages - 1)))
+    ; button "next" (fun () -> change `Next)
+    ] )
+
+let carousel_page ?vertical () =
+  let disabled, set_disabled = React.S.create false in
+  let elt, _, _, state =
+    carousel ?vertical ~disabled (List.mapi page colours)
+  in
+  (elt :> Html_types.div_content elt)
+  :: button "disable" (fun () -> set_disabled true)
+  :: state
+
+let ribbon_page () =
+  let elt, pos, change, state = carousel (List.mapi page colours) in
+  let title i _ =
+    [F.div ~a:[F.a_style "width: 200px"] [F.txt (string_of_int i)]]
+  in
+  [ F.div
+      ~a:[F.a_id "ribbon"; F.a_style "width: 300px; overflow: hidden"]
+      [Ot.Carousel.ribbon ~change ~pos (List.mapi title colours)]
+  ; elt
+  ]
+  @ state
+
+let drawer_page position =
+  let closed, on_close = counter () in
+  let opened, on_open = counter () in
+  let drawer, open_, close =
+    Ot.Drawer.drawer
+      ~a:[F.a_id "background"]
+      ~position ~onclose:on_close ~onopen:on_open
+      [F.p [F.txt "Content of the drawer"]]
+  in
+  [ drawer
+  ; F.div
+      ~a:[F.a_style "padding-top: 200px"]
+      [ button "open" open_
+      ; button "close" close
+      ; show_int "closed" closed
+      ; show_int "opened" opened
+      ]
+  ]
+
+let tongue_page () =
+  let update, set = React.E.create () in
+  let show_stop id s =
+    show id
+      (React.S.map
+         (function
+           | `Px n -> Printf.sprintf "%dpx" n
+           | `Percent n -> Printf.sprintf "%d%%" n
+           | `Full_content -> "full"
+           )
+         s
+      )
+  in
+  let tongue =
+    Ot.Tongue.tongue
+      ~a:[F.a_id "tongue"]
+      ~update
+      ~stops:[`Px 70; `Px 300; `Full_content]
+      [F.div ~a:[F.a_style "height: 500px"] [F.txt "Content of the tongue"]]
+  in
+  [ (tongue.Ot.Tongue.elt :> Html_types.div_content elt)
+  ; button "px70" (fun () -> set (`Px 70))
+  ; button "px300" (fun () -> set (`Px 300))
+  ; show_stop "before" tongue.Ot.Tongue.stop_signal_before
+  ; show_stop "after" tongue.Ot.Tongue.stop_signal_after
+  ; show_int "swipe_pos" tongue.Ot.Tongue.swipe_pos
+  ]
+
+(* An element that can be moved 100px to the left, in the first page of a
+   carousel *)
+let swipe_page () =
+  let starts, on_start = counter () in
+  let ends, on_end = counter () in
+  let elt =
+    D.div
+      ~a:
+        [ F.a_id "swipeable"
+        ; F.a_style
+            "position: relative; left: 0; height: 100px; background: white"
+        ]
+      [F.txt "swipe me"]
+  in
+  Ot.Swipe.bind
+    ~min:(fun () -> -100)
+    ~max:(fun () -> 0)
+    ~compute_final_pos:(fun _ pos -> if pos < -50 then -100 else 0)
+    ~onstart:(fun _ _ -> on_start ())
+    ~onend:(fun _ _ -> on_end ())
+    elt;
+  let pages =
+    List.mapi
+      (fun i -> page ?content:(if i = 0 then Some [elt] else None) i)
+      colours
+  in
+  let carousel, _, _, state = carousel pages in
+  (carousel :> Html_types.div_content elt)
+  :: show_int "starts" starts :: show_int "ends" ends :: state
+
+let pull_page () =
+  let refreshed, on_refresh = counter () in
+  [ Ot.Pulltorefresh.make ~app_only:false ~dragThreshold:15.
+      ~a:[F.a_id "pull"]
+      ~content:
+        (F.div
+           ~a:[F.a_id "content"; F.a_style "height: 1500px; background: gold"]
+           [show_int "refreshed" refreshed]
+        )
+      (fun () -> on_refresh (); Lwt.return_true)
+  ]
+
+let show_page () =
+  let content =
+    match Js.to_string Dom_html.window##.location##.hash with
+    | "#carousel" -> carousel_page ()
+    | "#vertical" -> carousel_page ~vertical:true ()
+    | "#ribbon" -> ribbon_page ()
+    | "#drawer-left" -> drawer_page `Left
+    | "#drawer-right" -> drawer_page `Right
+    | "#drawer-top" -> drawer_page `Top
+    | "#drawer-bottom" -> drawer_page `Bottom
+    | "#tongue" -> tongue_page ()
+    | "#swipe" -> swipe_page ()
+    | "#pull" -> pull_page ()
+    | hash -> failwith ("Unknown page " ^ hash)
+  in
+  Manip.appendChildren (Manip.Elt.body ()) content
+
+let () = Eliom.Client.onload show_page
