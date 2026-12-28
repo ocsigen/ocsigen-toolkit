@@ -51,14 +51,14 @@ jobs:
         with:
           token: ${{ github.token }}
 
-      - run: opam install . --deps-only
+      - run: opam install . --deps-only --with-test
 
       - run: opam exec -- dune build @install
 
       # The live demos of the documentation, which are not in the package
       - run: opam exec -- dune build @doc-manual
 
-      # The documentation of the widgets shows the code of the demos
+      # The unit tests, and the code of the demos shown in the documentation
       - run: opam exec -- dune test
 
       # Browser tests (test/e2e), not required to pass for now

@@ -1,0 +1,4 @@
+(test
+ (name time_picker_test)
+ (package ocsigen-toolkit)
+ (libraries ocsigen-toolkit.server ocsipersist-sqlite))

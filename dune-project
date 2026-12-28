@@ -47,7 +47,8 @@
   (ocsigen-dune-rules
    (= "1.0.0"))
   (ocsigen-ppx-rpc
-   (>= "2.0"))))
+   (>= "2.0"))
+  (ocsipersist-sqlite :with-test)))
 
 (package
  (name ocsigen-toolkit-compat)

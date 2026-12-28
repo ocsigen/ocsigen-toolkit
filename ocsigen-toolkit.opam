@@ -19,6 +19,7 @@ depends: [
   "lwt_ppx"
   "ocsigen-dune-rules" {= "1.0.0"}
   "ocsigen-ppx-rpc" {>= "2.0"}
+  "ocsipersist-sqlite" {with-test}
   "odoc" {with-doc}
 ]
 dev-repo: "git+https://github.com/ocsigen/ocsigen-toolkit.git"
