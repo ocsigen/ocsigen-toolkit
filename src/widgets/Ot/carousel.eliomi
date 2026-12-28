@@ -320,7 +320,7 @@ val make_lazy :
 (** same as [make] except for the last argument. Instead of supplying the
     contents for each page directly, supply a for each page a shared content
     generator function. Contents will be generated and filled lazily, i.e. when
-    switching to a page for the first time. The initial page (defined by
+    a page is fully visible for the first time. The initial page (defined by
     [position] is directly generated on the server side (if [make_lazy] is
     invoked on the server).
     Parameter [?spinner] make it possible to customize the element

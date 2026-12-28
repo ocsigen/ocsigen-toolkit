@@ -129,6 +129,15 @@ test("an event before the carousel is in the page", async ({ page }) => {
   await expect(text(page, "pos_post")).toHaveText("2");
 });
 
+test("the visible pages of a lazy carousel are loaded", async ({ page }) => {
+  await open(page, "lazy");
+  await expect(page.locator("#page1")).toBeVisible();
+  await expect(page.locator("#page2")).toHaveCount(0);
+  await page.click("#next");
+  await expect(page.locator("#page2")).toBeVisible();
+  await expect(page.locator("#page3")).toHaveCount(0);
+});
+
 test("vertical carousel", async ({ page }) => {
   await open(page, "vertical");
   await swipe(page, [150, 130], [150, 20]);

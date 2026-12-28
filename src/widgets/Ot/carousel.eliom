@@ -587,19 +587,24 @@ let%shared make_lazy
           Eliom.Lib.Dom_reference.retain
             (To_dom.of_element ~%(carousel.elt))
             ~keep:
-              (~%carousel.pos
-              |> React.S.map @@ fun i ->
-                 let spinner_and_generator =
-                   List.nth ~%spinners_and_generators i
-                 in
-                 Lwt.async @@ fun () ->
-                 match !spinner_and_generator with
-                 | Some (spinner, gen_content) ->
-                     spinner_and_generator := None;
-                     let* content = generate_content gen_content in
-                     Manip.replaceSelf spinner content;
-                     Lwt.return_unit
-                 | None -> Lwt.return ()
+              (React.S.l2
+                 (fun pos visible ->
+                   List.iteri
+                     (fun i spinner_and_generator ->
+                       match !spinner_and_generator with
+                       | Some (spinner, gen_content)
+                         when i >= pos && i < pos + visible ->
+                           spinner_and_generator := None;
+                           Lwt.async (fun () ->
+                               let* content = generate_content gen_content in
+                               Manip.replaceSelf spinner content;
+                               Lwt.return_unit
+                           )
+                       | _ -> ()
+                     )
+                     ~%spinners_and_generators
+                 )
+                 ~%carousel.pos ~%carousel.vis_elts
               )
         : unit
       )]

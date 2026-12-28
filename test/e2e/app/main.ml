@@ -239,6 +239,22 @@ let early_page () =
   change (`Goto 2);
   (elt :> Html_types.div_content elt) :: state
 
+(* Only the pages that were visible are loaded *)
+let lazy_page () =
+  let generator i colour () = Lwt.return (page i colour) in
+  let container = D.div [] in
+  let update, change = React.E.create () in
+  Lwt.async (fun () ->
+      Lwt.map
+        (fun {Ot.Carousel.elt; _} -> Manip.appendChild container elt)
+        (Ot.Carousel.make_lazy
+           ~a:[F.a_id "carousel"; F.a_class ["half"]]
+           ~update
+           (List.mapi generator colours)
+        )
+  );
+  [container; button "next" (fun () -> change `Next)]
+
 (* Two carousels: each one follows the other *)
 let synchronized_page () =
   let elt, pos, change, state = carousel (List.mapi page colours) in
@@ -599,6 +615,7 @@ let show_page () =
     | "#vertical" -> carousel_page ~vertical:true ()
     | "#arrow-keys" -> arrow_keys_page ()
     | "#arrow-keys-vertical" -> arrow_keys_page ~vertical:true ()
+    | "#lazy" -> lazy_page ()
     | "#early" -> early_page ()
     | "#synchronized" -> synchronized_page ()
     | "#nested" -> nested_page ()
