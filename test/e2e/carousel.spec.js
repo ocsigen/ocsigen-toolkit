@@ -129,6 +129,324 @@ test("an event before the carousel is in the page", async ({ page }) => {
   await expect(text(page, "pos_post")).toHaveText("2");
 });
 
+test.describe("pages of variable size", () => {
+  // 300px for these widths: the last page is at the right end at position 4
+  const widths = [120, 260, 90, 200, 60, 100];
+  const active = (page) =>
+    page.evaluate(() =>
+      [...document.querySelectorAll(".ot-carpage")].flatMap((p, i) =>
+        p.classList.contains("ot-active") ? [i] : [],
+      ),
+    );
+  const resize = (page, id, width) =>
+    page.evaluate(([id, width]) => {
+      document.getElementById(id).style.width = `${width}px`;
+    }, [id, width]);
+  const frames = (page) =>
+    page.evaluate(
+      () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+    );
+  const x = async (page, id) => (await box(page, `#${id}`)).x;
+
+  test.describe("horizontal", () => {
+    test.beforeEach(({ page }) => open(page, "variable"));
+
+    test("all the positions", async ({ page }) => {
+      const visible = [1, 1, 2, 2, 2];
+      for (const [pos, visibleHere] of visible.entries()) {
+        await expect(text(page, "pos_post")).toHaveText(String(pos));
+        await expect(text(page, "vis_elts")).toHaveText(String(visibleHere));
+        if (pos < 4) await expectAt(page, `#page${pos}`, { x: 0 });
+        else await expectAt(page, "#page5", { x: 200 });
+        expect(await active(page)).toEqual(
+          Array.from({ length: visibleHere }, (_, i) => pos + i),
+        );
+        await page.click("#next");
+      }
+      // There is no position after the last page
+      await expect(text(page, "pos")).toHaveText("4");
+      await page.click("#prev");
+      await expectAt(page, "#page3", { x: 0 });
+    });
+
+    test("a swipe needs half of the page", async ({ page }) => {
+      await swipe(page, [200, 75], [145, 75]);
+      await expectAt(page, "#page0", { x: 0 });
+      await expect(text(page, "pos")).toHaveText("0");
+      await swipe(page, [200, 75], [125, 75]);
+      await expectAt(page, "#page1", { x: 0 });
+      await swipe(page, [200, 75], [90, 75]);
+      await expectAt(page, "#page1", { x: 0 });
+      await expect(text(page, "pos")).toHaveText("1");
+      // Two pages: 260px, then more than half of 90px
+      await swipe(page, [299, 75], [1, 75]);
+      await expectAt(page, "#page2", { x: 0 });
+      await swipe(page, [10, 75], [290, 75]);
+      await expectAt(page, "#page1", { x: 0 });
+    });
+
+    test("swipe_pos is a part of the next or previous page", async ({ page }) => {
+      await page.click("#goto1");
+      await expect(text(page, "pos_post")).toHaveText("1");
+      const f = await finger(page);
+      await f.down(150, 75);
+      await f.move(144, 75);
+      await f.move(14, 75);
+      await expect(text(page, "swipe_pos")).toHaveText("0.50");
+      await f.move(204, 75);
+      await expect(text(page, "swipe_pos")).toHaveText("-0.50");
+      await f.up();
+    });
+
+    test("the carousel stops at its two ends", async ({ page }) => {
+      const f = await finger(page);
+      await f.down(50, 75);
+      await drag(f, [50, 75], [250, 75]);
+      await expectAt(page, "#page0", { x: 0 });
+      await f.up();
+      await page.click("#last");
+      await expect(text(page, "pos_post")).toHaveText("4");
+      await swipe(page, [250, 75], [50, 75]);
+      await expectAt(page, "#page5", { x: 200 });
+    });
+
+    test("the size of a previous page changes", async ({ page }) => {
+      await page.click("#goto2");
+      await expect(text(page, "pos_post")).toHaveText("2");
+      await expectAt(page, "#page2", { x: 0 });
+      await resize(page, "page0", 290);
+      await frames(page);
+      expect(await x(page, "page2")).toBeCloseTo(0, 0);
+      expect(await x(page, "page0")).toBeCloseTo(-550, 0);
+      await page.click("#prev");
+      await expectAt(page, "#page1", { x: 0 });
+    });
+
+    test("the size of a previous page changes during a swipe", async ({ page }) => {
+      await page.click("#goto2");
+      await expect(text(page, "pos_post")).toHaveText("2");
+      const f = await finger(page);
+      await f.down(100, 75);
+      await f.move(110, 75);
+      await f.move(160, 75);
+      await frames(page);
+      expect(await x(page, "page2")).toBeCloseTo(50, 0);
+      await resize(page, "page1", 100);
+      await frames(page);
+      expect(await x(page, "page2")).toBeCloseTo(50, 0);
+      // The swipe goes on, with the new limits: 220px before page 2
+      await f.move(190, 75);
+      await frames(page);
+      expect(await x(page, "page2")).toBeCloseTo(80, 0);
+      await f.move(395, 75);
+      await frames(page);
+      expect(await x(page, "page2")).toBeCloseTo(220, 0);
+      await f.wait(200);
+      await f.up();
+      await expect(text(page, "pos_post")).toHaveText("0");
+      await expectAt(page, "#page0", { x: 0 });
+    });
+
+    test("the size of a previous page changes during an animation", async ({ page }) => {
+      // The place of the page at each frame: it only goes to the left
+      const places = await page.evaluate(
+        () =>
+          new Promise((resolve) => {
+            const target = document.getElementById("page3");
+            const previous = document.getElementById("page0");
+            const places = [];
+            let start;
+            const frame = (time) => {
+              start ??= time;
+              const { x } = target.getBoundingClientRect();
+              places.push(x);
+              if (time - start > 100) previous.style.width = "290px";
+              if (time - start > 800) resolve(places);
+              else requestAnimationFrame(frame);
+            };
+            document.getElementById("goto3").click();
+            requestAnimationFrame(frame);
+          }),
+      );
+      for (let i = 1; i < places.length; i++)
+        expect(places[i]).toBeLessThan(places[i - 1] + 1);
+      expect(places.at(-1)).toBeCloseTo(0, 0);
+      await expect(text(page, "pos_post")).toHaveText("3");
+    });
+
+    test("the size of the carousel changes", async ({ page }) => {
+      await page.click("#goto4");
+      await expect(text(page, "pos_post")).toHaveText("4");
+      const width = (w) =>
+        page.evaluate((w) => {
+          document.getElementById("carousel").style.width = w;
+        }, w);
+      // The last pages stay at the right end, and the position is always valid
+      await width("400px");
+      await expectAt(page, "#page5", { x: 300 });
+      await expect(text(page, "pos")).toHaveText("3");
+      await expect(text(page, "pos_post")).toHaveText("3");
+      expect(await active(page)).toEqual([3, 4, 5]);
+      await width("300px");
+      await expectAt(page, "#page5", { x: 200 });
+      await expect(text(page, "pos")).toHaveText("4");
+    });
+
+    const display = (page, d, selector = "#carousel") =>
+      page.evaluate(([d, selector]) => {
+        document.querySelector(selector).style.display = d;
+      }, [d, selector]);
+
+    test("nothing changes when the carousel is hidden", async ({ page }) => {
+      // Page 5 is asked: the position is 4
+      await page.click("#last");
+      await expect(text(page, "pos_post")).toHaveText("4");
+      await display(page, "none");
+      await frames(page);
+      await expect(text(page, "pos")).toHaveText("4");
+      await expect(text(page, "pos_post")).toHaveText("4");
+      await expect(text(page, "vis_elts")).toHaveText("2");
+      await display(page, "block");
+      await frames(page);
+      await expectAt(page, "#page5", { x: 200 });
+      await expect(text(page, "pos")).toHaveText("4");
+    });
+
+    test("the carousel is hidden during a swipe", async ({ page }) => {
+      const f = await finger(page);
+      await f.down(200, 75);
+      await drag(f, [200, 75], [150, 75]);
+      await display(page, "none");
+      await frames(page);
+      await f.wait(200);
+      await f.up();
+      await display(page, "block");
+      await expectAt(page, "#page0", { x: 0 });
+      await expect(text(page, "pos")).toHaveText("0");
+    });
+
+    test("a hidden page takes no place", async ({ page }) => {
+      await display(page, "none", ".ot-carpage:nth-child(3)");
+      await display(page, "none", ".ot-carpage:last-child");
+      await page.click("#goto1");
+      await expectAt(page, "#page1", { x: 0 });
+      // From 0 to 640px: 120, 260, 200 and 60
+      await swipe(page, [200, 75], [50, 75]);
+      await expect(text(page, "swipe_pos")).toHaveText("0.00");
+      await expectAt(page, "#page4", { x: 240 });
+      // A short swipe does not change the position
+      const pos = await text(page, "pos").textContent();
+      await swipe(page, [100, 75], [120, 75]);
+      await expect(page.locator(".ot-swiping")).toHaveCount(0);
+      await expect(text(page, "pos")).toHaveText(pos);
+      await page.click("#goto0");
+      await expectAt(page, "#page0", { x: 0 });
+    });
+
+    test("the size of the pages is not known at the beginning", async ({ page }) => {
+      await page.click("#goto2");
+      await expect(text(page, "pos_post")).toHaveText("2");
+      for (const i of widths.keys()) await resize(page, `page${i}`, 10);
+      await expect(text(page, "pos")).toHaveText("0");
+      for (const [i, w] of widths.entries()) await resize(page, `page${i}`, w);
+      await expect(text(page, "pos")).toHaveText("2");
+      await expect(text(page, "pos_post")).toHaveText("2");
+      await expectAt(page, "#page2", { x: 0 });
+    });
+
+    test("sizes as percentages", async ({ page }) => {
+      await page.addStyleTag({ content: ".ot-carpage { flex-basis: 40% }" });
+      await expect(text(page, "vis_elts")).toHaveText("2");
+      await page.click("#last");
+      await expect(text(page, "pos")).toHaveText("4");
+      await expect(async () => {
+        const { x, width } = await box(page, ".ot-carpage:last-child");
+        expect(width).toBeCloseTo(120, 0);
+        expect(x).toBeCloseTo(180, 0);
+      }).toPass();
+    });
+  });
+
+  test("an initial position", async ({ page }) => {
+    await open(page, "variable-position");
+    await expectAt(page, "#page2", { x: 0 });
+    await expect(text(page, "pos")).toHaveText("2");
+    await page.click("#prev");
+    await expectAt(page, "#page1", { x: 0 });
+  });
+
+  test("an initial position after the last page", async ({ page }) => {
+    await open(page, "variable-too-far");
+    await expect(text(page, "pos")).toHaveText("4");
+    await expectAt(page, "#page5", { x: 200 });
+  });
+
+  test("a negative initial position", async ({ page }) => {
+    await open(page, "variable-negative");
+    await expect(text(page, "pos")).toHaveText("0");
+    await page.click("#next");
+    await expectAt(page, "#page1", { x: 0 });
+  });
+
+  test("two carousels following each other", async ({ page }) => {
+    await open(page, "variable-synchronized");
+    const carousels = page.locator(".ot-carousel");
+    const width = (w) =>
+      page.evaluate((w) => {
+        for (const c of document.querySelectorAll(".ot-carousel")) c.style.width = w;
+      }, w);
+    const places = () =>
+      carousels.evaluateAll((l) =>
+        l.map((c) => c.querySelector("#page2").getBoundingClientRect().x),
+      );
+    await expect(text(page, "pos")).toHaveText("2");
+    // All the pages are visible, then not
+    await width("900px");
+    await expect(text(page, "pos")).toHaveText("0");
+    await frames(page);
+    await width("300px");
+    await expect(text(page, "pos")).toHaveText("2");
+    await expect.poll(places).toEqual([0, 0]);
+  });
+
+  test("a lazy carousel loads the partly visible pages", async ({ page }) => {
+    // 120px for each page: the third one is partly visible
+    await open(page, "variable-lazy");
+    await expect(page.locator("#page2")).toHaveCount(1);
+    await expect(page.locator("#page3")).toHaveCount(0);
+    await page.click("#next");
+    await expect(page.locator("#page3")).toBeVisible();
+  });
+
+  test("make_transform is refused", async ({ page }) => {
+    await open(page, "variable-transform");
+    await expect(text(page, "message")).toHaveText("Invalid_argument");
+  });
+
+  test("an initial position, before the program starts", async ({ page }) => {
+    await open(page, "variable-static");
+    expect(await x(page, "page2")).toBe(0);
+    await expect(page.locator("#page0")).toBeHidden();
+  });
+
+  test("vertical", async ({ page }) => {
+    await open(page, "variable-vertical");
+    await swipe(page, [150, 100], [150, 60]);
+    await expectAt(page, "#page1", { y: 0 });
+    await expect(text(page, "vis_elts")).toHaveText("2");
+    await page.click("#last");
+    await expectAt(page, "#page4", { y: 70 });
+    await expect(text(page, "pos")).toHaveText("4");
+  });
+
+  test("no page", async ({ page }) => {
+    await open(page, "variable-empty");
+    await page.click("#next");
+    await swipe(page, [250, 75], [50, 75]);
+    await expect(text(page, "pos")).toHaveText("0");
+  });
+});
+
 test("the visible pages of a lazy carousel are loaded", async ({ page }) => {
   await open(page, "lazy");
   await expect(page.locator("#page1")).toBeVisible();

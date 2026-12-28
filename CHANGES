@@ -28,6 +28,9 @@
 ** This needs Chrome 84, Firefox 75 or Safari 13.1.
 * Ot.Swipe: new function update, to change the resting position of an element
   without interrupting a swipe or an animation.
+* Ot.Carousel: new parameter page_size of make and make_lazy. With `Variable, the
+  pages can have different sizes. If you have your own copy of ot_carousel.css,
+  add the rules of class ot-variable.
 * Ot.Carousel.make_lazy: load all the visible pages. Only the first one was
   loaded.
 * Ot.Carousel: when the number of visible pages changes, for example after a
