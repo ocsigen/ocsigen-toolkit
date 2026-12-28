@@ -197,8 +197,9 @@ val wheel :
     sheet leaves enough space around the wheel for about 35 faces. If the list is
     long, set a larger margin in your style sheet, or use [faces] to choose the
     number of faces (it is ignored if the wheel loops). If there are more elements
-    than faces, the ones that are more than half a turn from the current position
-    are hidden, with class [ot-hidden-wheel-face].
+    than faces, or with [allow_overswipe], the elements that are more than half a
+    turn from the front of the wheel are hidden, with class
+    [ot-hidden-wheel-face].
 
     The size of the faces (height for vertical carousel, width for horizontal)
     must be given as parameter [face_size]

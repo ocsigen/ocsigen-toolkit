@@ -68,6 +68,11 @@
   the previous one.
 * Ot.Carousel.wheel: with ~loop:true, the first element comes after the last one.
   Use it also for the buttons Ot.Carousel.previous and next.
+* Ot.Carousel.wheel: if there are more elements than faces, the elements that have
+  the same place are not seen together any more, with a fade, when the wheel
+  turns fast. A click on an element does not go to a hidden one any more. If you
+  have your own copy of the style sheet, update it: the transition of
+  .ot-carpage is removed, and .ot-hidden-wheel-face uses visibility, not opacity.
 
 ===== 5.0.0 (2026-11-26) =====
 * Module namespace modernization

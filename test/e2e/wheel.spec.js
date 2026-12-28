@@ -11,7 +11,7 @@ const faces = (page) =>
     for (let y = 0; y < window.innerHeight; y++) {
       const face = document.elementFromPoint(x + width / 2, y)?.closest(".ot-carpage");
       const number = face && Number(face.textContent.replace("face ", ""));
-      if (face && found.at(-1) !== number) found.push(number);
+      if (face && !found.includes(number)) found.push(number);
     }
     return found;
   });
@@ -21,6 +21,20 @@ const angle = (page) =>
   page.evaluate(() =>
     Number(/rotateX\((.*)deg\)/.exec(document.querySelector(".ot-car2").style.transform)[1]),
   );
+
+// The number of calls of requestAnimationFrame in 200 ms: 12 for one per frame
+const requests = (page) =>
+  page.evaluate(async () => {
+    const { requestAnimationFrame } = window;
+    let count = 0;
+    window.requestAnimationFrame = (f) => {
+      count++;
+      return requestAnimationFrame.call(window, f);
+    };
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    window.requestAnimationFrame = requestAnimationFrame;
+    return count;
+  });
 
 // Waits for the end of the animation. An event starts it a bit later.
 async function stopped(page) {
@@ -42,6 +56,14 @@ test.describe("a wheel that stops", () => {
     // A quarter of 40 faces is empty
     expect(await angle(page)).toBeCloseTo(29 * 9, 2);
     await expect(page.locator(".ot-hidden-wheel-face")).toHaveCount(0);
+  });
+
+  test("it does nothing in each frame", async ({ page }) => {
+    await open(page, "wheel");
+    await page.click("#last");
+    await expect(text(page, "pos")).toHaveText("29");
+    expect(await requests(page)).toBe(0);
+    await stopped(page);
   });
 
   test("it does not go beyond them", async ({ page }) => {
@@ -132,13 +154,107 @@ test("a wheel with too few faces does not loop", async ({ page }) => {
   await expect(text(page, "pos")).toHaveText("0");
 });
 
-test("fewer faces than elements", async ({ page }) => {
-  await open(page, "wheel-faces");
-  // 20 faces: the pages from -10 to 10 can be seen
-  await expect(page.locator(".ot-hidden-wheel-face")).toHaveCount(29);
-  await page.click("#last");
-  await expect(text(page, "pos")).toHaveText("39");
+test("the last face is not visible before the first one during an overswipe", async ({ page }) => {
+  await open(page, "wheel-overswipe");
+  const f = await finger(page);
+  await f.down(200, 110);
+  await drag(f, [200, 110], [200, 260]);
+  // The first face is 6 faces below its place, and visible
+  const visible = await faces(page);
+  expect(visible[0]).toBe(0);
+  await f.up();
   await stopped(page);
-  expect(await angle(page)).toBeCloseTo(39 * 18, 2);
-  await expect(page.locator(".ot-hidden-wheel-face")).toHaveCount(30);
+  await expect(text(page, "pos")).toHaveText("0");
+});
+
+// 40 elements and 20 faces: elements [i] and [i + 20] have the same place
+test.describe("fewer faces than elements", () => {
+  test.beforeEach(({ page }) => open(page, "wheel-faces"));
+
+  // Clicks on [id], and returns the elements visible at the front of the wheel in
+  // each frame until the end of the move
+  const fronts = (page, id) =>
+    page.evaluate(async (id) => {
+      const wheel = document.querySelector(".ot-car2");
+      const elements = [...document.querySelectorAll(".ot-carpage")];
+      const frame = () => new Promise(requestAnimationFrame);
+      const front = () => {
+        const matrix = new DOMMatrix(getComputedStyle(wheel).transform);
+        const angle = (Math.atan2(matrix.m23, matrix.m22) * 180) / Math.PI;
+        const place = (Math.round(angle / 18) + 20) % 20;
+        return [place, place + 20].filter((i) => {
+          const { opacity, visibility } = getComputedStyle(elements[i]);
+          return Number(opacity) > 0 && visibility === "visible";
+        });
+      };
+      const moving = () => wheel.classList.contains("ot-swiping");
+      const found = [front()];
+      const next = async () => {
+        await frame();
+        found.push(front());
+      };
+      document.getElementById(id).click();
+      // The event starts the move a bit later. Wait for it before the first frame:
+      // then the wheel is up to date when [front] is called.
+      while (!moving()) await new Promise((resolve) => setTimeout(resolve, 0));
+      while (moving()) await next();
+      return found;
+    }, id);
+
+  for (const [id, start, end] of [["last", 0, 39], ["first", 39, 0]])
+    test(`one element at a time at each place, to the ${id} one`, async ({ page }) => {
+      if (start) {
+        await page.click("#last");
+        await stopped(page);
+      }
+      const found = await fronts(page, id);
+      expect(found.length).toBeGreaterThan(10);
+      for (const front of found) expect(front).toHaveLength(1);
+      const numbers = found.flat();
+      expect(numbers[0]).toBe(start);
+      expect(numbers.at(-1)).toBe(end);
+      // In order
+      const sorted = numbers.toSorted((a, b) => (start < end ? a - b : b - a));
+      expect(numbers).toEqual(sorted);
+    });
+
+  test("a finger finds the visible elements", async ({ page }) => {
+    expect((await faces(page)).slice(0, 3)).toEqual([0, 1, 2]);
+    await page.click("#last");
+    await stopped(page);
+    expect((await faces(page)).slice(-3)).toEqual([37, 38, 39]);
+    await swipe(page, [200, 110], [200, 190]);
+    await stopped(page);
+    await expect(text(page, "pos")).toHaveText("36");
+    expect((await faces(page)).slice(-4)).toEqual([36, 37, 38, 39]);
+  });
+
+  test("the position is followed once per frame", async ({ page }) => {
+    // In one frame: moves to the current position, which end at once, then a real
+    // one
+    await page.evaluate(async () => {
+      await new Promise(requestAnimationFrame);
+      for (const id of ["first", "first", "first", "last"]) {
+        document.getElementById(id).click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+    });
+    await expect(text(page, "pos")).toHaveText("39");
+    const count = await requests(page);
+    expect(count).toBeGreaterThan(0);
+    expect(count).toBeLessThan(20);
+    await stopped(page);
+    expect(await requests(page)).toBe(0);
+    await expect(page.locator(".ot-hidden-wheel-face")).toHaveCount(30);
+  });
+
+  test("the hidden elements are the ones after half a turn", async ({ page }) => {
+    // The elements from -10 to 10 can be seen
+    await expect(page.locator(".ot-hidden-wheel-face")).toHaveCount(29);
+    await page.click("#last");
+    await expect(text(page, "pos")).toHaveText("39");
+    await stopped(page);
+    expect(await angle(page)).toBeCloseTo(39 * 18, 2);
+    await expect(page.locator(".ot-hidden-wheel-face")).toHaveCount(30);
+  });
 });
