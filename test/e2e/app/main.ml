@@ -139,7 +139,7 @@ let swipe_page () =
   (carousel :> Html_types.div_content elt)
   :: show_int "starts" starts :: show_int "ends" ends :: state
 
-let pull_page () =
+let pull_page ?(fail = false) () =
   let refreshed, on_refresh = counter () in
   [ Ot.Pulltorefresh.make ~app_only:false ~dragThreshold:15.
       ~a:[F.a_id "pull"]
@@ -148,7 +148,10 @@ let pull_page () =
            ~a:[F.a_id "content"; F.a_style "height: 1500px; background: gold"]
            [show_int "refreshed" refreshed]
         )
-      (fun () -> on_refresh (); Lwt.return_true)
+      (fun () ->
+        on_refresh ();
+        if fail then failwith "No network" else Lwt.return_true
+      )
   ]
 
 let show_page () =
@@ -172,6 +175,7 @@ let show_page () =
         tongue_page ~stops:[`Px 70; `Interval (`Px 200, `Px 400)] ()
     | "#swipe" -> swipe_page ()
     | "#pull" -> pull_page ()
+    | "#pull-failing" -> pull_page ~fail:true ()
     | hash -> failwith ("Unknown page " ^ hash)
   in
   Manip.appendChildren (Manip.Elt.body ()) content

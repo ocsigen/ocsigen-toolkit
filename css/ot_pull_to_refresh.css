@@ -11,7 +11,3 @@
 .ot-pull-refresh-container .ot-pull-refresh-display-none {
     display: none ;
 }
-
-.ot-pull-refresh-transition-on {
-    transition: 1000ms;
-}

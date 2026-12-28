@@ -17,178 +17,78 @@ let%shared default_header : state option -> [> `Div] H.elt list =
 open Js_of_ocaml
 open Lwt.Syntax
 
-module type CONF = sig
-  val dragThreshold : float
-  val scale : float
-  val container : Html_types.div H.D.elt
-  val set_state : ?step:React.step -> state option -> unit
-  val timeout : float
-  val afterPull : unit -> bool Lwt.t
-end
-
-module Make (Conf : CONF) = struct
-  let dragThreshold = Conf.dragThreshold
-  let dragStart = ref (-1.)
-  let scrollXStart = ref (-1.)
-  let distance = ref 0.
-  let scale = Conf.scale
-  let top = ref true
-  let scrollingX = ref false
-  let joinRefreshFlag = ref false
-  let refreshFlag = ref false
-  let first_move = ref false
-  let container = Conf.container
-  let js_container = To_dom.of_element container
-
-  let scroll_handler () =
-    let _, y = Dom_html.getDocumentScroll () in
-    if y > 0. then top := false else top := true
-
-  let touchstart_handler ev _ =
-    Dom_html.stopPropagation ev;
-    ( if !refreshFlag || !joinRefreshFlag
-      then Dom.preventDefault ev
-      else
-        let touch = ev##.changedTouches##item 0 in
-        Js.Optdef.iter touch (fun touch ->
-            dragStart := Js.to_float touch##.clientY;
-            scrollXStart := Js.to_float touch##.clientX
-        );
-        first_move := true;
-        Manip.Class.remove container "ot-pull-refresh-transition-on"
-    );
-    Lwt.return_unit
-
-  let set_position y =
-    js_container##.style##.transform
-    := Js.string (Printf.sprintf "translateY(%.2fpx)" y)
-
-  let touchmove_handler_ ev =
-    Dom.preventDefault ev;
-    joinRefreshFlag := true;
-    if !distance > dragThreshold
-    then Conf.set_state @@ Some Ready
-    else Conf.set_state @@ Some Pulling;
-    set_position !distance
-
-  let touchmove_handler ev _ =
-    scroll_handler ();
-    if not !scrollingX
-    then (
-      Dom_html.stopPropagation ev;
-      if !dragStart >= 0.
-      then
-        if !refreshFlag
-        then Dom.preventDefault ev
-        else if ev##.touches##.length = 1
-        then (
-          let target = ev##.changedTouches##item 0 in
-          Js.Optdef.iter target (fun target ->
-              let dY = -. !dragStart +. Js.to_float target##.clientY in
-              distance := Float.sqrt (Float.max 0. dY) *. scale;
-              if !first_move
-              then
-                scrollingX :=
-                  abs_float (!scrollXStart -. Js.to_float target##.clientX)
-                  > abs_float dY
-          );
-          (*move the container if and only if at the top of the document and
-            the page is scrolled down*)
-          if !top && !distance > 0. && not !scrollingX
-          then touchmove_handler_ ev
-          else if !joinRefreshFlag
-          then (
-            (* back above the start point, or the page was scrolled *)
-            joinRefreshFlag := false;
-            Conf.set_state None;
-            set_position 0.
-          )
-        )
-    );
-    first_move := false;
-    Lwt.return_unit
-
+let bind ~drag_threshold ~scale ~timeout ~set_state ~after_pull container =
+  let container = To_dom.of_element container in
+  (* The content moves slower and slower. Offsets are distances of the finger. *)
+  let place distance = scale *. sqrt (max 0. distance) in
+  let distance_at_threshold = (drag_threshold /. scale) ** 2. in
+  let resting = ref 0. in
+  (* The user cannot catch the content on its way back: it would jump, because
+     its position is not proportional to its offset. *)
+  let busy = ref false in
+  let translate distance = Swipe.translate `Y (place distance) in
+  let mobile =
+    Swipe.create container ~transform:(fun offset ->
+        translate (!resting +. offset)
+    )
+  in
+  let move ?onend distance =
+    Swipe.move ~duration:0.5 ?onend ~by:(distance -. !resting) mobile (fun () ->
+        resting := distance;
+        container##.style##.transform := Js.string (translate distance)
+    )
+  in
+  let move_back () =
+    busy := true;
+    move 0. ~onend:(fun () -> busy := false)
+  in
   let refresh () =
-    Conf.set_state @@ Some Loading;
-    Manip.Class.add container "ot-pull-refresh-transition-on";
-    set_position dragThreshold;
-    refreshFlag := true;
+    busy := true;
+    set_state (Some Loading);
+    move distance_at_threshold;
     Lwt.async (fun () ->
-        let* b =
-          Lwt.pick
-            [ Conf.afterPull ()
-            ; (let* () = Js_of_ocaml_lwt.Lwt_js.sleep Conf.timeout in
-               Lwt.return_false
-              )
-            ]
+        let* succeeded =
+          Lwt.catch
+            (fun () ->
+              Lwt.pick
+                [ after_pull ()
+                ; (let* () = Js_of_ocaml_lwt.Lwt_js.sleep timeout in
+                   Lwt.return_false
+                  )
+                ]
+            )
+            (fun exn ->
+              Console.console##error
+                (Js.string ("Refresh failed with " ^ Printexc.to_string exn));
+              Lwt.return_false
+            )
         in
-        if b
-        then
-          (*if page refresh succeeds*)
-          ignore
-            (Dom_html.window##setTimeout
-               (Js.wrap_callback (fun () ->
-                    Conf.set_state @@ Some Succeeded;
-                    set_position 0.;
-                    refreshFlag := false
-                )
-               )
-               (Js.float 700.)
-            )
-          (*if the page refreshing finishes instantaneously,
-              setTimeout is used to show the animation*)
-        else (
-          (*if page refresh fails*)
-          Conf.set_state @@ Some Failed;
-          set_position 0.;
-          ignore
-            (Dom_html.window##setTimeout
-               (Js.wrap_callback (fun () -> refreshFlag := false))
-               (Js.float 500.)
-            )
-        );
+        let* () =
+          (* To show the animation even if the refresh is very fast *)
+          if succeeded
+          then Js_of_ocaml_lwt.Lwt_js.sleep 0.7
+          else Lwt.return_unit
+        in
+        set_state (Some (if succeeded then Succeeded else Failed));
+        move_back ();
         Lwt.return_unit
     )
-
-  let scroll_back () =
-    Conf.set_state None;
-    (*scroll back to top if |percentage| < dragThreshold*)
-    if !joinRefreshFlag
-    then (
-      Manip.Class.add container "ot-pull-refresh-transition-on";
-      set_position 0.;
-      ignore
-        (Dom_html.window##setTimeout
-           (Js.wrap_callback (fun () -> refreshFlag := false))
-           (Js.float 500.)
-        )
+  in
+  let cancel _ = set_state None; move_back () in
+  Swipe.gesture ~axis:`Y ~scroll:true
+    ~enabled:(fun () ->
+      (* Only from the top of the page *)
+      (not !busy) && snd (Dom_html.getDocumentScroll ()) <= 0.
     )
-
-  let touchend_handler ev _ =
-    if !top && !distance > 0. && !dragStart >= 0.
-    then
-      if !refreshFlag
-      then Dom.preventDefault ev
-      else (
-        if !distance > dragThreshold && !joinRefreshFlag
-        then refresh ()
-        else scroll_back ();
-        (*reinitialize paramaters*)
-        joinRefreshFlag := false;
-        dragStart := -1.;
-        distance := 0.
-      );
-    scrollXStart := -1.;
-    scrollingX := false;
-    Lwt.return_unit
-
-  let init () =
-    let open Js_of_ocaml_lwt.Lwt_js_events in
-    Lwt.async (fun () -> touchstarts js_container touchstart_handler);
-    Lwt.async (fun () -> touchmoves js_container touchmove_handler);
-    Lwt.async (fun () -> touchends js_container touchend_handler);
-    Lwt.async (fun () -> touchcancels js_container touchend_handler)
-end]
+    ~range:(fun () -> 0., infinity)
+    ~onmove:(fun distance ->
+      set_state
+        (Some (if place distance > drag_threshold then Ready else Pulling))
+    )
+    ~onend:(fun ~velocity:_ distance ->
+      if place distance > drag_threshold then refresh () else cancel distance
+    )
+    ~oncancel:cancel container mobile]
 
 let make
     ?(a : [< Html_types.div_attrib > `Class] H.attrib list = [])
@@ -219,16 +119,10 @@ let make
     in
     ignore
       [%client
-        ( let module Ptr_conf = struct
-            let set_state = ~%set_state
-            let scale = ~%scale
-            let dragThreshold = ~%dragThreshold
-            let timeout = ~%refresh_timeout
-            let container = ~%container
-            let afterPull = ~%afterPull
-          end in
-          let module Ptr = Make (Ptr_conf) in
-          Ptr.init ()
+        ( bind ~drag_threshold:~%dragThreshold ~scale:~%scale
+            ~timeout:~%refresh_timeout
+            ~set_state:(fun state -> ~%set_state state)
+            ~after_pull:~%afterPull ~%container
           : unit
         )];
     let open H in

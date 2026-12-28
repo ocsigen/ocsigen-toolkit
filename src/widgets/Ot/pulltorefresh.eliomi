@@ -55,5 +55,6 @@ val make :
    (default displays a spinner until success or failure)
    [content] is the html element from which the container is created.
    Finally, user needs to provide an [afterPull] function to refresh the
-   container.
+   container. It returns whether the refresh succeeded. An exception is a
+   failure too.
 *)
