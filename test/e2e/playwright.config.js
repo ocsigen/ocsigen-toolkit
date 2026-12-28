@@ -16,6 +16,8 @@ const programs = { "": "main.bc.js", "-wasm": "main.bc.wasm.js" };
 module.exports = defineConfig({
   testDir: ".",
   fullyParallel: true,
+  timeout: 12000,
+  expect: { timeout: 3000 },
   forbidOnly: !!process.env.CI,
   retries: 0,
   // When the page is broken, each test waits until its timeout

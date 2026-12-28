@@ -63,12 +63,7 @@ html.ot-drawer-open, html.ot-drawer-open > body {
      * with overflow-y: auto ; touch-action: pan-y; */
     overflow: visible ;
 
-    transition: -webkit-transform .2s ease-out;
-    transition: transform .2s ease-out;
-
-    /* We set up drawer so that the default transform is the identity
-     * Otherwise, with Firefox, a transition is performed on page
-     * change. */
+    /* We set up drawer so that the default transform is the identity */
 
     background-color: white;
 }

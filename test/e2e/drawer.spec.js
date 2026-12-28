@@ -1,14 +1,13 @@
 "use strict";
-const { test, expect } = require("@playwright/test");
-const { open, swipe, finger, drag, expectAt, box } = require("./helpers");
+const { test, expect, open, swipe, fast, flick, finger, drag, expectAt, box } = require("./helpers");
 
 // Screen: 400x600; the drawer leaves 50px. For each position: where the drawer
 // is when it is open, and a swipe towards its side of the screen
 const positions = {
-  left: { rest: { x: 0 }, from: [300, 300], to: [100, 300], short: [240, 300], off: [300, 100] },
-  right: { rest: { x: 50 }, from: [100, 300], to: [300, 300], short: [160, 300], off: [100, 100] },
-  top: { rest: { y: 0 }, from: [200, 500], to: [200, 200], short: [200, 440], off: [350, 500] },
-  bottom: { rest: { y: 50 }, from: [200, 100], to: [200, 400], short: [200, 160], off: [350, 100] },
+  left: { rest: { x: 0 }, from: [300, 300], to: [100, 300], short: [240, 300], off: [250, 100] },
+  right: { rest: { x: 50 }, from: [100, 300], to: [300, 300], short: [160, 300], off: [150, 100] },
+  top: { rest: { y: 0 }, from: [200, 500], to: [200, 200], short: [200, 440], off: [350, 460] },
+  bottom: { rest: { y: 50 }, from: [200, 100], to: [200, 400], short: [200, 160], off: [350, 140] },
 };
 const background = "#background";
 
@@ -48,8 +47,22 @@ for (const [position, { rest, from, to, short, off }] of Object.entries(position
     });
 
     test("a move along the other axis does nothing", async ({ page }) => {
-      await swipe(page, from, off);
+      const f = await finger(page);
+      await f.down(...from);
+      await drag(f, from, off);
+      await expect(page.locator(background)).not.toHaveClass(/ot-swiping/);
       await expectAt(page, ".ot-drawer", rest);
+      await f.up();
+      await expect(page.locator(background)).toHaveClass(/ot-dr-open/);
+    });
+
+    test("a tiny slow flick does not close it", async ({ page, browserName }) => {
+      test.skip(browserName !== "chromium", "needs real touch events");
+      // 20px at 300 px/s
+      const speed = from.map((c, i) => 0.3 * Math.sign(to[i] - c));
+      await flick(page, from, speed, 4);
+      await expectAt(page, ".ot-drawer", rest);
+      await expect(page.locator(background)).not.toHaveClass(/ot-swiping/);
       await expect(page.locator(background)).toHaveClass(/ot-dr-open/);
     });
 
@@ -82,6 +95,16 @@ test.describe("left", () => {
     await f.up();
   });
 
+  test("a swipe cancelled by the browser does not close it", async ({ page }) => {
+    const f = await finger(page);
+    await f.down(300, 300);
+    await drag(f, [300, 300], [100, 300]);
+    await f.cancel();
+    await expectAt(page, ".ot-drawer", { x: 0 });
+    await expect(page.locator(background)).toHaveClass(/ot-dr-open/);
+    await expect(page.locator(background)).not.toHaveClass(/ot-swiping/);
+  });
+
   test("a click outside closes it", async ({ page }) => {
     await page.mouse.click(390, 300);
     await expectClosed(page);
@@ -96,4 +119,52 @@ test.describe("left", () => {
     await f.up();
     await expectClosed(page);
   });
+});
+
+test("a short fast swipe closes the drawer", async ({ page }) => {
+  await open(page, "drawer-left");
+  await openDrawer(page);
+  await swipe(page, [250, 300], [150, 300], fast);
+  await expectClosed(page);
+});
+
+test("a drawer opened from the beginning", async ({ page }) => {
+  await open(page, "drawer-opened");
+  await swipe(page, [300, 300], [100, 300]);
+  await expectClosed(page);
+});
+
+test("wrap_close can keep the drawer open", async ({ page }) => {
+  await open(page, "drawer-locked");
+  await openDrawer(page);
+  await swipe(page, [300, 300], [100, 300]);
+  await expectAt(page, ".ot-drawer", { x: 0 });
+  await expect(page.locator(background)).toHaveClass(/ot-dr-open/);
+  await expect(page.locator(background)).not.toHaveClass(/ot-swiping/);
+});
+
+test("a drawer cannot be caught while it closes", async ({ page }) => {
+  await open(page, "drawer-left");
+  await openDrawer(page);
+  const f = await finger(page);
+  await page.evaluate(() => document.getElementById("close").click());
+  await f.down(300, 300);
+  await drag(f, [300, 300], [280, 300], { steps: 3 });
+  await f.wait(200);
+  await f.up();
+  await expectClosed(page);
+});
+
+test("a drawer caught while it opens", async ({ page }) => {
+  await open(page, "drawer-slow");
+  await page.evaluate(() => document.getElementById("open").click());
+  await expect.poll(async () => (await box(page, ".ot-drawer")).x).toBeGreaterThan(-300);
+  const f = await finger(page);
+  await f.down(380, 300);
+  expect((await box(page, ".ot-drawer")).x).toBeLessThan(-1);
+  await drag(f, [380, 300], [360, 300], { steps: 3 });
+  await expect(page.locator(background)).toHaveClass(/ot-swiping/);
+  await f.wait(200);
+  await f.up();
+  await expect(page.locator(background)).not.toHaveClass(/ot-dr-opening|ot-swiping/);
 });

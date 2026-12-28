@@ -59,13 +59,14 @@ let ribbon_page () =
   ]
   @ state
 
-let drawer_page position =
+let drawer_page ?transition_duration ?opened ?wrap_close position =
   let closed, on_close = counter () in
-  let opened, on_open = counter () in
+  let openings, on_open = counter () in
   let drawer, open_, close =
     Ot.Drawer.drawer
       ~a:[F.a_id "background"]
-      ~position ~onclose:on_close ~onopen:on_open
+      ?transition_duration ~position ?opened ?wrap_close ~onclose:on_close
+      ~onopen:on_open
       [F.p [F.txt "Content of the drawer"]]
   in
   [ drawer
@@ -74,7 +75,7 @@ let drawer_page position =
       [ button "open" open_
       ; button "close" close
       ; show_int "closed" closed
-      ; show_int "opened" opened
+      ; show_int "opened" openings
       ]
   ]
 
@@ -158,6 +159,9 @@ let show_page () =
     | "#drawer-right" -> drawer_page `Right
     | "#drawer-top" -> drawer_page `Top
     | "#drawer-bottom" -> drawer_page `Bottom
+    | "#drawer-opened" -> drawer_page ~opened:true `Left
+    | "#drawer-locked" -> drawer_page ~wrap_close:(fun _ -> ignore) `Left
+    | "#drawer-slow" -> drawer_page ~transition_duration:2. `Left
     | "#tongue" -> tongue_page ()
     | "#swipe" -> swipe_page ()
     | "#pull" -> pull_page ()
