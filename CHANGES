@@ -1,41 +1,64 @@
 ===== dev =====
-* Ot.Tongue: stop_signal_after and px_signal_after are updated when the last
-  move ends, also if the tongue was already at its target. They get no value
-  for a move replaced by another one or interrupted by a swipe. This needs
-  Element.getAnimations in the browser (Chrome 84, Firefox 75, Safari 13.1).
-* Ot.Tongue: the duration of the inertia of a swipe is not used any more for
-  the next moves of the update event.
-* Ot.Tongue: the tongue always reaches its stop at the end of a swipe, even if
-  another finger is still moving on it.
-* Ot.Drawer: the drawer follows the finger during a swipe.
-* Ot.Drawer: a touch with two fingers does not block the next swipes any more.
+* Ot.Swipe: new implementation of the elements moved with a finger, now used by
+  Carousel, Drawer, Tongue and Pulltorefresh, and available to write your own
+  widgets (functions create, gesture and move). See the manual.
+** The type of Ot.Swipe.bind changes: positions are floats, relative to the place
+   of the element, and the callbacks do not get the touch event any more.
+   compute_final_pos gets the speed of the finger, and the position of the
+   element, always between min and max. It is not called any more, nor onend, for
+   a touch that did not move the element. bind returns a function to move the
+   element by program. New parameters axis and mouse.
+** Ot.Swipe.bind, and so the ribbon of Ot.Carousel, move the element with the CSS
+   property transform, not left any more.
+** If you have your own copy of the style sheets, update it: the transitions are
+   removed, and touch-action of .ot-car-ribbon changes. With the old value, the
+   page does not scroll when the finger is on a ribbon.
+** When the finger releases an element, the animation starts at the speed of the
+   finger. The user can catch an element during its animation.
+** Only one finger is taken into account. A second one made the elements jump.
+** If the browser interrupts a swipe, the element comes back to its place.
+** The scrollable elements inside a widget can still be scrolled.
+** The animations respect the preference for reduced motion.
+** Pointer events are used instead of touch events: to prevent a widget from
+   taking a swipe, stop the propagation of pointerdown, not touchstart.
+** The animations do not use CSS transitions any more. To change their duration,
+   use the parameter transition_duration (new in Drawer and Tongue).
+** This needs Chrome 84, Firefox 75 or Safari 13.1.
 * Ot.Carousel, Ot.Swipe: fix touch swipes with wasm_of_ocaml.
-* Ot.Lib: new function at_move_end (with moves, new_move and interrupt_move), to
-  do something at the end of a CSS transition.
-* Ot.Pulltorefresh: during the refresh, the container goes to the threshold.
-  The position was invalid CSS (80.px) for round numbers.
-* Ot.Pulltorefresh: the content goes back to its place when the finger goes back
-  above its start point. It stayed shifted until the next pull.
+* Ot.Carousel: when a carousel in a page of another one is at its first or last
+  page, the swipe moves the outer one.
+* Ot.Carousel: a swipe on a disabled carousel does nothing: class ot-swiping
+  stayed.
+* Ot.Carousel: pos_post is always updated at the end of a move, and only then.
+* Ot.Carousel, Ot.Tongue: an update event during a swipe ends the swipe. The
+  events are handled just after the update step of React. If several ones arrive
+  at the same time, only the last one counts.
+* Ot.Drawer: the drawer follows the finger during a swipe. A short swipe closes
+  it if it is fast. For a top or bottom drawer, the distance needed depends on
+  its height, not on its width.
+* Ot.Swipe, Ot.Carousel: a vertical move on an element already displaced, such
+  as a ribbon, scrolls the page. It was taken for a swipe.
+* Ot.Drawer: with ~opened:true, a swipe or a click outside closes the drawer, and
+  the page does not scroll behind it. This needed a first call of the opening
+  function.
+* Ot.Drawer: opening a drawer already open keeps the scroll position of the page.
 * Ot.Drawer: closing a closed drawer does nothing: the background stayed over
   the page. onclose is always called after a closing, unless the drawer is
-  opened again before its end. If your style sheet does not animate transform,
-  it is called at the beginning.
-* Ot.Drawer: class ot-swiping and the transition of a swipe are always removed
-  at the end of the swipe.
-* Ot.Drawer: a swipe closes a top or bottom drawer from 30% of its height, not
-  of its width.
-* Ot.Carousel, Ot.Swipe: negative positions were one pixel off during a swipe.
-* Ot.Swipe: compute_final_pos gets the real position of the element, between
-  min and max, and not the one of the finger. It is not called any more, nor
-  onend, for a touch that did not move the element (vertical scrolling).
-* Ot.Swipe: class ot-swiping is removed even if no transition runs at the end
-  of the swipe.
-* Ot.Carousel: a swipe on a disabled carousel does nothing: class ot-swiping
-  stayed. A swipe that began before the carousel is disabled ends normally.
-* Ot.Carousel: pos_post is updated even if no transition runs (element hidden,
-  transitions disabled), and only gets the position of the last move, when it
-  ends. The end of a transition inside a page does not count any more.
-* Ot.Carousel, Ot.Drawer and Ot.Swipe also need Element.getAnimations.
+  opened again before its end.
+* Ot.Tongue: the page does not scroll any more while the tongue follows the
+  finger.
+* Ot.Tongue: the tongue always reaches a stop at the end of a swipe.
+  stop_signal_after and px_signal_after are updated when the last move ends, also
+  if the tongue was already at its target. They get no value for a move replaced
+  by another one or interrupted by a swipe.
+* Ot.Pulltorefresh: during the refresh, the container goes to the threshold.
+  The position was invalid CSS (80.px) for round numbers. The page can be
+  scrolled during the refresh.
+* Ot.Pulltorefresh: the content goes back to its place when the finger goes back
+  above its start point. It stayed shifted until the next pull.
+* Ot.Pulltorefresh: if the refresh function raises an exception, the refresh
+  fails. The content stayed shifted, and blocked the next touches.
+* Ot.Pulltorefresh: a touch cancelled by the browser does not refresh any more.
 
 ===== 5.0.0 (2026-11-26) =====
 * Module namespace modernization
