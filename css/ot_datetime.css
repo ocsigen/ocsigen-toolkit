@@ -28,113 +28,191 @@ div.ot-active.ot-down {
     border-radius: 5px;
 }
 
-svg.ot-tp-clock {
-    width: 120px;
-    background-color: #eee;
-    border-radius: 50%;
-    display: inline-block;
-}
+/* Time picker. The variables --ot-tp-* change the colors (see the documentation
+   of Ot.Time_picker). */
 
-svg.ot-tp-clock.ot-tp-clock-24h {
-    width: 160px;
-    border-radius: 80px;
-}
-
-svg.ot-tp-clock text {
-    font-size: 11px;
-}
-
-svg.ot-tp-clock.ot-tp-clock-24h text {
-    font-size: 9px;
-}
-
-svg.ot-tp-clock path {
-    stroke: #333333;
-    stroke-width: 2px;
-}
-
-svg.ot-tp-clock path.ot-tp-hand {
-    stroke: #990000;
-    stroke-width: 1px;
-}
-
-svg.ot-tp-clock circle.ot-tp-hand-circle {
-    stroke: #ff5d55;
-    stroke-width: 1px;
-    fill: #ff5d55;
-    fill-opacity: 1;
-}
-
-svg.ot-tp-clock.ot-tp-click-anywhere {
-    cursor: pointer;
-}
-
-div.ot-tp-container {
-    padding: 16px;
-    display: block;
+.ot-tp-container {
+    --tp-accent: var(--ot-tp-accent, #c5221f);
+    --tp-on-accent: var(--ot-tp-on-accent, #fff);
+    --tp-accent-light: var(--ot-tp-accent-light, #fbe3e1);
+    --tp-surface: var(--ot-tp-surface, #efedf0);
+    --tp-text: var(--ot-tp-text, #1f1f1f);
+    box-sizing: border-box;
+    width: 328px;
+    max-width: 100%;
+    margin: 0 auto;
+    padding: 24px;
+    color: var(--tp-text);
     text-align: center;
     -webkit-touch-callout: none;
     -webkit-user-select: none;
-    -khtml-user-select: none;
-    -moz-user-select: none;
-    -ms-user-select: none;
     user-select: none;
     -webkit-tap-highlight-color: transparent;
 }
 
-.ot-tp-text {
+.ot-tp-header {
+    display: flex;
+    justify-content: center;
+    align-items: stretch;
+    gap: 12px;
+    margin-bottom: 28px;
+}
+
+.ot-tp-display {
+    min-width: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 48px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+.ot-tp-separator {
+    flex: none;
+    width: 24px;
+}
+
+.ot-tp-container button {
+    -webkit-appearance: none;
+    appearance: none;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    transition: background-color 0.15s, color 0.15s;
+}
+
+.ot-tp-container .ot-tp-hours,
+.ot-tp-container .ot-tp-minutes {
+    flex: 0 1 92px;
+    width: 92px;
+    min-width: 0;
+    height: 76px;
+    border-radius: 12px;
+    background-color: var(--tp-surface);
+}
+
+.ot-tp-container .ot-tp-active {
+    background-color: var(--tp-accent-light);
+    color: var(--tp-accent);
+}
+
+.ot-tp-container .ot-toggle {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    width: 52px;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid #8a8589;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 500;
+}
+
+.ot-tp-container .ot-toggle > * {
+    flex: 1;
+}
+
+.ot-tp-container .ot-toggle .ot-down {
+    border-top: 1px solid #8a8589;
+}
+
+.ot-tp-container .ot-toggle .ot-active {
+    background-color: var(--tp-accent-light);
+    color: var(--tp-accent);
+}
+
+.ot-tp-dial {
+    width: 256px;
+    max-width: 100%;
+    margin: 0 auto;
+    border-radius: 50%;
     cursor: pointer;
 }
 
-div.ot-tp-container div.ot-toggle {
-    display: inline;
-    padding: 5px 1px 5px 1px;
-    margin: 4px 0px 0px 0px;
-    border: solid 1px #333333;
-    border-radius: 5px
+.ot-tp-container :focus {
+    outline: none;
 }
 
-div.ot-tp-container div.ot-inactive {
-    color: black;
-    display: inline;
-    padding: 3px;
-    border: solid 1px transparent;
-    cursor: pointer;
+.ot-tp-container :focus-visible {
+    outline: 3px solid var(--tp-accent);
+    outline-offset: 3px;
 }
 
-div.ot-tp-container div.ot-active {
-    color: black;
-    background-color: #fafafa;
-    display: inline;
-    padding: 3px;
-    border: solid 1px #333333;
-    border-radius: 5px;
+.ot-tp-container .ot-toggle :focus-visible {
+    outline-offset: -3px;
 }
 
-div.ot-tp-container div.ot-toggle {
-    display: inline-block;
-    padding: 5px 1px 5px 1px;
-    background-color: white;
-    border: 1px solid #333333;
-}
-
-div.ot-tp-container div.ot-tp-display {
+.ot-tp-clock {
     display: block;
-    margin-left: 4px;
-    padding: 6px;
-    font-size: 22px;
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background-color: var(--tp-surface);
+    animation: ot-tp-appear 0.2s ease-out;
 }
 
-@keyframes shake-animation {
-    0%   {transform: translateX(0)}
-    25%  {transform: translateX(-5px)}
-    75%  {transform: translateX(5px)}
-    100% {transform: translateX(0)}
+/* In the SVG images, the unit is 1% of the width of the dial */
+
+.ot-tp-text {
+    font-size: 6.25px;
+    fill: var(--tp-text);
 }
 
-.ot-tp-clock-min {
-    animation-name: shake-animation;
-    animation-duration: .1s;
+.ot-tp-clock-24h .ot-tp-text {
+    font-size: 5.6px;
+}
+
+.ot-tp-clock .ot-tp-selected {
+    fill: var(--tp-on-accent);
+}
+
+.ot-tp-hand {
+    stroke: var(--tp-accent);
+    stroke-width: 0.8px;
+}
+
+.ot-tp-center,
+.ot-tp-hand-circle {
+    fill: var(--tp-accent);
+}
+
+.ot-tp-hand-dot {
+    fill: var(--tp-on-accent);
+}
+
+@keyframes ot-tp-appear {
+    from {opacity: 0}
+}
+
+/* A phone in landscape orientation: the digits on the left of the dial */
+@media (orientation: landscape) and (max-height: 480px) {
+    .ot-tp-container {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: center;
+        gap: 32px;
+        width: auto;
+    }
+    .ot-tp-header {
+        margin: 0;
+    }
+    .ot-tp-dial {
+        flex: none;
+        margin: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ot-tp-clock {
+        animation: none;
+    }
 }
 
 /* Calendar. The table fills its container, from 280px to 320px. An application

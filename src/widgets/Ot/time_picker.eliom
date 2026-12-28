@@ -24,524 +24,492 @@ open Eliom.Shared.React.S.Infix
 open Eliom.Content.Html
 open%client Js_of_ocaml
 
-[%%client open Js_of_ocaml_lwt]
+type step = Hours | Minutes
 
-type 'a rf = ?step:React.step -> 'a -> unit
+(* Times *)
 
-(* utils *)
-
-let rec list_init ?(acc = []) i f =
-  if i <= 0
-  then acc
-  else
-    let acc = f (i - 1) :: acc in
-    list_init ~acc (i - 1) f
-
-(* http://stackoverflow.com/questions/30732709 *)
-
-let%client round_lb = -.(2. ** 52.)
-let%client round_ub = 2. ** 52.
-
-let%client round x =
-  if round_lb <= x && x <= round_ub then floor (x +. 0.49999999999999994) else x
-
-(* polar / cartesian / hours:minutes conversions *)
-
-(* functions perform implicit rotation, so that angle = 0 means noon /
-   midnight *)
-
-let center_x = 50
-let center_y = 50
-
-let polar_to_cartesian (r, h) =
-  let r = float_of_int r and h = float_of_int h in
-  let h = h *. 3.14159 /. 180. in
-  let x = center_x + int_of_float (r *. sin h)
-  and y = center_y - int_of_float (r *. cos h) in
-  x, y
-
-let%client pi = 3.14159
-
-let%client cartesian_to_polar (x, y) =
-  let x = float_of_int (x - center_x) and y = float_of_int (y - center_y) in
-  let r = hypot x y |> round |> int_of_float
-  and e =
-    let e = atan2 y x *. 180. /. pi |> round |> int_of_float in
-    (e + 450) mod 360
-  in
-  r, e
-
-let round_5_minutes ?(round_5 = false) m =
+let round_time ~round_5 (h, m) =
   if round_5
   then
-    let m = m mod 60 in
-    let m = if m mod 5 > 2 then (m / 5 * 5) + 5 else m / 5 * 5 in
-    if m >= 60 then 55 else m
-  else m
+    let last = (23 * 60) + 55 in
+    let t = min last (((h * 60) + m + 2) / 5 * 5) in
+    t / 60, t mod 60
+  else h, m
 
-let round_30_degrees e =
-  let e = e mod 360 in
-  let e = if e mod 30 > 15 then (e / 30 * 30) + 30 else e / 30 * 30 in
-  if e >= 360 then 330 else e
+let move_time ~round_5 step delta (h, m) =
+  let add n delta = (n + delta + 60) mod 60 in
+  match step with
+  | Hours -> (h + delta + 24) mod 24, m
+  | Minutes -> h, add m (if round_5 then 5 * delta else delta)
 
-let angle_to_hours_minutes ?(round_5 = false) e =
-  let m = e * 2 in
-  let h = m / 60
-  and m =
-    let m = m mod 60 in
-    if round_5 then if m mod 5 > 2 then (m / 5 * 5) + 5 else m / 5 * 5 else m
+let string_of_hours ~h24 h =
+  if h24
+  then Printf.sprintf "%02d" h
+  else string_of_int (if h mod 12 = 0 then 12 else h mod 12)
+
+let string_of_time ~h24 (h, m) =
+  Printf.sprintf "%s:%02d%s" (string_of_hours ~h24 h) m
+    (if h24 then "" else if h < 12 then " AM" else " PM")
+
+(* Geometry of the dial. Its values are evenly spaced on one or two rings. The
+   unit is 1% of its width, the origin is its center, y goes down, and the
+   angles are in degrees, clockwise from the top. *)
+
+let half_width = 50.
+let outer_ring = 40.
+let inner_ring = 25.
+let handle_radius = 9.
+
+(* Nearer to the center, the direction of a finger is not significant *)
+let dead_zone = 6.
+
+let nearest_value ~count angle =
+  Float.to_int (Float.round (angle *. float_of_int count /. 360.)) mod count
+
+let time_at ~h24 ~minute_step step (h, m) (x, y) =
+  let radius = Float.hypot x y in
+  if radius < dead_zone
+  then None
+  else
+    let angle = Float.atan2 x (-.y) *. 180. /. Float.pi in
+    let angle = if angle < 0. then angle +. 360. else angle in
+    Some
+      ( match step with
+      | Hours ->
+          let afternoon =
+            if h24 then radius > (inner_ring +. outer_ring) /. 2. else h >= 12
+          in
+          let h = nearest_value ~count:12 angle in
+          (if afternoon then h + 12 else h), m
+      | Minutes ->
+          h, minute_step * nearest_value ~count:(60 / minute_step) angle
+      )
+
+let position_of ~h24 step (h, m) =
+  let radius, angle =
+    match step with
+    | Hours ->
+        ( (if h24 && h < 12 then inner_ring else outer_ring)
+        , float_of_int (h mod 12) *. 30. )
+    | Minutes -> outer_ring, float_of_int m *. 6.
   in
-  let m = if m >= 60 then if round_5 then 55 else 59 else m in
-  assert (0 <= h && h <= 11);
-  assert (0 <= m && m <= 59);
-  h, m
+  let angle = angle *. Float.pi /. 180. in
+  radius *. sin angle, -.radius *. cos angle
 
-let angle_to_hours e =
-  let h, m = angle_to_hours_minutes e in
-  let h = if m > 30 then h + 1 else h in
-  if h = 12 then 0 else h
+(* The dial *)
 
-let angle_to_minutes e =
-  let m = e / 6 in
-  assert (0 <= m && m <= 59);
-  if m = 60 then 0 else m
+let length x = x, Some `Px
 
-let angle_to_minutes_round e =
-  let m = e / 30 * 5 in
-  assert (0 <= m && m <= 59);
-  if e mod 30 >= 15 && m <= 50 then m + 5 else m
+(* A gesture in progress: the step and the time at its beginning, and the time
+   under the pointer. It is out of date if the program changes one of the first
+   two. *)
+let time_shown step time = function
+  | Some (step', time', under_pointer) when step' = step && time' = time ->
+      under_pointer
+  | _ -> time
 
-let angle_to_minutes ?(round_5 = false) e =
-  if round_5 then angle_to_minutes_round e else angle_to_minutes e
+let label ~h24 step (h, m) =
+  match step with
+  | Hours when h24 -> if h = 0 then "00" else string_of_int h
+  | Hours -> string_of_hours ~h24 h
+  | Minutes -> Printf.sprintf "%02d" m
 
-let cartesian_of_i ?(radius = 40) de i =
-  let e = i * de in
-  polar_to_cartesian (radius, e)
+(* Is there a number of the dial for this time? *)
+let on_number step (_, m) =
+  match step with Hours -> true | Minutes -> m mod 5 = 0
 
-let clock_reactive_hand ?(radius = Eliom.Shared.React.S.const 31) e =
-  let a =
-    let d =
-      Eliom.Shared.React.S.l2
-        [%shared
-          ( fun r e ->
-              let x, y = polar_to_cartesian (r, e) in
-              Printf.sprintf "M %d %d L %d %d" ~%center_x ~%center_y x y
-            : int -> int -> string
-          )]
-        radius e
-    in
-    Eliom.Content.Svg.[D.a_class ["ot-tp-hand"]; R.a_d d]
+(* The dial of [step], hidden during the other step. Both are always in the
+   page, and made of F nodes: Eliom does not send SVG elements as SVG if they are
+   not in the page. There is no reactive text either: on the server, it
+   is a <span>. *)
+let dial_svg ~h24 step ~current ~shown =
+  let position = shown >|= [%shared position_of ~h24:~%h24 ~%step] in
+  let x = position >|= [%shared fun (x, _) -> length x]
+  and y = position >|= [%shared fun (_, y) -> length y]
+  and hand =
+    position >|= [%shared fun (x, y) -> Printf.sprintf "M 0 0 L %.2f %.2f" x y]
+  and dot =
+    shown
+    >|= [%shared fun time -> length (if on_number ~%step time then 0. else 0.8)]
+  and times =
+    match step with
+    | Hours -> List.init (if h24 then 24 else 12) (fun h -> h, 0)
+    | Minutes -> List.init 12 (fun i -> 0, 5 * i)
+  and classes =
+    match step with
+    | Hours when h24 -> ["ot-tp-clock"; "ot-tp-clock-hr"; "ot-tp-clock-24h"]
+    | Hours -> ["ot-tp-clock"; "ot-tp-clock-hr"]
+    | Minutes -> ["ot-tp-clock"; "ot-tp-clock-min"]
   in
-  Eliom.Content.Svg.D.path ~a []
-
-let clock_reactive_hand_circle
-    ?(radius = 9) ?(at_radius = Eliom.Shared.React.S.const 40) e =
-  let a =
-    let cx =
-      Eliom.Shared.React.S.l2
-        [%shared
-          ( fun r e ->
-              let x, _ = polar_to_cartesian (r, e) in
-              float_of_int x, Some `Px
-            : int -> int -> Svg_types.Unit.length
-          )]
-        at_radius e
-    and cy =
-      Eliom.Shared.React.S.l2
-        [%shared
-          ( fun r e ->
-              let _, y = polar_to_cartesian (r, e) in
-              float_of_int y, Some `Px
-            : int -> int -> Svg_types.Unit.length
-          )]
-        at_radius e
-    in
-    let open Eliom.Content.Svg in
-    [ D.a_class ["ot-tp-hand-circle"]
-    ; D.a_r (float_of_int radius, Some `Px)
-    ; R.a_cx cx
-    ; R.a_cy cy
+  let open Eliom.Content.Svg in
+  let numbers classes =
+    List.map
+      (fun time ->
+        let x, y = position_of ~h24 step time in
+        F.text
+          ~a:
+            [ F.a_class ("ot-tp-text" :: classes)
+            ; F.a_dominant_baseline `Central
+            ; F.a_text_anchor `Middle
+            ; F.a_x_list [length x]
+            ; F.a_y_list [length y]
+            ]
+          [F.txt (label ~h24 step time)]
+      )
+      times
+  in
+  let handle attributes =
+    F.circle
+      ~a:(F.a_r (length handle_radius) :: R.a_cx x :: R.a_cy y :: attributes)
+      []
+  and handle_id = "ot-tp-" ^ Eliom.Lib.make_cryptographic_safe_string () in
+  let hidden =
+    (* On the server, ~%step is the variable step: do not hide it *)
+    current
+    >|= [%shared
+          fun current -> if current = ~%step then "" else "display: none"]
+  in
+  Eliom.Content.Html.F.svg
+    ~a:
+      [ F.a_class classes
+      ; R.a_style hidden
+      ; F.a_viewBox
+          (-.half_width, -.half_width, 2. *. half_width, 2. *. half_width)
+      ]
+    [ F.clipPath ~a:[F.a_id handle_id] [handle []]
+    ; F.circle
+        ~a:
+          [ F.a_class ["ot-tp-center"]
+          ; F.a_r (length 1.6)
+          ; F.a_cx (length 0.)
+          ; F.a_cy (length 0.)
+          ]
+        []
+    ; F.path ~a:[F.a_class ["ot-tp-hand"]; R.a_d hand] []
+    ; F.g (numbers [])
+    ; handle [F.a_class ["ot-tp-hand-circle"]]
+    ; F.circle
+        ~a:[F.a_class ["ot-tp-hand-dot"]; R.a_r dot; R.a_cx x; R.a_cy y]
+        []
+    ; (* The part of the numbers that is over the handle has another color *)
+      F.g
+        ~a:[F.a_clip_path (Printf.sprintf "url(#%s)" handle_id)]
+        (numbers ["ot-tp-selected"])
     ]
+
+(* Gestures and keys *)
+
+let%client vibrate () =
+  (* Not in js_of_ocaml. Safari and Firefox do not have it. *)
+  let navigator = Dom_html.window##.navigator in
+  if Js.Optdef.test (Js.Unsafe.get navigator (Js.string "vibrate"))
+  then
+    ignore
+      ( Js.Unsafe.meth_call navigator "vibrate" [|Js.Unsafe.inject 10|]
+        : bool Js.t
+      )
+
+type%client gesture =
+  {pointer : int; step : step; time : int * int  (** At the beginning *)}
+
+(* [set_preview] is called during the gesture, [choose] at its end *)
+let%client bind_pointer
+    ~h24
+    ~round_5
+    ~vibrate:with_vibration
+    ~step
+    ~time
+    ~preview
+    ~set_preview
+    ~choose
+    elt =
+  let gesture = ref None in
+  let on event f =
+    ignore
+      ( Dom_html.addEventListener elt event
+          (Dom_html.handler (fun ev -> f ev; Js._true))
+          Js._false
+        : Dom_html.event_listener_id
+      )
   in
-  Eliom.Content.Svg.(D.circle ~a [D.title (D.txt "")])
-
-let make_clock_point ?(zero_is_12 = false) extra_attributes radius de step i =
-  let open Eliom.Content.Svg.F in
-  let x, y = cartesian_of_i ~radius de i in
-  let a =
-    a_class ["ot-tp-text"]
-    :: a_dominant_baseline `Central
-    :: a_text_anchor `Middle
-    :: a_x_list [float_of_int x, Some `Px]
-    :: a_y_list [float_of_int y, Some `Px]
-    :: extra_attributes
-  and msg = if i = 0 && zero_is_12 then "12" else string_of_int (step * i) in
-  text ~a [txt msg]
-
-let clock_svg
-    ?zero_is_12
-    ?(extra_attributes = [])
-    ?(n = 12)
-    ?(step = 1)
-    (e : int Eliom.Shared.React.S.t) =
-  assert (n >= 0 && 360 mod n = 0);
-  let de = 360 / n in
-  let l =
-    make_clock_point ?zero_is_12 extra_attributes 40 de step |> list_init n
-  and h1 = clock_reactive_hand e
-  and h2 = clock_reactive_hand_circle e in
-  Eliom.Content.Svg.D.g (h1 :: h2 :: l)
-
-let clock_svg_24h ?(extra_attributes = []) b h =
-  let de = 30 in
-  let l1 = list_init 12 (make_clock_point extra_attributes 30 de 1)
-  and l2 =
-    let f i = make_clock_point extra_attributes 42 de 1 (i + 12) in
-    list_init 12 f
-  and h1 =
-    let radius = b >|= [%shared function true, _ -> 24 | _ -> 36] in
-    clock_reactive_hand ~radius h
-  and h2 =
-    let at_radius = b >|= [%shared function true, _ -> 30 | _ -> 42] in
-    clock_reactive_hand_circle ~radius:6 ~at_radius h
+  let is_touch ev = Js.to_string ev##.pointerType = "touch" in
+  let stop () =
+    gesture := None;
+    set_preview None
   in
-  Eliom.Content.Svg.D.g ((h1 :: h2 :: l1) @ l2)
-
-let convert_24h is_am h = if is_am then h else h + 12
-let%client ( >>! ) = Js.Opt.iter
-
-let%client wrap_touch_aux ev f =
-  ev##.currentTarget >>! fun a ->
-  let r = a##getBoundingClientRect in
-  let ox = Js.to_float r##.left
-  and ox' = Js.to_float r##.right
-  and oy = Js.to_float r##.top
-  and oy' = Js.to_float r##.bottom in
-  assert (ox' >= ox);
-  assert (oy' >= oy);
-  Js.Optdef.iter ev##.changedTouches##(item 0) @@ fun touch0 ->
-  let x =
-    (Js.to_float touch0##.clientX -. ox) *. 100. /. (ox' -. ox) |> truncate
-  and y =
-    (Js.to_float touch0##.clientY -. oy) *. 100. /. (oy' -. oy) |> truncate
+  let captured g = Js.to_bool (elt##hasPointerCapture g.pointer) in
+  (* The gesture stops if the program changes the step or the time, or removes the
+     clock from the page (the capture is lost) *)
+  let on_current event f =
+    on event (fun ev ->
+        match !gesture with
+        | Some g when g.pointer = ev##.pointerId ->
+            if
+              captured g
+              && g.step = React.S.value step
+              && g.time = React.S.value time
+            then f ev g
+            else stop ()
+        | _ -> ()
+    )
   in
-  f (cartesian_to_polar (x, y))
-
-let%client wrap_touch ~ends ev (f : _ rf) =
-  wrap_touch_aux ev (fun (_, e) -> f (e, ends))
-
-let%client wrap_touch_24h ~ends ev f_e f_b =
-  wrap_touch_aux ev (fun (r, e) ->
-      f_b (r, ends);
-      f_e (e, ends)
-  )
-
-let%client wrap_click_aux ev f =
-  ev##.currentTarget >>! fun a ->
-  let r = a##getBoundingClientRect in
-  let ox = Js.to_float r##.left
-  and ox' = Js.to_float r##.right
-  and oy = Js.to_float r##.top
-  and oy' = Js.to_float r##.bottom
-  and x = Js.to_float ev##.clientX
-  and y = Js.to_float ev##.clientY in
-  assert (ox' > ox);
-  assert (oy' > oy);
-  let x = (x -. ox) *. 100. /. (ox' -. ox) |> truncate
-  and y = (y -. oy) *. 100. /. (oy' -. oy) |> truncate in
-  f (cartesian_to_polar (x, y))
-
-let%client wrap_click ev (f : _ rf) =
-  wrap_click_aux ev (fun (_, e) -> f (e, true))
-
-let%client wrap_click_24h ev f_e f_b =
-  wrap_click_aux ev (fun (r, e) ->
-      f_b r;
-      f_e (e, true)
-  )
-
-let clock_html_wrap ?(classes = []) s (f : (int * bool) rf Eliom.Client_value.t)
-    =
-  let e =
-    let a =
-      let open Eliom.Content.Svg.F in
-      [ a_class ("ot-tp-clock" :: "ot-tp-click-anywhere" :: classes)
-      ; a_viewBox (0., 0., 100., 100.)
-      ; a_onclick [%client fun ev -> wrap_click ev ~%f]
-      ]
+  let show ev g =
+    let clock =
+      match g.step with
+      | Hours -> ".ot-tp-clock-hr"
+      | Minutes -> ".ot-tp-clock-min"
     in
-    Eliom.Content.Html.D.svg ~a [s]
+    Js.Opt.iter (elt##querySelector (Js.string clock)) @@ fun clock ->
+    let r = clock##getBoundingClientRect in
+    let hidden = Js.to_float r##.right <= Js.to_float r##.left in
+    let coord v first last =
+      let v = Js.to_float v in
+      let first = Js.to_float first and last = Js.to_float last in
+      ((v -. first) /. (last -. first) *. 2. *. half_width) -. half_width
+    in
+    let previous = React.S.value preview in
+    let minute_step = if round_5 then 5 else 1 in
+    let under_pointer =
+      time_at ~h24 ~minute_step g.step
+        (time_shown g.step g.time previous)
+        ( coord ev##.clientX r##.left r##.right
+        , coord ev##.clientY r##.top r##.bottom
+        )
+    in
+    match under_pointer with
+    | Some t when (not hidden) && previous <> Some (g.step, g.time, t) ->
+        set_preview (Some (g.step, g.time, t));
+        if with_vibration && is_touch ev then vibrate ()
+    | _ -> ()
   in
-  let _ =
-    [%client
-      ( let e = Eliom.Content.Html.To_dom.of_element ~%e in
-        ( Lwt.async @@ fun () ->
-          Lwt_js_events.touchends e @@ fun ev _ ->
-          Lwt.return (wrap_touch ~ends:true ev ~%f)
-        );
-        ( Lwt.async @@ fun () ->
-          Lwt_js_events.touchcancels e @@ fun ev _ ->
-          Lwt.return (wrap_touch ~ends:true ev ~%f)
-        );
-        Lwt.async @@ fun () ->
-        Lwt_js_events.touchmoves e @@ fun ev _ ->
-        Lwt.return (wrap_touch ~ends:false ev ~%f)
-        : unit
-      )]
-  in
-  e
-
-let clock_html_wrap_24h ?(classes = []) s f_e f_b =
-  let e =
-    let a =
-      let f =
-        [%client
-          fun ev ->
-            let step' = React.Step.create () in
-            let step = Some step' in
-            let f_b r = ~%f_b ?step (r <= 35, true) in
-            wrap_click_24h ev (~%f_e ?step) f_b;
-            React.Step.execute step']
+  on Dom_html.Event.pointerdown (fun ev ->
+      Dom_html.stopPropagation ev;
+      let free =
+        match !gesture with None -> true | Some g -> not (captured g)
       in
-      let open Eliom.Content.Svg.F in
-      [ a_class
-          ("ot-tp-clock" :: "ot-tp-clock-24h" :: "ot-tp-click-anywhere"
-         :: classes
+      if free && ev##.button = 0 && not (Js.to_bool ev##.ctrlKey)
+      then (
+        let g =
+          { pointer = ev##.pointerId
+          ; step = React.S.value step
+          ; time = React.S.value time
+          }
+        in
+        stop ();
+        gesture := Some g;
+        elt##setPointerCapture g.pointer;
+        show ev g
+      )
+  );
+  on_current Dom_html.Event.pointermove show;
+  on_current Dom_html.Event.pointerup (fun _ g ->
+      let chosen = React.S.value preview in
+      stop ();
+      Option.iter (fun (_, _, t) -> choose g.step t) chosen
+  );
+  on_current Dom_html.Event.pointercancel (fun _ _ -> stop ());
+  (* The widgets around the clock (Swipe, Pulltorefresh...) must not follow the
+     finger *)
+  let on_touch event f =
+    ignore
+      ( Dom_html.addEventListenerWithOptions elt event ~passive:Js._false
+          (Dom_html.handler (fun ev ->
+               Dom_html.stopPropagation ev;
+               f ev;
+               Js._true
+           )
           )
-      ; a_viewBox (0., 0., 100., 100.)
-      ; a_onclick f
-      ]
+        : Dom_html.event_listener_id
+      )
+  in
+  on_touch Dom_html.Event.touchstart ignore;
+  on_touch Dom_html.Event.touchmove ignore;
+  on_touch Dom_html.Event.touchcancel ignore;
+  (* No click after a tap: if [choose] closes a popup, the click would be for the
+     element behind it *)
+  on_touch Dom_html.Event.touchend (fun ev ->
+      if Js.to_bool ev##.cancelable then Dom.preventDefault ev
+  )
+
+let%client bind_keys ~move ~validate elt =
+  let handler ev =
+    let action =
+      let open Dom_html.Keyboard_code in
+      match of_event ev with
+      | ArrowUp | ArrowRight -> Some (fun () -> move 1)
+      | ArrowDown | ArrowLeft -> Some (fun () -> move (-1))
+      | (Enter | NumpadEnter) when not (Js.to_bool ev##.repeat) -> Some validate
+      | _ -> None
     in
-    Eliom.Content.Html.D.svg ~a [s]
+    match action with
+    | Some f
+      when not
+             (Js.to_bool ev##.altKey
+             || Js.to_bool ev##.ctrlKey
+             || Js.to_bool ev##.metaKey
+             ) ->
+        f (); Js._false
+    | _ -> Js._true
   in
   ignore
-  @@ [%client
-       ( let f ~ends ev =
-           let step = React.Step.create () in
-           let f_b (r, b) = ~%f_b ~step (r <= 35, b) in
-           wrap_touch_24h ~ends ev (~%f_e ~step) f_b;
-           React.Step.execute step
-         and e = Eliom.Content.Html.To_dom.of_element ~%e in
-         ( Lwt.async @@ fun () ->
-           Lwt_js_events.touchends e @@ fun ev _ -> Lwt.return (f ~ends:true ev)
-         );
-         ( Lwt.async @@ fun () ->
-           Lwt_js_events.touchcancels e @@ fun ev _ ->
-           Lwt.return (f ~ends:true ev)
-         );
-         Lwt.async @@ fun () ->
-         Lwt_js_events.touchmoves e @@ fun ev _ -> Lwt.return (f ~ends:false ev)
-         : unit
-       )];
-  e
+    ( Dom_html.addEventListener elt Dom_html.Event.keydown
+        (Dom_html.handler handler) Js._false
+      : Dom_html.event_listener_id
+    )
 
-let container = D.(div ~a:[a_class ["ot-tp-container"]])
+(* The widget *)
 
-let am_pm_toggle ?(init_am = true) ?update () =
-  let init_up = init_am in
-  Toggle.make ~init_up ~up_txt:"AM" ~down_txt:"PM" ?update ()
-
-let string_of_hours ?(h24 = false) h =
-  if h24
-  then string_of_int h
-  else if h = 0 || h = 12
-  then "12"
-  else if h < 12
-  then string_of_int h
-  else string_of_int (h - 12)
-
-let display_hours_minutes_seq ?(h24 = false) f (h, m) b =
-  let h' =
-    let a =
-      if b
-      then [D.a_class ["ot-tp-hours"; "ot-tp-active"]]
-      else
-        [ D.a_class ["ot-tp-hours"; "ot-tp-inactive"]
-        ; D.a_onclick [%client fun _ -> ~%f true]
+let am_pm time set_time =
+  let button label side ~afternoon =
+    let active = time >|= [%shared fun (h, _) -> h >= 12 = ~%afternoon] in
+    D.button
+      ~a:
+        [ F.a_button_type `Button
+        ; R.a_class
+            (active
+            >|= [%shared
+                  fun active ->
+                    [(if active then "ot-active" else "ot-inactive"); ~%side]]
+            )
+        ; R.a_aria "pressed"
+            (active >|= [%shared fun active -> [string_of_bool active]])
+        ; F.a_onclick
+            [%client
+              fun _ ->
+                let h, m = React.S.value ~%time in
+                ~%set_time (((h mod 12) + if ~%afternoon then 12 else 0), m)]
         ]
-    and c = [string_of_hours ~h24 h |> D.txt] in
-    D.span ~a c
-  and m =
-    let a =
-      if b
-      then
-        let open D in
-        [ a_class ["ot-tp-minutes"; "ot-tp-inactive"]
-        ; a_onclick [%client fun _ -> ~%f false]
-        ]
-      else [D.a_class ["ot-tp-minutes"; "ot-tp-active"]]
-    and c = [Printf.sprintf "%02d" m |> D.txt] in
-    D.span ~a c
-  and a = [D.a_class ["ot-tp-display"]] in
-  if h24
-  then D.div ~a [h'; D.txt ":"; m]
-  else D.div ~a [h'; D.txt ":"; m; D.txt (if h < 12 then " AM" else " PM")]
+      [F.txt label]
+  in
+  D.div
+    ~a:[F.a_class ["ot-toggle"]]
+    [button "AM" "ot-up" ~afternoon:false; button "PM" "ot-down" ~afternoon:true]
 
-let combine_inputs_hours_minutes ?round_5 e_h e_m z_e_h z_e_m is_am =
-  let f = [%shared fun (x, b) -> if b then Some x else None] in
-  let e_h = Eliom.Shared.React.S.fmap f [%shared ~%z_e_h] e_h
-  and e_m = Eliom.Shared.React.S.fmap f [%shared ~%z_e_m] e_m in
-  Eliom.Shared.React.S.l3
-    [%shared
-      fun e_h e_m is_am ->
-        let h = angle_to_hours e_h |> convert_24h is_am
-        and m = angle_to_minutes ?round_5:~%round_5 e_m in
-        h, m]
-    e_h e_m is_am
+let tile ~name ~label ~text this_step step set_step =
+  D.button
+    ~a:
+      [ F.a_button_type `Button
+      ; F.a_title label
+      ; R.a_class
+          (step
+          >|= [%shared
+                fun step ->
+                  [ ~%name
+                  ; ( if step = ~%this_step
+                      then "ot-tp-active"
+                      else "ot-tp-inactive"
+                    )
+                  ]]
+          )
+      ; R.a_aria "pressed"
+          (step >|= [%shared fun step -> [string_of_bool (step = ~%this_step)]])
+      ; F.a_onclick [%client fun _ -> ~%set_step ~%this_step]
+      ]
+    [R.txt text]
 
-let display_hours_minutes_seq ?h24 f =
-  Eliom.Shared.React.S.l2 [%shared display_hours_minutes_seq ?h24:~%h24 ~%f]
-
-let show_minutes_aux
-    ?(action : (int * int -> unit Lwt.t) Eliom.Client_value.t option)
-    e_m
-    hm
-    f_e_m =
-  clock_html_wrap ~classes:["ot-tp-clock-min"]
-    (clock_svg ~n:12 ~step:5 e_m)
-    [%client
-      ( fun ?step m ->
-          ~%f_e_m ?step m;
-          match ~%action with
-          | Some action ->
-              let v = React.S.value ~%hm in
-              Lwt.async (fun () -> action v)
-          | None -> ()
-        : (int * bool) rf
-      )]
-
-let get_angle_signal ?round =
-  Eliom.Shared.React.S.map
-    [%shared
-      fun (e, b) ->
-        match b, ~%round with
-        | true, Some true -> round_30_degrees e
-        | _, _ -> e]
-
-let make_hours_minutes_seq_24h
+let make
     ?(action : (int * int -> unit Lwt.t) Eliom.Client_value.t option)
     ?(init = 0, 0)
     ?(update : (int * int) React.E.t Eliom.Client_value.t option)
-    ?round_5
+    ?(round_5 = false)
+    ?(h24 = true)
+    ?(vibrate = true)
+    ?(labels = "Hours", "Minutes")
     () =
-  let i_h, i_m = init in
-  let i_m = round_5_minutes ?round_5 i_m in
-  let z_e_h = i_h mod 12 * 30 and z_e_m = i_m * 6 and z_am = i_h < 12 in
-  let e_h, f_e_h = Eliom.Shared.React.S.create (z_e_h, true)
-  and e_m, f_e_m = Eliom.Shared.React.S.create (z_e_m, true)
-  and is_am, f_is_am = Eliom.Shared.React.S.create (z_am, true) in
-  let b, f_b = Eliom.Shared.React.S.create true in
-  let hm =
-    let is_am =
-      Eliom.Shared.React.S.fmap
-        [%shared fun (x, b) -> if b then Some x else None]
-        [%shared ~%z_am] is_am
-    in
-    combine_inputs_hours_minutes ?round_5 e_h e_m z_e_h z_e_m is_am
+  let hours_label, minutes_label = labels in
+  let step, set_step = Eliom.Shared.React.S.create Hours
+  and time, set_time = Eliom.Shared.React.S.create (round_time ~round_5 init)
+  and preview, set_preview = Eliom.Shared.React.S.create None in
+  let shown = Eliom.Shared.React.S.l3 [%shared time_shown] step time preview in
+  let dial step' = dial_svg ~h24 step' ~current:step ~shown in
+  let dial =
+    D.div
+      ~a:
+        [ F.a_class ["ot-tp-dial"]
+        ; F.a_style "touch-action: none"
+        ; F.a_tabindex 0
+        ; F.a_role ["slider"]
+        ; R.a_aria "label"
+            (step
+            >|= [%shared
+                  function
+                  | Hours -> [~%hours_label]
+                  | Minutes -> [~%minutes_label]]
+            )
+        ; F.a_aria "valuemin" ["0"]
+        ; R.a_aria "valuemax"
+            (step >|= [%shared function Hours -> ["23"] | Minutes -> ["59"]])
+        ; R.a_aria "valuenow"
+            (Eliom.Shared.React.S.l2
+               [%shared
+                 fun step (h, m) ->
+                   [string_of_int (match step with Hours -> h | Minutes -> m)]]
+               step shown
+            )
+        ; R.a_aria "valuetext"
+            (shown >|= [%shared fun t -> [string_of_time ~h24:~%h24 t]])
+        ]
+      [dial Hours; dial Minutes]
   in
-  let g_h =
-    let e_h' = get_angle_signal ~round:true e_h
-    and f_e_h =
-      Eliom.Shared.Value.create
-        (Eliom.Shared.Value.local f_e_h)
-        [%client
-          fun ?step ((_, b) as p) ->
-            ~%f_e_h ?step p;
-            if b then ~%f_b false]
-    in
-    clock_html_wrap_24h ~classes:["ot-tp-clock-hr"] (clock_svg_24h is_am e_h')
-      f_e_h f_is_am
+  let display =
+    D.div
+      ~a:[F.a_class ["ot-tp-display"]; F.a_dir `Ltr]
+      [ tile ~name:"ot-tp-hours" ~label:hours_label
+          ~text:(shown >|= [%shared fun (h, _) -> string_of_hours ~h24:~%h24 h])
+          Hours step set_step
+      ; F.span ~a:[F.a_class ["ot-tp-separator"]] [F.txt ":"]
+      ; tile ~name:"ot-tp-minutes" ~label:minutes_label
+          ~text:(shown >|= [%shared fun (_, m) -> Printf.sprintf "%02d" m])
+          Minutes step set_step
+      ]
   in
-  let g =
-    let e_m = get_angle_signal ?round:round_5 e_m in
-    b
-    >|= [%shared
-          fun b ->
-            if b
-            then ~%g_h
-            else show_minutes_aux ?action:~%action ~%e_m ~%hm ~%f_e_m]
-    |> R.node
-  and d = display_hours_minutes_seq ~h24:true f_b hm b |> R.node in
-  let elt = container [d; g] in
-  ( match update with
-  | Some update ->
+  let header =
+    F.div
+      ~a:[F.a_class ["ot-tp-header"]]
+      (if h24 then [display] else [display; am_pm time set_time])
+  in
+  let container = D.div ~a:[F.a_class ["ot-tp-container"]] [header; dial] in
+  ignore
+    [%client
+      ( let elt = To_dom.of_element ~%dial in
+        let validate step time =
+          match step with
+          | Hours -> ~%set_step Minutes
+          | Minutes ->
+              Option.iter (fun f -> Lwt.async (fun () -> f time)) ~%action
+        in
+        bind_pointer elt ~h24:~%h24 ~round_5:~%round_5 ~vibrate:~%vibrate
+          ~step:~%step ~time:~%time ~preview:~%preview
+          ~set_preview:(fun p -> ~%set_preview p)
+          ~choose:(fun step time -> ~%set_time time; validate step time);
+        bind_keys elt
+          ~move:(fun delta ->
+            ~%set_time
+              (move_time ~round_5:~%round_5 (React.S.value ~%step) delta
+                 (React.S.value ~%time)
+              )
+          )
+          ~validate:(fun () ->
+            validate (React.S.value ~%step) (React.S.value ~%time)
+          )
+        : unit
+      )];
+  Option.iter
+    (fun update ->
       ignore
         [%client
-          ( let f (h, m) =
-              let h, b = if h >= 12 then h - 12, false else h, true in
-              ~%f_e_h (h * 30, true);
-              ~%f_e_m (m * 6, true);
-              ~%f_is_am (b, true)
-            in
-            Eliom.Lib.Dom_reference.retain (To_dom.of_element ~%elt)
-              ~keep:(React.E.map f ~%update)
+          ( Eliom.Lib.Dom_reference.retain
+              (To_dom.of_element ~%container)
+              ~keep:
+                (React.E.map
+                   (fun t -> ~%set_time (round_time ~round_5:~%round_5 t))
+                   ~%update
+                )
             : unit
           )]
-  | None -> ()
-  );
-  elt, hm, [%client (fun () -> ~%f_b true : unit -> unit)]
+    )
+    update;
+  container, time, [%client (fun () -> ~%set_step Hours : unit -> unit)]
 
-let make_hours_minutes_seq ?action ?(init = 0, 0) ?update ?round_5 () =
-  let i_h, i_m = init in
-  let i_m = round_5_minutes ?round_5 i_m in
-  let z_e_h = i_h mod 12 * 30 and z_e_m = i_m * 6 in
-  let e_h, f_e_h = Eliom.Shared.React.S.create (z_e_h, true)
-  and e_m, f_e_m = Eliom.Shared.React.S.create (z_e_m, true)
-  and b, f_b = Eliom.Shared.React.S.create true in
-  let witness = D.div [] in
-  let c, is_am =
-    let update =
-      match update with
-      | Some update ->
-          [%client
-            ( let f (h, m) =
-                (let h = if h >= 12 then h - 12 else h in
-                 ~%f_e_h (h * 30, true)
-                );
-                ~%f_e_m (m * 6, true)
-              in
-              Eliom.Lib.Dom_reference.retain
-                (To_dom.of_element ~%witness)
-                ~keep:(React.E.map f ~%update)
-              : unit
-            )]
-          |> ignore;
-          Some
-            [%client
-              (React.E.map (fun (h, _) -> h < 12) ~%update : bool React.E.t)]
-      | None -> None
-    in
-    am_pm_toggle ?update ~init_am:(i_h < 12) ()
-  in
-  let hm = combine_inputs_hours_minutes ?round_5 e_h e_m z_e_h z_e_m is_am in
-  let g_h =
-    let e_h' = Eliom.Shared.React.S.map [%shared fst] e_h
-    and f_e_h =
-      [%client
-        fun ?step ((_, b) as p) ->
-          ~%f_e_h ?step p;
-          if b then ~%f_b false]
-    in
-    clock_html_wrap ~classes:["ot-tp-clock-hr"]
-      (clock_svg ~zero_is_12:true e_h')
-      f_e_h
-  in
-  let g =
-    let e_m = get_angle_signal ?round:round_5 e_m in
-    b
-    >|= [%shared
-          fun b ->
-            if b
-            then ~%g_h
-            else show_minutes_aux ?action:~%action ~%e_m ~%hm ~%f_e_m]
-    |> R.node
-  and d = display_hours_minutes_seq ~h24:false f_b hm b |> R.node in
-  ( container [d; g; c; witness]
-  , hm
-  , [%client (fun () -> ~%f_b true : unit -> unit)] )
-
-let make_hours_minutes_seq ?action ?init ?update ?round_5 ?(h24 = true) () =
-  (if h24 then make_hours_minutes_seq_24h else make_hours_minutes_seq)
-    ?action ?init ?update ?round_5 ()
-
-let make = make_hours_minutes_seq
+let make_hours_minutes_seq ?action ?init ?update ?round_5 ?h24 () =
+  make ?action ?init ?update ?round_5 ?h24 ()
