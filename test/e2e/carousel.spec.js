@@ -85,6 +85,16 @@ test.describe("ribbon", () => {
   test.beforeEach(({ page }) => open(page, "ribbon"));
   const last = ".ot-car-ribbon-list-item:last-child";
 
+  test("the active title follows several moves", async ({ page }) => {
+    const titles = page.locator(".ot-car-ribbon-list-item");
+    for (const i of [1, 2, 3, 0]) {
+      await titles.nth(i).dispatchEvent("click");
+      await expect(text(page, "pos")).toHaveText(String(i));
+      await expect(titles.nth(i)).toHaveClass(/ot-active/);
+      await expect(page.locator(".ot-car-ribbon-list-item.ot-active")).toHaveCount(1);
+    }
+  });
+
   test("the ribbon follows the finger, up to its end", async ({ page }) => {
     const { x, y } = await box(page, ".ot-car-ribbon-list");
     const f = await finger(page);
