@@ -26,6 +26,8 @@
 ** The animations do not use CSS transitions any more. To change their duration,
    use the parameter transition_duration (new in Drawer and Tongue).
 ** This needs Chrome 84, Firefox 75 or Safari 13.1.
+* Ot.Swipe: new function update, to change the resting position of an element
+  without interrupting a swipe or an animation.
 * Ot.Carousel, Ot.Swipe: fix touch swipes with wasm_of_ocaml.
 * Ot.Carousel: when a carousel in a page of another one is at its first or last
   page, the swipe moves the outer one.
