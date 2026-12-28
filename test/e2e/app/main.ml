@@ -79,7 +79,7 @@ let drawer_page ?transition_duration ?opened ?wrap_close position =
       ]
   ]
 
-let tongue_page () =
+let tongue_page ?side ?(stops = [`Px 70; `Px 300; `Full_content]) () =
   let update, set = React.E.create () in
   let show_stop id s =
     show id
@@ -95,9 +95,11 @@ let tongue_page () =
   let tongue =
     Ot.Tongue.tongue
       ~a:[F.a_id "tongue"]
-      ~update
-      ~stops:[`Px 70; `Px 300; `Full_content]
-      [F.div ~a:[F.a_style "height: 500px"] [F.txt "Content of the tongue"]]
+      ~update ?side ~stops
+      [ F.div
+          ~a:[F.a_style "height: 500px; min-width: 350px"]
+          [F.txt "Content of the tongue"]
+      ]
   in
   [ (tongue.Ot.Tongue.elt :> Html_types.div_content elt)
   ; button "px70" (fun () -> set (`Px 70))
@@ -163,6 +165,11 @@ let show_page () =
     | "#drawer-locked" -> drawer_page ~wrap_close:(fun _ -> ignore) `Left
     | "#drawer-slow" -> drawer_page ~transition_duration:2. `Left
     | "#tongue" -> tongue_page ()
+    | "#tongue-top" -> tongue_page ~side:`Top ()
+    | "#tongue-left" -> tongue_page ~side:`Left ()
+    | "#tongue-right" -> tongue_page ~side:`Right ()
+    | "#tongue-interval" ->
+        tongue_page ~stops:[`Px 70; `Interval (`Px 200, `Px 400)] ()
     | "#swipe" -> swipe_page ()
     | "#pull" -> pull_page ()
     | hash -> failwith ("Unknown page " ^ hash)

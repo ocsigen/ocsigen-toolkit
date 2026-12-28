@@ -80,6 +80,16 @@ val click_outside :
     Will only catch clicks inside the element given as optional
     parameter [?inside] (default is [Dom_html.document##.body]). *)
 
+(**/**)
+
+val after_react_step : ('a -> unit) -> 'a -> unit
+(** [React.E.map (after_react_step f) e] calls [f] just after the update step of
+    [e]: contrary to a function called during the step, [f] can change signals.
+    If [e] occurs several times before, [f] is called only with the last
+    value. *)
+
+(**/**)
+
 type moves
 (** The successive moves of an element, when a move can replace another one
     before its end *)

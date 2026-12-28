@@ -151,6 +151,18 @@ let%client at_move_end {moves; number} f =
       Lwt.return_unit
   )
 
+let%client after_react_step f =
+  let last = ref None in
+  fun v ->
+    last := Some v;
+    Lwt.async (fun () ->
+        let* () = Lwt.pause () in
+        let v = !last in
+        last := None;
+        Option.iter f v;
+        Lwt.return_unit
+    )
+
 [%%shared
 module List = struct
   let iteri2 f l1 l2 =
