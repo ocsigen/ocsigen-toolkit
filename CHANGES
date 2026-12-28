@@ -93,6 +93,9 @@
   reached. The first one could not when the period did not begin on the first
   day of a month, and the lists could go out of the period.
 * Ot.Calendar: today is the day of the browser. It was the UTC day.
+* Ot.Nodeready: with the next version of Eliom, nodeready returns right away if
+  its page is already dead (the user has left it, for example). Before, it never
+  returned.
 
 ===== 5.0.0 (2026-11-26) =====
 * Module namespace modernization
