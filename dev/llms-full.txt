@@ -238,7 +238,7 @@ Function `make` returns a value of type `t` that contains:
 
 - the HTML element `elt`,
 - the current position `pos` (as a react signal),
-- the current position `pos_post` which is updated after the tab change is completed
+- the current position `pos_post` which is updated after the tab change is completed (not if another change or a swipe replaces it before)
 - the number of fully visible elements `vis_elts`. It is more than 1 if element width (`div.car2`) is set, in CSS, to a value smaller than carousel width (for example 50% or 33\.33%). The width of all elements is supposed to be equal.
 - the current swipe position. Value \-1.0 corresponds to previous page, and \+1.0 to next page.
 ```ocaml
@@ -418,7 +418,7 @@ If `opened` is true (false by default), the drawer is initialized in its opened 
 
 If `swipe` is true (default), the user can swipe to open or close the drawer.
 
-If present, function `onclose` is called just after the drawer is closed, and function `onopen` just before it starts opening.
+If present, function `onclose` is called just after the drawer is closed (not if it is opened again before), and function `onopen` just before it starts opening. The end of the closing is the end of the CSS transition of property `transform` of the drawer: keep it if you write your own style. With another property, `onclose` is called at the beginning of the closing.
 
 `wrap_close` and `wrap_open` can be used to customize calls to `close` and `open_` functions when the drawer closing or opening is triggered. For example, drawer closing can be disabled using `wrap_close`.
 
@@ -4187,6 +4187,41 @@ val click_outside :
 `click_outside e` returns when user clicks outside element `e`. Will only catch clicks inside the element given as optional parameter `?inside` (default is `Dom_html.document##.body`).
 
 ```ocaml
+type moves
+```
+The successive moves of an element, when a move can replace another one before its end
+
+```ocaml
+type move
+```
+One of these moves
+
+```ocaml
+val moves : 
+  property:string ->
+  Js_of_ocaml.Dom_html.element Js_of_ocaml.Js.t ->
+  moves
+```
+For an element moved by CSS transitions of `property`
+
+```ocaml
+val new_move : moves -> move
+```
+To call when a move begins: it replaces the current one
+
+```ocaml
+val interrupt_move : moves -> unit
+```
+To call when something else, such as a swipe, interrupts the current move
+
+```ocaml
+val at_move_end : move -> (unit -> unit) -> unit
+```
+`at_move_end move f` calls `f` at the end of the CSS transition of the element itself (not of its descendants), unless this move was replaced or interrupted before. Call it just after the change of style.
+
+`f` is called at once if no transition runs, for example if the change does not modify the computed style, and also if the transition is cancelled because the element is hidden or removed from the page.
+
+```ocaml
 module List : sig ... end
 ```
 
@@ -5019,7 +5054,7 @@ val bind :
   Html_types.div_content Eliom.Content.Html.elt ->
   unit
 ```
-`bind ~compute_final_pos elt` makes `elt` left-right swipable on touch screens. `compute_final_pos` is a function that will compute the final position of the element w.r.t. the position where it has been released (in pixels). Use `(fun _ p -> p)` if you want it to stay where it was released.
+`bind ~compute_final_pos elt` makes `elt` left-right swipable on touch screens. `compute_final_pos` is a function that will compute the final position of the element w.r.t. the position where it has been released (in pixels). Use `(fun _ p -> p)` if you want it to stay where it was released. The position it receives is between `min` and `max`. It is not called, nor `onend`, for a touch that did not move the element.
 
 Use `?min` and `?max` if you want to limit the move. If outside range, events will be propagated to parent (which makes it possible to have a swipeable element inside another one).
 
@@ -5436,7 +5471,7 @@ Function `make` returns a value of type `t` that contains:
 
 - the HTML element `elt`,
 - the current position `pos` (as a react signal),
-- the current position `pos_post` which is updated after the tab change is completed
+- the current position `pos_post` which is updated after the tab change is completed (not if another change or a swipe replaces it before)
 - the number of fully visible elements `vis_elts`. It is more than 1 if element width (`div.car2`) is set, in CSS, to a value smaller than carousel width (for example 50% or 33\.33%). The width of all elements is supposed to be equal.
 - the current swipe position. Value \-1.0 corresponds to previous page, and \+1.0 to next page.
 ```ocaml
@@ -5601,7 +5636,7 @@ If `opened` is true (false by default), the drawer is initialized in its opened 
 
 If `swipe` is true (default), the user can swipe to open or close the drawer.
 
-If present, function `onclose` is called just after the drawer is closed, and function `onopen` just before it starts opening.
+If present, function `onclose` is called just after the drawer is closed (not if it is opened again before), and function `onopen` just before it starts opening. The end of the closing is the end of the CSS transition of property `transform` of the drawer: keep it if you write your own style. With another property, `onclose` is called at the beginning of the closing.
 
 `wrap_close` and `wrap_open` can be used to customize calls to `close` and `open_` functions when the drawer closing or opening is triggered. For example, drawer closing can be disabled using `wrap_close`.
 
@@ -9516,7 +9551,7 @@ val bind :
   Html_types.div_content Eliom.Content.Html.elt ->
   unit
 ```
-`bind ~compute_final_pos elt` makes `elt` left-right swipable on touch screens. `compute_final_pos` is a function that will compute the final position of the element w.r.t. the position where it has been released (in pixels). Use `(fun _ p -> p)` if you want it to stay where it was released.
+`bind ~compute_final_pos elt` makes `elt` left-right swipable on touch screens. `compute_final_pos` is a function that will compute the final position of the element w.r.t. the position where it has been released (in pixels). Use `(fun _ p -> p)` if you want it to stay where it was released. The position it receives is between `min` and `max`. It is not called, nor `onend`, for a touch that did not move the element.
 
 Use `?min` and `?max` if you want to limit the move. If outside range, events will be propagated to parent (which makes it possible to have a swipeable element inside another one).
 

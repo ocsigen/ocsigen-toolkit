@@ -60,7 +60,7 @@ Function `make` returns a value of type `t` that contains:
 
 - the HTML element `elt`,
 - the current position `pos` (as a react signal),
-- the current position `pos_post` which is updated after the tab change is completed
+- the current position `pos_post` which is updated after the tab change is completed (not if another change or a swipe replaces it before)
 - the number of fully visible elements `vis_elts`. It is more than 1 if element width (`div.car2`) is set, in CSS, to a value smaller than carousel width (for example 50% or 33\.33%). The width of all elements is supposed to be equal.
 - the current swipe position. Value \-1.0 corresponds to previous page, and \+1.0 to next page.
 ```ocaml
