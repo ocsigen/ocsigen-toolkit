@@ -14,6 +14,8 @@
   do something at the end of a CSS transition.
 * Ot.Pulltorefresh: during the refresh, the container goes to the threshold.
   The position was invalid CSS (80.px) for round numbers.
+* Ot.Pulltorefresh: the content goes back to its place when the finger goes back
+  above its start point. It stayed shifted until the next pull.
 * Ot.Drawer: closing a closed drawer does nothing: the background stayed over
   the page. onclose is always called after a closing, unless the drawer is
   opened again before its end. If your style sheet does not animate transform,
