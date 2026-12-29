@@ -30,8 +30,7 @@ end
 
 let set_transition_duration elt t =
   let s = Js.string (Printf.sprintf "%.2fs" t) in
-  let container_style = Js.Unsafe.coerce (To_dom.of_element elt)##.style in
-  container_style##.transitionDuration := s
+  (To_dom.of_element elt)##.style##.transitionDuration := s
 
 let cl_body_pre_forward = "ot-page-transition-body-pre-forward"
 let cl_wrapper_post_backward = "ot-page-transition-wrapper-post-backward"
@@ -54,7 +53,7 @@ module Make (Conf : PAGE_TRANSITION_CONF) = struct
 
   let forward_animation_ transition_duration screenshot =
     let body = Of_dom.of_body Dom_html.document##.body in
-    let style = Js.Unsafe.coerce Dom_html.document##.body##.style in
+    let style = Dom_html.document##.body##.style in
     let initial_transition_duration = style##.transitionDuration in
     let screenshot_wrapper, screenshot_container =
       match screenshot with

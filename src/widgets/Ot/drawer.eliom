@@ -241,13 +241,13 @@ let%shared drawer
                         | `Bottom -> "translateY(calc(-100% + "
                         | `Left -> "translateX(calc(100% + "
                         )
-                      |> (fun t -> Printf.sprintf "%s%.2fdpx" t delta)
+                      |> (fun t -> Printf.sprintf "%s%.2fpx))" t delta)
                       |> Js.string
                     in
-                    (Js.Unsafe.coerce dr##.style)##.transform := s;
+                    dr##.style##.transform := s;
                     (Js.Unsafe.coerce dr##.style)##.webkitTransform := s
                 | `Close ->
-                    (Js.Unsafe.coerce dr##.style)##.transform := Js.string "";
+                    dr##.style##.transform := Js.string "";
                     (Js.Unsafe.coerce dr##.style)##.webkitTransform
                     := Js.string "";
                     Lwt.async (fun () ->
@@ -257,7 +257,7 @@ let%shared drawer
                     );
                     cl ()
                 | `Open ->
-                    (Js.Unsafe.coerce dr##.style)##.transform := Js.string "";
+                    dr##.style##.transform := Js.string "";
                     (Js.Unsafe.coerce dr##.style)##.webkitTransform
                     := Js.string "";
                     Lwt.async (fun () ->
@@ -266,7 +266,7 @@ let%shared drawer
                         Lwt.return_unit
                     )
                 | `Abort ->
-                    (Js.Unsafe.coerce dr##.style)##.transform := Js.string "";
+                    dr##.style##.transform := Js.string "";
                     (Js.Unsafe.coerce dr##.style)##.webkitTransform
                     := Js.string "";
                     Manip.Class.remove ~%bckgrnd "ot-swiping"
@@ -301,7 +301,7 @@ let%shared drawer
                 else (
                   (* We decide to take the event *)
                   Manip.Class.add ~%bckgrnd "ot-swiping";
-                  (Js.Unsafe.coerce dr##.style)##.transition
+                  dr##.style##.transition
                   := Js.string "-webkit-transform 0s, transform 0s";
                   In_progress
                 );
@@ -309,30 +309,16 @@ let%shared drawer
             then (
               Dom.preventDefault ev;
               Dom_html.stopPropagation ev;
-              let move = ref 0. in
-              if
-                ~%position = `Top && top <= 0.
-                &&
-                ( move := top;
-                  true
-                )
-                || ~%position = `Right && left >= 0.
-                   &&
-                   ( move := left;
-                     true
-                   )
-                || ~%position = `Bottom && top >= 0.
-                   &&
-                   ( move := top;
-                     true
-                   )
-                || ~%position = `Left && left <= 0.
-                   &&
-                   ( move := left;
-                     true
-                   )
-              then perform_animation (`Move !move)
-              else Lwt.return_unit
+              (* If the finger goes back past its start point, the drawer stays
+                 open *)
+              let move =
+                match ~%position with
+                | `Top -> min top 0.
+                | `Right -> max left 0.
+                | `Bottom -> max top 0.
+                | `Left -> min left 0.
+              in
+              perform_animation (`Move move)
             )
             else Lwt.return_unit
           in
@@ -340,7 +326,7 @@ let%shared drawer
             if !status = In_progress
             then (
               status := Stopped;
-              (Js.Unsafe.coerce dr##.style)##.transition
+              dr##.style##.transition
               := Js.string "-webkit-transform .35s, transform .35s";
               let width = dr##.offsetWidth in
               let deltaX = clX ev -. !startx in
@@ -369,46 +355,15 @@ let%shared drawer
             startx := clX ev;
             starty := clY ev;
             let* () = onpan ev a in
-            (* Lwt.pick and Lwt_js_events.touch*** seem to behave oddly.
-           This wrapping is an attempt to understand why. *)
-            let a =
-              Lwt.catch
-                (fun () -> Lwt_js_events.touchmoves bckgrnd' onpan)
-                (function
-                  | Lwt.Canceled -> Lwt.return_unit
-                  | e ->
-                      let s = Printexc.to_string e in
-                      Printf.printf "Drawer>touchmoves>exception: %s\n%!" s;
-                      Lwt.fail e
-                  )
-            and b =
-              Lwt.catch
-                (fun () ->
-                  let* ev = Lwt_js_events.touchend bckgrnd' in
-                  onpanend ev ()
-                )
-                (function
-                  | Lwt.Canceled -> Lwt.return_unit
-                  | e ->
-                      let s = Printexc.to_string e in
-                      Printf.printf "Drawer>touchend>exception: %s\n%!" s;
-                      Lwt.fail e
-                  )
-            and c =
-              Lwt.catch
-                (fun () ->
-                  let* ev = Lwt_js_events.touchcancel bckgrnd' in
-                  onpanend ev ()
-                )
-                (function
-                  | Lwt.Canceled -> Lwt.return_unit
-                  | e ->
-                      let s = Printexc.to_string e in
-                      Printf.printf "Drawer>touchcancel>exception: %s\n%!" s;
-                      Lwt.fail e
-                  )
+            let following = Lwt_js_events.touchmoves bckgrnd' onpan in
+            let* ev =
+              Lwt.pick
+                [ Lwt_js_events.touchend bckgrnd'
+                ; Lwt_js_events.touchcancel bckgrnd'
+                ]
             in
-            Lwt.pick [a; b; c]
+            (* Another finger can still be on the drawer *)
+            Lwt.cancel following; onpanend ev ()
           in
           Lwt.wakeup (snd ~%bind_touch) (fun () ->
               let t = Lwt_js_events.touchstarts bckgrnd' onpanstart in

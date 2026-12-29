@@ -33,10 +33,10 @@ let%client clY ev =
 
 let%client add_transition transition_duration =
   let s = Js.string (Printf.sprintf "%.2fs" transition_duration) in
-  fun elt -> (Js.Unsafe.coerce elt##.style)##.transitionDuration := s
+  fun elt -> elt##.style##.transitionDuration := s
 
 let%client remove_transition elt =
-  (Js.Unsafe.coerce elt##.style)##.transitionDuration := Js.string "0s"
+  elt##.style##.transitionDuration := Js.string "0s"
 
 type%client status = Stopped | Start | Below | Above | Aborted | In_progress
 
@@ -52,11 +52,12 @@ let%client dispatch_event ~ev elt name x y =
               object%js
                 val identifier = identifier ev
                 val target = target
-                val clientX = x
-                val clientY = y
+                val clientX = Js.float x
+                val clientY = Js.float y
               end
           in
-          if touch##.target = Js.null then failwith "new Touch() not supported";
+          if not (Js.Opt.test touch##.target)
+          then failwith "new Touch() not supported";
           let opt =
             object%js
               val bubbles = Js._true
@@ -79,8 +80,8 @@ let%client dispatch_event ~ev elt name x y =
             object%js
               val identifier = identifier ev
               val target = target
-              val clientX = x
-              val clientY = y
+              val clientX = Js.float x
+              val clientY = Js.float y
             end
           in
           let touches =
