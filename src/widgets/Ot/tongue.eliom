@@ -215,24 +215,6 @@ let%client enable_transition ~duration elt =
   Manip.Class.remove elt "notransition";
   Lwt_js_events.request_animation_frame ()
 
-(* Waits for the end of the transition of the transform of [elt]. Returns at
-   once if there is none (the computed style did not change), or when it is
-   cancelled ([elt] hidden, removed or moved again). *)
-let%client transition_done elt =
-  let is_transform animation =
-    (* Only CSS transitions have [transitionProperty] *)
-    Js.Optdef.case
-      (Js.Unsafe.coerce animation)##.transitionProperty
-      (fun () -> false)
-      (fun property -> Js.to_string property = "transform")
-  in
-  match Array.find_opt is_transform (Js.to_array elt##getAnimations) with
-  | None -> Lwt.return_unit
-  | Some animation ->
-      Lwt.catch
-        (fun () -> Lwt.map ignore (Promise.to_lwt animation##.finished))
-        (function Promise.Rejected _ -> Lwt.return_unit | e -> Lwt.reraise e)
-
 let%client bind
     side
     stops
@@ -258,10 +240,9 @@ let%client bind
   let previoustimestamp = ref 0. in
   let startsize = ref 0. (* height or width of visible part in pixel *) in
   let animation_frame_requested = ref false in
-  let last_move = ref 0 in
-  let new_move () = incr last_move; !last_move in
+  let moves = Lib.moves ~property:"transform" elt' in
   let set speed (stop, is_attractor) =
-    let move = new_move () in
+    let move = Lib.new_move moves in
     currentstop := stop;
     let duration =
       if is_attractor
@@ -275,11 +256,7 @@ let%client bind
     let* () = enable_transition ~duration elt in
     elt'##.style##.transform := make_stop elt side stop;
     set_before_signal stop;
-    Lwt.async (fun () ->
-        let* () = transition_done elt' in
-        if !last_move = move then set_after_signal stop;
-        Lwt.return_unit
-    );
+    Lib.at_move_end move (fun () -> set_after_signal stop);
     Lwt.return_unit
   in
   Lwt.async (fun () ->
@@ -333,7 +310,7 @@ let%client bind
   in
   let ontouchmove ev _ =
     (* Also cancels a move started by an update during the swipe *)
-    ignore (new_move ());
+    Lib.interrupt_move moves;
     let pos = cl ev in
     if pos <> !currentpos
     then (
@@ -372,8 +349,7 @@ let%client bind
     set speed (!currentstop, true)
   in
   let ontouchstart ev _ =
-    (* The move that this swipe interrupts does not reach its stop *)
-    ignore (new_move ());
+    Lib.interrupt_move moves;
     startpos := cl ev;
     currentpos := !startpos;
     previouspos := !startpos;
