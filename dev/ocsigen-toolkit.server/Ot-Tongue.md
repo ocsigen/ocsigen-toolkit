@@ -25,7 +25,7 @@ type tongue = {
   px_signal_after : int React.S.t Eliom.Client_value.t;
 }
 ```
-Signals contain the current position of the tongue, as a `simple_stop` or as `int`. Before (resp. after) signals are triggered before (resp. after) transition. `swipe_pos` represents the position during the swipe of the user
+Signals contain the current position of the tongue, as a `simple_stop` or as `int`. Before (resp. after) signals are triggered before (resp. after) transition. After signals only get the stop of the last move, when it ends: they are not updated for a move replaced by another one or interrupted by a swipe. `swipe_pos` represents the position during the swipe of the user
 
 ```ocaml
 val tongue : 
