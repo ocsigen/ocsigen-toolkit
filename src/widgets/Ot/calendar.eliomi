@@ -39,7 +39,8 @@ type button_labels =
   ; b_next_year : string
   }
 (** An instance of [button_labels] is used to customize the button
-    labels. The defaults are "<<", "<", ">", and ">>". *)
+    labels. The defaults are "<<", "<", ">", and ">>"; the style sheet of the
+    toolkit shows icons instead of them. *)
 
 type names =
   { n_prev_year : string

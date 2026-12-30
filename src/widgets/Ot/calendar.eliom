@@ -165,12 +165,11 @@ let set_aria elt name value =
 
 (* The second result is a signal to keep: it disables the button when [target]
    gives no month. The attribute disabled would remove the focus. *)
-let build_arrow name ~target ~month ~set_month a label =
+let build_arrow classes ~target ~month ~set_month a label =
   let button =
     D.button
       ~a:
-        (D.a_class [Printf.sprintf "ot-c-%s-button" name]
-        :: D.a_button_type `Button
+        (D.a_class classes :: D.a_button_type `Button
         :: D.a_onclick (fun _ ->
             Option.iter set_month (target (React.S.value month))
         )
@@ -239,14 +238,18 @@ let build_header ~labels ~names ~intl ~period:period_opt ~month ~set_month =
     let _, m, _ = split_date month in
     month_list##.selectedIndex := m - 1
   in
-  (* The default labels are symbols: they need a name for screen readers *)
+  (* The default labels are symbols: they need a name for screen readers, and
+     the style sheet replaces them by icons *)
   let arrow cl target label name =
-    let a, label =
+    let classes, a, label =
       match labels with
-      | Some labels -> [], label labels
-      | None -> [D.a_aria "label" [name]], label default_button_labels
+      | Some labels -> [], [], label labels
+      | None ->
+          ["ot-c-icon"], [D.a_aria "label" [name]], label default_button_labels
     in
-    build_arrow cl ~target:(target period) ~month ~set_month a label
+    build_arrow
+      (Printf.sprintf "ot-c-%s-button" cl :: classes)
+      ~target:(target period) ~month ~set_month a label
   in
   let prev_year, update_prev_year =
     arrow "prev-year" (prev `Year) (fun l -> l.b_prev_year) names.n_prev_year
@@ -259,9 +262,12 @@ let build_header ~labels ~names ~intl ~period:period_opt ~month ~set_month =
   in
   ( D.th
       ~a:[D.a_colspan 7; D.a_class ["ot-c-header"]]
-      [ D.div ~a:[D.a_class ["ot-c-pv-button"]] [prev_year; prev_month]
-      ; D.div ~a:[D.a_class ["ot-c-select"]] [select_month; select_year]
-      ; D.div ~a:[D.a_class ["ot-c-nx-button"]] [next_month; next_year]
+      [ D.div
+          ~a:[D.a_class ["ot-c-bar"]]
+          [ D.div ~a:[D.a_class ["ot-c-pv-button"]] [prev_year; prev_month]
+          ; D.div ~a:[D.a_class ["ot-c-select"]] [select_month; select_year]
+          ; D.div ~a:[D.a_class ["ot-c-nx-button"]] [next_month; next_year]
+          ]
       ]
   , [ React.S.map update_year (React.S.map CalendarLib.Date.year month)
     ; React.S.map update_month month
@@ -336,11 +342,13 @@ let make :
   in
   let make_clickable {date; cell} =
     if in_period period date
-    then
+    then (
       let y, m, d = split_date date in
+      Manip.Class.add cell "ot-c-clickable";
       Lwt.async (fun () ->
           Lwt_js_events.clicks (To_dom.of_td cell) (fun _ _ -> choose y m d)
       )
+    )
   in
   let show_highlight highlight month days =
     let y, m, _ = split_date month in
