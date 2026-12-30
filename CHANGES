@@ -75,6 +75,22 @@
   turns fast. A click on an element does not go to a hidden one any more. If you
   have your own copy of the style sheet, update it: the transition of
   .ot-carpage is removed, and .ot-hidden-wheel-face uses visibility, not opacity.
+* Ot.Calendar: new style. The classes are the same, and the colors are CSS
+  variables (--ot-c-accent...). The calendar fits in its container, from 280px
+  to 320px: it was 390px wide. If you have your own style sheet, the arrows are
+  now <button> elements (they were <span>), in a new <div> (ot-c-bar).
+* Ot.Calendar: without a period, the list of years begins 100 years before the
+  current year and ends 20 years after it, or around the displayed year. It
+  had 3200 years, and began in 3200 in Chrome. The years are now in
+  increasing order, and the browser opens the list.
+* Ot.Calendar: the arrows and the days work with the keyboard. New parameter
+  names, for screen readers.
+* Ot.Calendar: the chosen day is not lost any more when the month changes, and
+  the update event also shows its day as chosen.
+* Ot.Calendar: the calendar stays in its period, and all its months can be
+  reached. The first one could not when the period did not begin on the first
+  day of a month, and the lists could go out of the period.
+* Ot.Calendar: today is the day of the browser. It was the UTC day.
 
 ===== 5.0.0 (2026-11-26) =====
 * Module namespace modernization
