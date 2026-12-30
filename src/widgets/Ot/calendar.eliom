@@ -143,49 +143,60 @@ let build_arrow name ~target ~month ~set_month label =
       ]
     [D.txt label]
 
-let select_action ?(size = 1) selector action =
-  let dom_select = Eliom.Content.Html.To_dom.of_select selector in
-  Lwt.async (fun () ->
-      action dom_select (fun _ _ ->
-          dom_select##.size := size;
-          Lwt.return_unit
-      )
-  )
+(* The first and the last years of the list. Without a period, only the years
+   around the current one and the displayed one, for the list not to be too long:
+   the other years can be reached in several steps. *)
+let year_range period displayed =
+  match period with
+  | Some {begin_p; end_p} ->
+      ( min displayed (CalendarLib.Date.year begin_p)
+      , max displayed (CalendarLib.Date.year end_p) )
+  | None ->
+      let current = CalendarLib.Date.(year (today ())) in
+      ( max
+          (CalendarLib.Date.year default_period.begin_p)
+          (min displayed current - 100)
+      , min
+          (CalendarLib.Date.year default_period.end_p)
+          (max displayed current + 20) )
 
 let build_select name options =
-  let select = D.select ~a:[D.a_class ["ot-c-select-" ^ name]] options in
-  select_action select Lwt_js_events.mousedowns ~size:10;
-  select_action select Lwt_js_events.changes;
-  select_action select Lwt_js_events.blurs;
-  select
+  D.select ~a:[D.a_class ["ot-c-select-" ^ name]] options
 
 (* Displays the month given by the signal. The second result is a signal to
    keep: it updates the lists. *)
-let build_header ~labels ~intl ~period ~month ~set_month =
-  let first_year = CalendarLib.Date.year period.begin_p in
-  let select_year =
-    build_select "year"
-      (List.init
-         (CalendarLib.Date.year period.end_p - first_year + 1)
-         (fun i -> D.option (D.txt (string_of_int (first_year + i))))
-      )
-  and select_month =
-    build_select "month"
-      (List.map (fun m -> D.option (D.txt m)) (get_months intl))
-  in
+let build_header ~labels ~intl ~period:period_opt ~month ~set_month =
+  let period = Option.value period_opt ~default:default_period in
+  let months = List.map (fun m -> D.option (D.txt m)) (get_months intl) in
+  let select_year = build_select "year" []
+  and select_month = build_select "month" months in
   let year_list = To_dom.of_select select_year
   and month_list = To_dom.of_select select_month in
   let on_change _ _ =
-    let year = first_year + year_list##.selectedIndex
+    let year = int_of_string (Js.to_string year_list##.value)
     and month = month_list##.selectedIndex + 1 in
     set_month (clamp_month period (CalendarLib.Date.make year month 1));
     Lwt.return_unit
   in
   Lwt.async (fun () -> Lwt_js_events.changes year_list on_change);
   Lwt.async (fun () -> Lwt_js_events.changes month_list on_change);
-  let update month =
-    let y, m, _ = split_date month in
-    year_list##.selectedIndex := y - first_year;
+  let update_year year =
+    let first, last = year_range period_opt year in
+    Manip.replaceChildren select_year
+      (List.init
+         (last - first + 1)
+         (fun i -> D.option (D.txt (string_of_int (first + i))))
+      );
+    year_list##.selectedIndex := year - first;
+    List.iteri
+      (fun i option ->
+        let month = CalendarLib.Date.make year (i + 1) 1 in
+        (To_dom.of_option option)##.disabled
+        := Js.bool (clamp_month period month <> month)
+      )
+      months
+  and update_month month =
+    let _, m, _ = split_date month in
     month_list##.selectedIndex := m - 1
   in
   let arrow name target label =
@@ -205,7 +216,9 @@ let build_header ~labels ~intl ~period ~month ~set_month =
           ; arrow "next-year" (next `Year) labels.b_next_year
           ]
       ]
-  , React.S.map update month )
+  , ( React.S.map update_year (React.S.map CalendarLib.Date.year month)
+    , React.S.map update_month month
+    ) )
 
 type day = {date : CalendarLib.Date.t; cell : Html_types.td elt}
 
@@ -250,10 +263,12 @@ let make :
     -> ?intl:intl
     -> unit
     -> [> `Div] elt =
- fun ?init ?highlight ?(click_non_highlighted = false) ?update ?action
-     ?(period = default_period.begin_p, default_period.end_p)
+ fun ?init ?highlight ?(click_non_highlighted = false) ?update ?action ?period
      ?(button_labels = default_button_labels) ?(intl = default_intl) () ->
-  let period = {begin_p = fst period; end_p = snd period} in
+  let period_opt =
+    Option.map (fun (begin_p, end_p) -> {begin_p; end_p}) period
+  in
+  let period = Option.value period_opt ~default:default_period in
   let init =
     match init with
     | Some (y, m, d) -> CalendarLib.Date.make y m d
@@ -311,7 +326,8 @@ let make :
       days
   in
   let header, update_header =
-    build_header ~labels:button_labels ~intl ~period ~month ~set_month
+    build_header ~labels:button_labels ~intl ~period:period_opt ~month
+      ~set_month
   in
   let days = React.S.map ~eq:( == ) show_month month in
   let thead =

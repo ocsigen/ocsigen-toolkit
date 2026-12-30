@@ -67,9 +67,11 @@ val make :
     If a client-side function [action] is provided, when the user
     clicks on the date [d]:[m]:[y], [action y m d] is called. 
     
-    If [period] is provided, the calendar will have a period restriction
-    between the two dates given contained in [update].
-    *)
+    If [period] is provided, only the days between these two dates (included)
+    can be chosen, and the buttons and the lists stay in this period.
+    Otherwise, the list of years begins 100 years before the current year or
+    the displayed one, and ends 20 years after them: the other years can be
+    reached in several steps. *)
 
 val make_date_picker :
      ?init:int * int * int
