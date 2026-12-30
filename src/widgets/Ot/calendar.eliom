@@ -32,6 +32,15 @@ type button_labels =
   ; b_next_year : string
   }
 
+type names =
+  { n_prev_year : string
+  ; n_prev_month : string
+  ; n_next_month : string
+  ; n_next_year : string
+  ; n_month : string
+  ; n_year : string
+  }
+
 (* Year, month and day *)
 let split_date d =
   CalendarLib.Date.(year d, int_of_month (month d), day_of_month d)
@@ -80,6 +89,15 @@ let default_button_labels =
   ; b_prev_month = "<"
   ; b_next_month = ">"
   ; b_next_year = ">>"
+  }
+
+let default_names =
+  { n_prev_year = "Previous year"
+  ; n_prev_month = "Previous month"
+  ; n_next_month = "Next month"
+  ; n_next_year = "Next year"
+  ; n_month = "Month"
+  ; n_year = "Year"
   }
 
 let int_of_dow = function
@@ -140,15 +158,30 @@ let next unit period month =
 let column {i_start; _} d =
   CalendarLib.Date.(int_of_day (day_of_week d) - int_of_dow i_start + 7) mod 7
 
-let build_arrow name ~target ~month ~set_month label =
-  D.span
-    ~a:
-      [ D.a_class [Printf.sprintf "ot-c-%s-button" name]
-      ; D.a_onclick (fun _ ->
+let set_aria elt name value =
+  (To_dom.of_element elt)##setAttribute
+    (Js.string ("aria-" ^ name))
+    (Js.string value)
+
+(* The second result is a signal to keep: it disables the button when [target]
+   gives no month. The attribute disabled would remove the focus. *)
+let build_arrow name ~target ~month ~set_month a label =
+  let button =
+    D.button
+      ~a:
+        (D.a_class [Printf.sprintf "ot-c-%s-button" name]
+        :: D.a_button_type `Button
+        :: D.a_onclick (fun _ ->
             Option.iter set_month (target (React.S.value month))
         )
-      ]
-    [D.txt label]
+        :: a
+        )
+      [D.txt label]
+  in
+  let update month =
+    set_aria button "disabled" (string_of_bool (Option.is_none (target month)))
+  in
+  button, React.S.map update month
 
 (* The first and the last years of the list. Without a period, only the years
    around the current one and the displayed one, for the list not to be too long:
@@ -167,16 +200,16 @@ let year_range period displayed =
           (CalendarLib.Date.year default_period.end_p)
           (max displayed current + 20) )
 
-let build_select name options =
-  D.select ~a:[D.a_class ["ot-c-select-" ^ name]] options
+let build_select cl name options =
+  D.select ~a:[D.a_class ["ot-c-select-" ^ cl]; D.a_aria "label" [name]] options
 
-(* Displays the month given by the signal. The second result is a signal to
-   keep: it updates the lists. *)
-let build_header ~labels ~intl ~period:period_opt ~month ~set_month =
+(* Displays the month given by the signal. The second result are signals to
+   keep: they update the lists and the buttons. *)
+let build_header ~labels ~names ~intl ~period:period_opt ~month ~set_month =
   let period = Option.value period_opt ~default:default_period in
   let months = List.map (fun m -> D.option (D.txt m)) (get_months intl) in
-  let select_year = build_select "year" []
-  and select_month = build_select "month" months in
+  let select_year = build_select "year" names.n_year []
+  and select_month = build_select "month" names.n_month months in
   let year_list = To_dom.of_select select_year
   and month_list = To_dom.of_select select_month in
   let on_change _ _ =
@@ -206,26 +239,37 @@ let build_header ~labels ~intl ~period:period_opt ~month ~set_month =
     let _, m, _ = split_date month in
     month_list##.selectedIndex := m - 1
   in
-  let arrow name target label =
-    build_arrow name ~target:(target period) ~month ~set_month label
+  (* The default labels are symbols: they need a name for screen readers *)
+  let arrow cl target label name =
+    let a, label =
+      match labels with
+      | Some labels -> [], label labels
+      | None -> [D.a_aria "label" [name]], label default_button_labels
+    in
+    build_arrow cl ~target:(target period) ~month ~set_month a label
+  in
+  let prev_year, update_prev_year =
+    arrow "prev-year" (prev `Year) (fun l -> l.b_prev_year) names.n_prev_year
+  and prev_month, update_prev_month =
+    arrow "prev" (prev `Month) (fun l -> l.b_prev_month) names.n_prev_month
+  and next_month, update_next_month =
+    arrow "next" (next `Month) (fun l -> l.b_next_month) names.n_next_month
+  and next_year, update_next_year =
+    arrow "next-year" (next `Year) (fun l -> l.b_next_year) names.n_next_year
   in
   ( D.th
       ~a:[D.a_colspan 7; D.a_class ["ot-c-header"]]
-      [ D.div
-          ~a:[D.a_class ["ot-c-pv-button"]]
-          [ arrow "prev-year" (prev `Year) labels.b_prev_year
-          ; arrow "prev" (prev `Month) labels.b_prev_month
-          ]
+      [ D.div ~a:[D.a_class ["ot-c-pv-button"]] [prev_year; prev_month]
       ; D.div ~a:[D.a_class ["ot-c-select"]] [select_month; select_year]
-      ; D.div
-          ~a:[D.a_class ["ot-c-nx-button"]]
-          [ arrow "next" (next `Month) labels.b_next_month
-          ; arrow "next-year" (next `Year) labels.b_next_year
-          ]
+      ; D.div ~a:[D.a_class ["ot-c-nx-button"]] [next_month; next_year]
       ]
-  , ( React.S.map update_year (React.S.map CalendarLib.Date.year month)
-    , React.S.map update_month month
-    ) )
+  , [ React.S.map update_year (React.S.map CalendarLib.Date.year month)
+    ; React.S.map update_month month
+    ; update_prev_year
+    ; update_prev_month
+    ; update_next_month
+    ; update_next_year
+    ] )
 
 type day = {date : CalendarLib.Date.t; cell : Html_types.td elt}
 
@@ -267,11 +311,12 @@ let make :
          CalendarLib.Date.field CalendarLib.Date.date
          * CalendarLib.Date.field CalendarLib.Date.date
     -> ?button_labels:button_labels
+    -> ?names:names
     -> ?intl:intl
     -> unit
     -> [> `Div] elt =
  fun ?init ?highlight ?(click_non_highlighted = false) ?update ?action ?period
-     ?(button_labels = default_button_labels) ?(intl = default_intl) () ->
+     ?button_labels ?(names = default_names) ?(intl = default_intl) () ->
   let period_opt =
     Option.map (fun (begin_p, end_p) -> {begin_p; end_p}) period
   in
@@ -333,7 +378,7 @@ let make :
       days
   in
   let header, update_header =
-    build_header ~labels:button_labels ~intl ~period:period_opt ~month
+    build_header ~labels:button_labels ~names ~intl ~period:period_opt ~month
       ~set_month
   in
   let days = React.S.map ~eq:( == ) show_month month in
@@ -366,24 +411,26 @@ let%server make :
          CalendarLib.Date.field CalendarLib.Date.date
          * CalendarLib.Date.field CalendarLib.Date.date
     -> ?button_labels:button_labels
+    -> ?names:names
     -> ?intl:intl
     -> unit
     -> [> `Div] elt =
  fun ?init ?highlight ?click_non_highlighted ?update ?action ?period
-     ?button_labels ?intl () ->
+     ?button_labels ?names ?intl () ->
   ( C.node
       [%client
         ( make ?init:~%init ?highlight:~%highlight
             ?click_non_highlighted:~%click_non_highlighted ?update:~%update
             ?action:~%action ?period:~%period ?intl:~%intl
-            ?button_labels:~%button_labels ()
+            ?button_labels:~%button_labels ?names:~%names ()
           : [> `Div] elt
         )]
     : [`Div] elt
     :> [> `Div] elt
   )
 
-let%shared make_date_picker ?init ?update ?button_labels ?intl ?period () =
+let%shared make_date_picker ?init ?update ?button_labels ?names ?intl ?period ()
+    =
   let init =
     match init with Some init -> init | None -> split_date (today ())
   in
@@ -395,7 +442,7 @@ let%shared make_date_picker ?init ?update ?button_labels ?intl ?period () =
         Lwt.return_unit]
   and click_non_highlighted = true in
   let d =
-    make ~init ~click_non_highlighted ?update ?button_labels ?intl ?period
-      ~action ()
+    make ~init ~click_non_highlighted ?update ?button_labels ?names ?intl
+      ?period ~action ()
   in
   d, v

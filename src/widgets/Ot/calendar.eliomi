@@ -41,6 +41,19 @@ type button_labels =
 (** An instance of [button_labels] is used to customize the button
     labels. The defaults are "<<", "<", ">", and ">>". *)
 
+type names =
+  { n_prev_year : string
+  ; n_prev_month : string
+  ; n_next_month : string
+  ; n_next_year : string
+  ; n_month : string
+  ; n_year : string
+  }
+(** The names of the buttons and of the lists, for screen readers. The names
+    of the buttons are only used with the default labels. The defaults are
+    ["Previous year"], ["Previous month"], ["Next month"], ["Next year"],
+    ["Month"] and ["Year"]. *)
+
 val make :
      ?init:int * int * int
   -> ?highlight:(int -> int -> int list Lwt.t) Eliom.Client_value.t
@@ -51,6 +64,7 @@ val make :
        CalendarLib.Date.field CalendarLib.Date.date
        * CalendarLib.Date.field CalendarLib.Date.date
   -> ?button_labels:button_labels
+  -> ?names:names
   -> ?intl:intl
   -> unit
   -> [> `Div] Eliom.Content.Html.elt
@@ -77,6 +91,7 @@ val make_date_picker :
      ?init:int * int * int
   -> ?update:(int * int * int) React.E.t Eliom.Client_value.t
   -> ?button_labels:button_labels
+  -> ?names:names
   -> ?intl:intl
   -> ?period:
        CalendarLib.Date.field CalendarLib.Date.date
