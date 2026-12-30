@@ -27,9 +27,7 @@
 
     {%html:<!--wodoc:iframe src="../../../demo/index.html#calendar" title="Live demo of Ot.Calendar" width=375 height=425 loading=lazy-->%}
 
-    {{:https://ocsigen.org/ocsigen-toolkit/dev/demo/#calendar}Open the demo in its own page},
-    or see {{:https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/calendar.css}its
-    style sheet}.
+    {{:https://ocsigen.org/ocsigen-toolkit/dev/demo/#calendar}Open the demo in its own page}
 
     {@ocaml file=calendar.ml[
     open Eliom.Content.Html
@@ -46,15 +44,15 @@
 
     {!make} has more options: highlight some days, or call a function after each
     click. With [make], only the highlighted days are clickable, unless you give
-    [~click_non_highlighted:true]. The highlighted days have class
-    [ot-c-highlight]: the toolkit has no style for it, so add yours. Both
-    functions can allow only the dates of a period, and take the names of the days
-    and of the months as a parameter, to translate them.
-
-    The days and the arrows do not work with the keyboard.
+    [~click_non_highlighted:true]. Both functions can allow only the dates of a
+    period. [~intl] translates the names of the days and of the months, and
+    [~names] the names of the arrows and of the lists, for screen readers.
 
     The style of the calendar is in [ot_datetime.css], with the time picker and
-    the toggle. *)
+    the toggle. The calendar takes the width of its container, from 280 to 320
+    pixels. Its colors are CSS variables, to set on [.ot-c-table], for example
+    [--ot-c-accent]: the style sheet lists them, with the classes of the
+    elements. *)
 
 type intl =
   { i_days : string list
