@@ -36,11 +36,18 @@ type button_labels =
 let split_date d =
   CalendarLib.Date.(year d, int_of_month (month d), day_of_month d)
 
+let%server today = CalendarLib.Date.today
+
 [%%client.start]
 
 open Lwt.Syntax
 open Js_of_ocaml
 open Js_of_ocaml_lwt
+
+(* In the time zone of the browser. CalendarLib uses UTC by default. *)
+let today () =
+  let now = new%js Js.date_now in
+  CalendarLib.Date.make now##getFullYear (now##getMonth + 1) now##getDate
 
 let default_intl =
   { i_days = ["S"; "M"; "T"; "W"; "T"; "F"; "S"]
@@ -152,7 +159,7 @@ let year_range period displayed =
       ( min displayed (CalendarLib.Date.year begin_p)
       , max displayed (CalendarLib.Date.year end_p) )
   | None ->
-      let current = CalendarLib.Date.(year (today ())) in
+      let current = CalendarLib.Date.year (today ()) in
       ( max
           (CalendarLib.Date.year default_period.begin_p)
           (min displayed current - 100)
@@ -223,7 +230,7 @@ let build_header ~labels ~intl ~period:period_opt ~month ~set_month =
 type day = {date : CalendarLib.Date.t; cell : Html_types.td elt}
 
 let build_days ~period first =
-  let today = CalendarLib.Date.today () in
+  let today = today () in
   let build_day i =
     let date = add_days first i in
     let c =
@@ -272,7 +279,7 @@ let make :
   let init =
     match init with
     | Some (y, m, d) -> CalendarLib.Date.make y m d
-    | None -> CalendarLib.Date.today ()
+    | None -> today ()
   in
   CalendarLib.Printer.month_name := name_of_calendarlib_month intl;
   let chosen, set_chosen = React.S.create init in
@@ -378,9 +385,7 @@ let%server make :
 
 let%shared make_date_picker ?init ?update ?button_labels ?intl ?period () =
   let init =
-    match init with
-    | Some init -> init
-    | None -> split_date (CalendarLib.Date.today ())
+    match init with Some init -> init | None -> split_date (today ())
   in
   let v, f = Eliom.Shared.React.S.create init in
   let action =
