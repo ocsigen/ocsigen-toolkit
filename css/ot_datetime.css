@@ -339,7 +339,8 @@ div.ot-tp-container div.ot-tp-display {
 }
 
 .ot-c-table button:focus-visible,
-.ot-c-table select:focus-visible {
+.ot-c-table select:focus-visible,
+.ot-c-table td > div:focus-visible {
     outline: 2px solid var(--ot-c-accent);
     outline-offset: 1px;
 }

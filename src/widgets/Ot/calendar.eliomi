@@ -86,7 +86,12 @@ val make :
     can be chosen, and the buttons and the lists stay in this period.
     Otherwise, the list of years begins 100 years before the current year or
     the displayed one, and ends 20 years after them: the other years can be
-    reached in several steps. *)
+    reached in several steps.
+
+    With the keyboard, Tab goes to one of the days. The arrows, Home and End
+    (first and last days of the week), Page Up and Page Down (previous and
+    next months, or years with Shift) go to the other ones. Enter and Space
+    choose the day. *)
 
 val make_date_picker :
      ?init:int * int * int

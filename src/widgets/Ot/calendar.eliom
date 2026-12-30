@@ -277,12 +277,21 @@ let build_header ~labels ~names ~intl ~period:period_opt ~month ~set_month =
     ; update_next_year
     ] )
 
-type day = {date : CalendarLib.Date.t; cell : Html_types.td elt}
+type day =
+  { date : CalendarLib.Date.t
+  ; cell : Html_types.td elt
+  ; number : Html_types.div elt
+  }
 
-let build_days ~period first =
+(* With [~interactive:true], the days are buttons. They are disabled until
+   [make_clickable] is called. *)
+let build_days ~interactive ~period ~intl first =
   let today = today () in
+  let year, month, _ = split_date first in
+  let month = List.nth (get_months intl) (month - 1) in
   let build_day i =
     let date = add_days first i in
+    let day = CalendarLib.Date.day_of_month date in
     let c =
       if not (in_period period date)
       then "ot-c-out-period"
@@ -292,10 +301,47 @@ let build_days ~period first =
       then "ot-c-today"
       else "ot-c-future"
     in
-    let number = string_of_int (CalendarLib.Date.day_of_month date) in
-    {date; cell = D.td ~a:[D.a_class [c]] [D.div [D.txt number]]}
+    let button =
+      if interactive && in_period period date
+      then
+        [ D.a_role ["button"]
+        ; D.a_tabindex (-1)
+        ; D.a_aria "label" [Printf.sprintf "%d %s %d" day month year]
+        ; D.a_aria "disabled" ["true"]
+        ]
+      else []
+    and current = if date = today then [D.a_aria "current" ["date"]] else [] in
+    let number = D.div ~a:(button @ current) [D.txt (string_of_int day)] in
+    {date; cell = D.td ~a:[D.a_class [c]] [number]; number}
   in
   List.init (month_length first) build_day
+
+(* The same day in another month, or the last one of this month *)
+let add_months date n =
+  let _, _, d = split_date date in
+  let first = CalendarLib.Date.(add (first_day date) (Period.month n)) in
+  add_days first (min d (month_length first) - 1)
+
+let is_right_to_left elt =
+  let style = Dom_html.window##getComputedStyle (To_dom.of_element elt) in
+  Js.to_string style##.direction = "rtl"
+
+(* The day that gets the focus after a key *)
+let day_of_key ~intl ~right_to_left ev date =
+  let add_days n = Some (add_days date n)
+  and next = if right_to_left then -1 else 1
+  and months = if Js.to_bool ev##.shiftKey then 12 else 1 in
+  let open Dom_html.Keyboard_code in
+  match of_event ev with
+  | ArrowLeft -> add_days (-next)
+  | ArrowRight -> add_days next
+  | ArrowUp -> add_days (-7)
+  | ArrowDown -> add_days 7
+  | Home -> add_days (-column intl date)
+  | End -> add_days (6 - column intl date)
+  | PageUp -> Some (add_months date (-months))
+  | PageDown -> Some (add_months date months)
+  | _ -> None
 
 (* Always six rows, for the height to be the same for all the months *)
 let build_rows ~intl month days =
@@ -336,15 +382,21 @@ let make :
   let chosen, set_chosen = React.S.create init in
   let month, set_month = React.S.create (first_day init) in
   let set_month m = set_month m in
+  (* The last day used, chosen or not *)
+  let cursor, set_cursor = React.S.create init in
+  let interactive = click_non_highlighted || Option.is_some highlight in
   let choose y m d =
-    set_chosen (CalendarLib.Date.make y m d);
+    let date = CalendarLib.Date.make y m d in
+    set_chosen date;
+    set_cursor date;
     match action with Some action -> action y m d | None -> Lwt.return_unit
   in
-  let make_clickable {date; cell} =
+  let make_clickable {date; cell; number} =
     if in_period period date
     then (
       let y, m, d = split_date date in
       Manip.Class.add cell "ot-c-clickable";
+      set_aria number "disabled" "false";
       Lwt.async (fun () ->
           Lwt_js_events.clicks (To_dom.of_td cell) (fun _ _ -> choose y m d)
       )
@@ -354,7 +406,7 @@ let make :
     let y, m, _ = split_date month in
     let* highlighted = highlight y m in
     List.iter
-      (fun ({date; cell} as day) ->
+      (fun ({date; cell; _} as day) ->
         if List.mem (CalendarLib.Date.day_of_month date) highlighted
         then (
           Manip.Class.add cell "ot-c-highlight";
@@ -366,7 +418,7 @@ let make :
   in
   let body = D.tbody [] in
   let show_month month =
-    let days = build_days ~period month in
+    let days = build_days ~interactive ~period ~intl month in
     Manip.replaceChildren body (build_rows ~intl month days);
     if click_non_highlighted then List.iter make_clickable days;
     Option.iter
@@ -378,10 +430,25 @@ let make :
   in
   let show_chosen days chosen =
     List.iter
-      (fun {date; cell} ->
-        if date = chosen
+      (fun {date; cell; number} ->
+        let is_chosen = date = chosen in
+        if is_chosen
         then Manip.Class.add cell "ot-c-current"
-        else Manip.Class.remove cell "ot-c-current"
+        else Manip.Class.remove cell "ot-c-current";
+        if interactive && in_period period date
+        then set_aria number "pressed" (string_of_bool is_chosen)
+      )
+      days
+  in
+  (* Tab only goes to one day, and the other keys to the other ones *)
+  let show_cursor days cursor =
+    let days = List.filter (fun {date; _} -> in_period period date) days in
+    let is_displayed date = List.exists (fun day -> day.date = date) days in
+    let default = List.map (fun {date; _} -> date) days in
+    let stop = List.find_opt is_displayed (cursor :: today () :: default) in
+    List.iter
+      (fun {date; number; _} ->
+        (To_dom.of_div number)##.tabIndex := if Some date = stop then 0 else -1
       )
       days
   in
@@ -390,6 +457,44 @@ let make :
       ~set_month
   in
   let days = React.S.map ~eq:( == ) show_month month in
+  let move_to date =
+    let date = max period.begin_p (min period.end_p date) in
+    set_month (first_day date);
+    set_cursor date;
+    List.iter
+      (fun day -> if day.date = date then (To_dom.of_div day.number)##focus)
+      (React.S.value days)
+  in
+  let on_key ev _ =
+    let is_target {number; _} =
+      Js.Opt.case ev##.target
+        (fun () -> false)
+        (fun target -> Js.strict_equals target (To_dom.of_element number))
+    in
+    let handle f = Dom.preventDefault ev; f () in
+    ( match List.find_opt is_target (React.S.value days) with
+    | Some {date; cell; _}
+      when not
+             (Js.to_bool ev##.altKey
+             || Js.to_bool ev##.ctrlKey
+             || Js.to_bool ev##.metaKey
+             ) -> (
+        let open Dom_html.Keyboard_code in
+        match of_event ev with
+        | Enter | NumpadEnter | Space ->
+            handle (fun () -> (To_dom.of_td cell)##click)
+        | _ ->
+            Option.iter
+              (fun date -> handle (fun () -> move_to date))
+              (day_of_key ~intl ~right_to_left:(is_right_to_left body) ev date)
+      )
+    | _ -> ()
+    );
+    Lwt.return_unit
+  in
+  if interactive
+  then
+    Lwt.async (fun () -> Lwt_js_events.keydowns (To_dom.of_element body) on_key);
   let thead =
     D.thead
       [ D.tr [header]
@@ -405,6 +510,10 @@ let make :
     ~keep:
       ( update_header
       , React.S.l2 show_chosen days chosen
+      , ( if interactive
+          then React.S.l2 show_cursor days cursor
+          else React.S.const ()
+        )
       , Option.map (React.E.map follow) update
       );
   elt
