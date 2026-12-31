@@ -47,7 +47,7 @@ open Js_of_ocaml
     You can use all these widgets in client or server OCaml side
     programs. They need the style sheet [ot_carousel.css], loaded before yours.
 
-    Here are three examples.
+    Here are some examples.
 
     {3 Buttons and bullets}
 
@@ -100,12 +100,125 @@ open Js_of_ocaml
     sheet of the demo changes this size, lays out the controls, and draws the arrows.
     The bullets are white: they need a dark background.
 
+    {3 Pages of different sizes}
+
+    By default, all the pages have the same size: the one of the carousel, unless
+    you change it in CSS. With [~page_size:`Variable], each page has the size of
+    its content, or the one that you give in CSS: see {!make}. If the pages do
+    not all fit in the carousel, the last one stops at its end, without empty
+    space after it.
+
+    {%html:<!--wodoc:iframe src="../../../demo/index.html#carousel-sizes" title="Live demo of Ot.Carousel with pages of different sizes" width=375 height=264 loading=lazy-->%}
+
+    {{:https://ocsigen.org/ocsigen-toolkit/dev/demo/#carousel-sizes}Open the demo in its own page}.
+    It uses the style sheet of the first demo.
+
+    {@ocaml file=carousel_sizes.ml[
+    open Eliom.Content.Html
+
+    let photos =
+      [ "Landscape", 250, "darkgreen"
+      ; "Portrait", 110, "firebrick"
+      ; "Square", 170, "steelblue"
+      ; "Portrait", 110, "indigo"
+      ; "Panorama", 320, "teal"
+      ; "Square", 170, "sienna"
+      ; "Landscape", 250, "darkslategray"
+      ]
+
+    let page (name, width, color) =
+      let style = Printf.sprintf "width: %dpx; background-color: %s" width color in
+      F.div ~a:[F.a_style style] [F.txt name]
+
+    let demo () =
+      let length = List.length photos in
+      let update, change = React.E.create () in
+      let {Ot.Carousel.elt; pos; vis_elts; _} =
+        Ot.Carousel.make
+          ~a:[F.a_class ["demo-carousel"]]
+          ~page_size:`Variable ~update (List.map page photos)
+      in
+      [ elt
+      ; F.div
+          ~a:[F.a_class ["demo-carousel-controls"]]
+          [ Ot.Carousel.previous ~a:[F.a_aria "label" ["Previous"]] ~change ~pos []
+          ; Ot.Carousel.bullets ~change ~pos ~length ~size:vis_elts ()
+          ; Ot.Carousel.next
+              ~a:[F.a_aria "label" ["Next"]]
+              ~change ~pos ~vis_elts ~length []
+          ]
+      ]
+    ]}
+
+    {3 A list of pages that changes}
+
+    {!Reactive} takes a reactive list of pages. You can add and remove pages, even
+    during a swipe. The current page stays the same: in the demo, add a page
+    before it and look at the bullets. If you remove the current page, the next
+    one takes its place, or the previous one at the end of the list.
+
+    {%html:<!--wodoc:iframe src="../../../demo/index.html#carousel-reactive" title="Live demo of Ot.Carousel.Reactive" width=375 height=310 loading=lazy-->%}
+
+    {{:https://ocsigen.org/ocsigen-toolkit/dev/demo/#carousel-reactive}Open the demo in its own page}.
+    It uses the style sheet of the first demo.
+
+    The bullets and the button to go to the next page also come from this module,
+    because they depend on the number of pages.
+
+    {@ocaml file=carousel_reactive.ml[
+    open Eliom.Content.Html
+    module RList = ReactiveData.RList
+
+    let colors = [|"firebrick"; "darkgreen"; "steelblue"; "indigo"|]
+
+    let page number =
+      let color = colors.(number mod Array.length colors) in
+      F.div
+        ~a:[F.a_style ("background-color: " ^ color)]
+        [F.txt (Printf.sprintf "Page %d" number)]
+
+    let demo () =
+      let numbers, handle = RList.create [1; 2; 3] in
+      let length = React.S.map List.length (RList.signal numbers) in
+      let update, change = React.E.create () in
+      let {Ot.Carousel.elt; pos; vis_elts; _} =
+        Ot.Carousel.Reactive.make
+          ~a:[F.a_class ["demo-carousel"]]
+          ~update (RList.map page numbers)
+      in
+      (* The buttons only change the list *)
+      let last = ref 3 in
+      let add insert = incr last; insert !last handle in
+      let remove () =
+        if RList.value numbers <> [] then RList.remove (React.S.value pos) handle
+      in
+      let button label action =
+        F.button ~a:[F.a_onclick (fun _ -> action ())] [F.txt label]
+      in
+      [ elt
+      ; F.div
+          ~a:[F.a_class ["demo-carousel-controls"]]
+          [ Ot.Carousel.previous ~a:[F.a_aria "label" ["Previous"]] ~change ~pos []
+          ; Ot.Carousel.Reactive.bullets ~change ~pos ~length ~size:vis_elts ()
+          ; Ot.Carousel.Reactive.next
+              ~a:[F.a_aria "label" ["Next"]]
+              ~change ~pos ~vis_elts ~length []
+          ]
+      ; F.p
+          [ button "Add first" (fun () -> add RList.cons)
+          ; button "Add last" (fun () -> add RList.snoc)
+          ; button "Remove" remove
+          ]
+      ]
+    ]}
+
     {3 Tabs}
 
     {!ribbon} displays the titles of the pages, with a cursor that follows the
     finger during a swipe. With the parameter [full_height], and [height: auto]
     in the style sheet, the pages have no scroll bar of their own: the window
-    scrolls, and each tab keeps its position. The arrow keys work here too.
+    scrolls, and each tab keeps its position. The arrow keys work here, as in the
+    first demo.
 
     {%html:<!--wodoc:iframe src="../../../demo/index.html#carousel-tabs" title="Live demo of Ot.Carousel with tabs" width=375 height=300 loading=lazy-->%}
 

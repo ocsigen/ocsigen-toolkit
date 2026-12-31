@@ -14,6 +14,12 @@ let demos : (string * string * (unit -> Html_types.div_content elt list)) list =
   ; "buttons", "Ot.Buttons", Buttons.demo
   ; "calendar", "Ot.Calendar", Calendar.demo
   ; "carousel", "Ot.Carousel", Carousel.demo
+  ; ( "carousel-sizes"
+    , "Ot.Carousel: pages of different sizes"
+    , Carousel_sizes.demo )
+  ; ( "carousel-reactive"
+    , "Ot.Carousel: a list that changes"
+    , Carousel_reactive.demo )
   ; "carousel-tabs", "Ot.Carousel: tabs", Carousel_tabs.demo
   ; "carousel-wheel", "Ot.Carousel: wheel", Carousel_wheel.demo
   ; "color-picker", "Ot.Color_picker", Color_picker.demo

@@ -116,7 +116,7 @@ let%shared popup_button () =
 - {!Ot.Calendar}:
   calendar widget, allowing the user to pick dates
 - {!Ot.Carousel}:
-  container for blocks, only one of which is displayed at a time,
+  container for blocks, displayed one or several at a time,
   with various ways to move between them (buttons, swipe, keyboard arrows)
 - {!Ot.Tongue}:
   swipable element appearing from one side of the screen
