@@ -19,6 +19,13 @@ open Lwt.Syntax
 
 let bind ~drag_threshold ~scale ~timeout ~set_state ~after_pull container =
   let container = To_dom.of_element container in
+  (* An exception in the header must not block the widget *)
+  let set_state state =
+    try set_state state
+    with exn ->
+      Console.console##error
+        (Js.string ("Header failed with " ^ Printexc.to_string exn))
+  in
   (* The content moves slower and slower. Offsets are distances of the finger. *)
   let place distance = scale *. sqrt (max 0. distance) in
   let distance_at_threshold = (drag_threshold /. scale) ** 2. in

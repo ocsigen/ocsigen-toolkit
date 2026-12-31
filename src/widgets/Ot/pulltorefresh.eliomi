@@ -83,6 +83,8 @@ val make :
    to wait for the reload to happen.
    If there is a connection error or some other error,
    this duration is how long to wait for a response.
+   Then the refresh is cancelled, with [Lwt.cancel]. If it cannot be
+   cancelled, it goes on, and another one can start in the meantime.
    (default 20s)
    [?header] is a function defining what to display in
    the space revealed when pulling the page down, depending on the state of
