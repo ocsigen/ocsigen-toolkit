@@ -19,6 +19,8 @@
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
  *)
 
+[%%shared.start]
+
 (** Helpers to build [<i>] icon elements styled by the toolkit's CSS.
 
     Each icon is rendered as an empty [<i class="ot-icon ...">] element
@@ -59,8 +61,6 @@
     ]}
 
     The image of the spinner is in another style sheet, [ot_spinner.css]. *)
-
-[%%shared.start]
 
 (** Output of {!Make}: a primitive [icon] builder plus a handful of
     predefined icons for common UI actions. *)
