@@ -129,17 +129,24 @@ let%client timing ~duration ~velocity start =
   let y1 = x1 *. speed *. duration in
   duration, Printf.sprintf "cubic-bezier(%.2f, %.3f, 0, 1)" x1 y1
 
-(* The resting position is only in the style: the animation goes from [from] to
-   what the style says. *)
-let%client keyframes from =
+(* The animation goes from [from] to the resting position. Without a last
+   keyframe, the browser takes this position from the style: it can come from a
+   class. But WebKit then takes the shortest way for a rotation, and forgets the
+   turns of a wheel. So the position is in the keyframes if it is in the inline
+   style. *)
+let%client keyframes t from =
+  let from = Js.string from in
+  let resting = t.elt##.style##.transform in
   object%js
-    val transform = Js.array [|Js.string from|]
+    val transform =
+      Js.array (if resting##.length = 0 then [|from|] else [|from; resting|])
+
     val offset = Js.float 0.
   end
 
 let%client animate t ~duration ~velocity ~from start =
   let duration, easing = timing ~duration ~velocity start in
-  t.elt##animate_options (keyframes from)
+  t.elt##animate_options (keyframes t from)
     (Dom_html.makeKeyframeAnimationOptions
        ~duration:(Js.float (duration *. 1000.))
        ~easing:(Js.string easing) ()
@@ -253,7 +260,7 @@ let%client update t f =
               let effect_ : Dom_html.keyframeEffect Js.t =
                 Js.Unsafe.coerce effect_
               in
-              effect_##setKeyframes (keyframes (t.transform start))
+              effect_##setKeyframes (keyframes t (t.transform start))
           )
       | Swiped swipe ->
           let style = t.elt##.style in
