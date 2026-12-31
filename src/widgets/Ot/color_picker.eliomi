@@ -21,7 +21,43 @@
 
 [%%shared.start]
 
-(** This module implements a color picker.  *)
+(** {2 Color picker}
+
+    {!make} returns the color picker and the color that the user chooses, a
+    React signal. The color is given by its hue, its saturation and its value, and
+    {!hsv_to_rgb} converts it. The widget does not work with the keyboard.
+
+    {%html:<!--wodoc:iframe src="../../../demo/index.html#color-picker" title="Live demo of Ot.Color_picker" width=375 height=275 loading=lazy-->%}
+
+    {{:https://ocsigen.org/ocsigen-toolkit/dev/demo/#color-picker}Open the demo in its own page},
+    or see {{:https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/color_picker.css}its
+    style sheet}.
+
+    {@ocaml file=color_picker.ml[
+    open Eliom.Content.Html
+
+    let css_color (hue, saturation, value) =
+      let red, green, blue = Ot.Color_picker.hsv_to_rgb hue saturation value in
+      Printf.sprintf "rgb(%.0f, %.0f, %.0f)" red green blue
+
+    let demo () =
+      let picker, color = Ot.Color_picker.make ~hsv:(210, 0.8, 0.8) () in
+      let color = React.S.map css_color color in
+      [ picker
+      ; F.p
+          [ F.span
+              ~a:
+                [ F.a_class ["demo-color"]
+                ; R.a_style (React.S.map (( ^ ) "background-color: ") color)
+                ]
+              []
+          ; R.txt color
+          ]
+      ]
+    ]}
+
+    [ot_color_picker.css] is required. The demo adds the style of the rectangle
+    that shows the color. *)
 
 val hsv_to_rgb : int -> float -> float -> float * float * float
 (** [hsv_to_rgb h s v] converts HS(V/L) colors to RGB. *)

@@ -31,7 +31,34 @@
     Use {!Ot.Icons.F} for static HTML and {!Ot.Icons.D} for HTML with
     DOM identity (typically when you need to refer to the produced
     element from client code), the same way Eliom exposes
-    {!Eliom.Content.Html.F} and {!Eliom.Content.Html.D}. *)
+    {!Eliom.Content.Html.F} and {!Eliom.Content.Html.D}.
+
+    {%html:<!--wodoc:iframe src="../../../demo/index.html#icons" title="Live demo of Ot.Icons" width=375 height=172 loading=lazy-->%}
+
+    {{:https://ocsigen.org/ocsigen-toolkit/dev/demo/#icons}Open the demo in its own page},
+    or see {{:https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/icons.css}its
+    style sheet}.
+
+    {@ocaml file=icons.ml[
+    open Eliom.Content.Html
+
+    let icons =
+      [ "user", Ot.Icons.F.user ()
+      ; "config", Ot.Icons.F.config ()
+      ; "question", Ot.Icons.F.question ()
+      ; "close", Ot.Icons.F.close ()
+      ; "signout", Ot.Icons.F.signout ()
+      ; "shutdown", Ot.Icons.F.shutdown ()
+      ; "spinner", Ot.Icons.F.spinner ()
+      ; "plus", Ot.Icons.F.plus ()
+      ]
+
+    let demo () =
+      let show (name, icon) = F.div [icon; F.div [F.txt name]] in
+      [F.div ~a:[F.a_class ["demo-icons"]] (List.map show icons)]
+    ]}
+
+    The image of the spinner is in another style sheet, [ot_spinner.css]. *)
 
 [%%shared.start]
 

@@ -20,7 +20,44 @@
 
 [%%shared.start]
 
-(** Range selection widget *)
+(** {2 Range selection widget}
+
+    The user chooses a value in a list, with two buttons. After the last value,
+    the widget goes back to the first one. The buttons do not work with the
+    keyboard.
+
+    {%html:<!--wodoc:iframe src="../../../demo/index.html#range" title="Live demo of Ot.Range" width=375 height=177 loading=lazy-->%}
+
+    {{:https://ocsigen.org/ocsigen-toolkit/dev/demo/#range}Open the demo in its own page},
+    or see {{:https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/range.css}its
+    style sheet}.
+
+    {@ocaml file=range.ml[
+    open Eliom.Content.Html
+
+    let days =
+      [| "Monday"
+       ; "Tuesday"
+       ; "Wednesday"
+       ; "Thursday"
+       ; "Friday"
+       ; "Saturday"
+       ; "Sunday"
+      |]
+
+    let demo () =
+      let range, day =
+        Ot.Range.make ~txt_up:"▲" ~txt_down:"▼" ~f:(Array.get days)
+          (Array.length days)
+      in
+      [ range
+      ; F.p
+          [F.txt "See you on "; R.txt (React.S.map (Array.get days) day); F.txt "."]
+      ]
+    ]}
+
+    The toolkit has no style sheet for this widget: start from the one of the
+    demo. *)
 
 val make :
      ?txt_up:string

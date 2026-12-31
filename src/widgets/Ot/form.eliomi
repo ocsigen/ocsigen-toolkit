@@ -21,7 +21,125 @@
 open%client Js_of_ocaml
 open%shared Eliom.Content.Html
 
-(** {2 Reactive form widgets} *)
+[%%shared.start]
+
+(** {2 Reactive form widgets}
+
+    Inputs that come with a React signal of their value, and tools to check and
+    to send what the user types. They need the style sheet [ot_form.css], loaded
+    before yours. Here are two examples. *)
+
+(** {3 Example: a form that checks its fields}
+
+    The button is active only when the three fields are correct: it follows a
+    signal computed from their values. There is no [<form>] element: the button
+    calls a function of the program.
+
+    {%html:<!--wodoc:iframe src="../../../demo/index.html#form-signup" title="Live demo of Ot.Form with a sign-up form" width=375 height=250 loading=lazy-->%}
+
+    {{:https://ocsigen.org/ocsigen-toolkit/dev/demo/#form-signup}Open the demo in its own page},
+    or see {{:https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/form_signup.css}its
+    style sheet}.
+
+    {@ocaml file=form_signup.ml[
+    open Js_of_ocaml
+    open Eliom.Content.Html
+
+    (* In characters, not in bytes *)
+    let length text = (Js.string text)##.length
+
+    let demo () =
+      let name, (name_value, _) =
+        Ot.Form.reactive_input
+          ~a:[F.a_placeholder "Name"; F.a_aria "label" ["Name"]]
+          ()
+      in
+      let password, input, _ =
+        Ot.Form.password_input
+          ~a:[F.a_aria "label" ["Password"]]
+          ~placeholder:"Password, 8 characters or more" ()
+      in
+      let password_value, _ = Ot.Form.reactify_input input in
+      let terms = Ot.Form.reactive_checkbox [F.txt "I accept the terms"] in
+      let incomplete =
+        React.S.l3
+          (fun name password terms ->
+            String.trim name = "" || length password < 8 || not terms
+          )
+          name_value password_value terms#value
+      in
+      let message, set_message = React.S.create "" in
+      let sign_up _ = set_message ("Welcome, " ^ React.S.value name_value ^ "!") in
+      [ F.div
+          ~a:[F.a_class ["demo-form"]]
+          [ name
+          ; password
+          ; terms#label
+          ; Ot.Form.disableable_button
+              ~a:[F.a_onclick sign_up]
+              ~disabled:incomplete
+              [F.txt "Sign up"]
+          ; F.p [R.txt message]
+          ]
+      ]
+    ]}
+*)
+
+(** {3 Example: inputs}
+
+    Some of the inputs of the module, with their current value on the right. The
+    signal of the last one waits until the user stops typing: use it for example
+    to search on a server. The limits of the first one, [~min] and [~max], are
+    only for its two buttons: check the number that the user types.
+
+    {%html:<!--wodoc:iframe src="../../../demo/index.html#form-inputs" title="Live demo of the inputs of Ot.Form" width=375 height=242 loading=lazy-->%}
+
+    {{:https://ocsigen.org/ocsigen-toolkit/dev/demo/#form-inputs}Open the demo in its own page},
+    or see {{:https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/form_inputs.css}its
+    style sheet}.
+
+    {@ocaml file=form_inputs.ml[
+    open Eliom.Content.Html
+
+    let row name input value =
+      F.div
+        ~a:[F.a_class ["demo-row"]]
+        [F.span [F.txt name]; input; F.span [R.txt value]]
+
+    (* The name of an input, for screen readers *)
+    let label name = F.a_aria "label" [name]
+
+    let demo () =
+      let size, size_value = Ot.Form.int_input ~min:1 ~max:10 3 in
+      let size = F.div ~a:[F.a_role ["group"]; label "Size"] [size] in
+      let color, (color_value, _) =
+        Ot.Form.reactive_select
+          ~a:[label "Color"]
+          ~options:["red", "Red"; "green", "Green"; "blue", "Blue"]
+          ()
+      in
+      let gift = Ot.Form.reactive_checkbox ~style:`Toggle [F.txt "Gift"] in
+      let date, (date_value, _) =
+        Ot.Form.reactive_date_input ~a:[label "Date"] ()
+      in
+      let search, (_, search_value, _) =
+        Ot.Form.debounced_input ~a:[label "Search"] ~delay:0.5 ()
+      in
+      let string_of_size = function Ok n -> string_of_int n | Error () -> "?" in
+      let string_of_date = function
+        | Some date -> Ot.Form.string_of_date date
+        | None -> "no date"
+      in
+      [ row "Size" size (React.S.map string_of_size size_value)
+      ; row "Color" color color_value
+      ; row "Option" gift#label (React.S.map string_of_bool gift#value)
+      ; row "Date" date (React.S.map string_of_date date_value)
+      ; row "Search" search search_value
+      ]
+    ]}
+*)
+
+(** {3 Reactive components} *)
 
 type%shared 'a react_component =
   'a Eliom.Shared.React.S.t

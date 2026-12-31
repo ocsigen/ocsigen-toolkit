@@ -1,0 +1,18 @@
+.ot-range {
+    width: 8rem;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    text-align: center;
+}
+
+.ot-r-up,
+.ot-r-down {
+    padding: 0.5rem;
+    cursor: pointer;
+    user-select: none;
+}
+
+.ot-r-up:hover,
+.ot-r-down:hover {
+    background-color: #eee;
+}

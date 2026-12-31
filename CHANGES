@@ -3,7 +3,7 @@
   is typing, for one or several values. It needs css/ot_autocomplete.css.
 * Ot.Swipe: new implementation of the elements moved with a finger, now used by
   Carousel, Drawer, Tongue and Pulltorefresh, and available to write your own
-  widgets (functions create, gesture and move). See the manual.
+  widgets (functions create, gesture and move). See its documentation.
 ** The type of Ot.Swipe.bind changes: positions are floats, relative to the place
    of the element, and the callbacks do not get the touch event any more.
    compute_final_pos gets the speed of the finger, and the position of the

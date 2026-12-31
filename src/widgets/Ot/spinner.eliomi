@@ -21,7 +21,50 @@
 
 [%%shared.start]
 
-(** {2 Spinner widget} *)
+(** {2 Spinner widget}
+
+    An animation, displayed while a promise computes some content, and then
+    replaced with this content. If the promise fails, the widget shows an error.
+
+    {%html:<!--wodoc:iframe src="../../../demo/index.html#spinner" title="Live demo of Ot.Spinner" width=375 height=132 loading=lazy-->%}
+
+    {{:https://ocsigen.org/ocsigen-toolkit/dev/demo/#spinner}Open the demo in its own page}
+
+    This demo uses [with_spinner_no_lwt], which returns the element immediately.
+    It exists only in the browser. In shared code, use {!with_spinner}: on the
+    server, it waits for the content, and the page has no spinner.
+
+    {@ocaml file=spinner.ml[
+    open Js_of_ocaml
+    open Eliom.Content.Html
+    open Lwt.Syntax
+
+    let slow_content () =
+      let* () = Js_of_ocaml_lwt.Lwt_js.sleep 2. in
+      Lwt.return [F.p [F.txt "Here is the content."]]
+
+    let failure () =
+      let* () = Js_of_ocaml_lwt.Lwt_js.sleep 2. in
+      Lwt.fail_with "no network"
+
+    (* The details are for the console, not for the user *)
+    let show_error exn =
+      Console.console##error (Js.string (Printexc.to_string exn));
+      [F.p [F.txt "It does not work. Try again later."]]
+
+    let demo () =
+      let result = D.div [] in
+      let load content _ =
+        Manip.replaceChildren result
+          [Ot.Spinner.with_spinner_no_lwt ~fail:show_error (content ())]
+      in
+      [ F.button ~a:[F.a_onclick (load slow_content)] [F.txt "Load"]
+      ; F.button ~a:[F.a_onclick (load failure)] [F.txt "Load with an error"]
+      ; result
+      ]
+    ]}
+
+    The spinner needs [ot_spinner.css] and [ot_icons.css]. *)
 
 val with_spinner :
      ?a:[< Html_types.div_attrib] Eliom.Content.Html.attrib list

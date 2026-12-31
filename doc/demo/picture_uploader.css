@@ -1,0 +1,23 @@
+.demo-picture .ot-pup-container {
+    max-width: 200px;
+    margin: 0.5rem 0;
+}
+
+/* The label is the button: the input is there, but not visible */
+.demo-picture .ot-pup-input {
+    position: absolute;
+    width: 1px;
+    opacity: 0;
+}
+
+.demo-picture .ot-pup-input-label {
+    display: inline-block;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid #767676;
+    border-radius: 3px;
+    cursor: pointer;
+}
+
+.demo-picture .ot-pup-input-label:focus-within {
+    outline: 2px solid #0b62c4;
+}

@@ -1,0 +1,11 @@
+.ot-tongue {
+    background-color: #e6eefa;
+}
+
+.ot-tongue::after {
+    background-color: #888;
+}
+
+.demo-tongue {
+    padding: 0 1rem 1rem;
+}
