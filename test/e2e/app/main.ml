@@ -857,6 +857,17 @@ let calendar_french_page () =
   in
   [calendar; show_date "date" date]
 
+(* Two of them, because their identifiers must be different *)
+let time_picker_page () =
+  let picker id =
+    let clock, time, _ =
+      Ot.Time_picker.make ~init:(10, 30) ~round_5:true ~h24:true ()
+    in
+    let text (h, m) = Printf.sprintf "%02d:%02d" h m in
+    F.div ~a:[F.a_id id] [clock; show (id ^ "-time") (React.S.map text time)]
+  in
+  [picker "first"; picker "second"]
+
 (* The pages of Ot.Infinite_scroll contain the numbers from 1 to 100, 50px each.
    [infinite_loader] returns the function that loads the [per_call] next ones, and
    the number of its calls. The first [first] ones are already in the page. A call
@@ -1123,6 +1134,7 @@ let show_page () =
         pull_page
           ~header:(function None -> [] | Some _ -> failwith "On purpose")
           ()
+    | "#time-picker" -> time_picker_page ()
     | "#calendar" -> date_picker ~init:(2026, 12, 20) ()
     | "#calendar-today" -> date_picker ()
     | "#calendar-period" -> calendar_period_page ()

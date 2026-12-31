@@ -249,12 +249,6 @@ let%client on_keydown w ev =
 let%client on_event w event f =
   Eliom.Lib.Dom_reference.retain w.input ~keep:(React.E.map f event)
 
-let%client new_id =
-  let last = ref 0 in
-  fun () ->
-    incr last;
-    Printf.sprintf "ot-autocomplete-%d" !last
-
 let%client bind events target f =
   Lwt.async (fun () ->
       events target (fun ev (_ : unit Lwt.t) -> f ev; Lwt.return_unit)
@@ -262,7 +256,7 @@ let%client bind events target f =
 
 let%client setup w =
   let list = To_dom.of_ul w.list in
-  let id = new_id () in
+  let id = Lib.new_id "ot-autocomplete" in
   list##.id := Js.string id;
   set_attribute w.input "aria-controls" id;
   bind Lwt_js_events.inputs w.input (fun _ -> on_input w);

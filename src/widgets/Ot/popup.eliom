@@ -219,17 +219,11 @@ let%client confirm ?(a = []) question yes no =
       ]
     []
 
-let%client new_question_id =
-  let last = ref 0 in
-  fun () ->
-    incr last;
-    Printf.sprintf "ot-popup-question-%d" !last
-
 let%client prompt ?(a = []) ?(a_inp = []) ?(value = "") question ok cancel =
   let a = (a :> Html_types.div_attrib attrib list) in
   let a_inp = (a_inp :> Html_types.input_attrib attrib list) in
   let question = (question :> Html_types.div_content elt list) in
-  let question_id = new_question_id () in
+  let question_id = Lib.new_id "ot-popup-question" in
   let input =
     D.Raw.input
       ~a:(a_value value :: a_aria "labelledby" [question_id] :: a_inp)

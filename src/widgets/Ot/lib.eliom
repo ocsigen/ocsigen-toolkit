@@ -125,6 +125,12 @@ let%client after_react_step f =
         Lwt.return_unit
     )
 
+let%client new_id =
+  let last = ref 0 in
+  fun prefix ->
+    incr last;
+    Printf.sprintf "%s-%d" prefix !last
+
 [%%shared
 module List = struct
   let iteri2 f l1 l2 =

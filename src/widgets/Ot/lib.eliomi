@@ -88,6 +88,10 @@ val after_react_step : ('a -> unit) -> 'a -> unit
     If [e] occurs several times before, [f] is called only with the last
     value. *)
 
+val new_id : string -> string
+(** [new_id prefix] is a new identifier for an element created on the client:
+    [prefix], then a number that is never used again. *)
+
 (**/**)
 
 [%%shared.start]
