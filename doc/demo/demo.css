@@ -1,0 +1,16 @@
+/* The page of the live demos. The style of each widget is in its own file, on
+   top of the style sheets of the toolkit. */
+
+body {
+    margin: 1rem;
+    font-family: system-ui, sans-serif;
+    color: #333;
+}
+
+button {
+    font: inherit;
+}
+
+button + button {
+    margin-left: 0.5rem;
+}

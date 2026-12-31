@@ -1,0 +1,33 @@
+; The live demos of the documentation, a client-side program: `wodoc build` publishes
+; the directory site/ next to the pages, which show it in frames (see ../wodoc).
+
+(executable
+ (name demo)
+ (modes js)
+ (libraries ocsigen-toolkit.client))
+
+(subdir
+ site
+ (rule
+  (copy ../index.html index.html))
+ (rule
+  (deps
+   (glob_files ../*.css))
+  (action
+   (with-stdout-to
+    demo.css
+    (cat %{deps}))))
+ (rule
+  (copy ../demo.bc.js demo.js))
+ (rule
+  (deps
+   (glob_files %{project_root}/css/*.css))
+  (action
+   (with-stdout-to
+    toolkit.css
+    (cat %{deps})))))
+
+(alias
+ (name doc-manual)
+ (deps
+  (glob_files site/*)))
