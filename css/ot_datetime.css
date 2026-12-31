@@ -280,16 +280,25 @@ div.ot-active.ot-down {
 
 /* Header */
 
+/* With long labels, the header has several lines */
 .ot-c-bar {
     display: flex;
+    flex-wrap: wrap;
+    row-gap: 4px;
     align-items: center;
-    justify-content: space-between;
     padding-bottom: 8px;
 }
 
 .ot-c-pv-button,
 .ot-c-nx-button {
     display: flex;
+    flex: 1 1 auto;
+    width: min-content;
+    max-width: max-content;
+}
+
+.ot-c-nx-button {
+    margin-inline-start: auto;
 }
 
 .ot-c-pv-button > button,
@@ -299,7 +308,7 @@ div.ot-active.ot-down {
     justify-content: center;
     height: 32px;
     margin: 0;
-    padding: 0 4px;
+    padding: 0 3px;
     border: 0;
     border-radius: 6px;
     background: none;
@@ -377,7 +386,9 @@ div.ot-active.ot-down {
 
 .ot-c-select {
     display: flex;
+    flex: 1 1 146px;
     min-width: 146px;
+    justify-content: center;
 }
 
 .ot-c-select-year {
