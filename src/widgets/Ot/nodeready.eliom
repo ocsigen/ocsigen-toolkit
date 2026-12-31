@@ -99,6 +99,9 @@ let nodeready n =
         log ~n "put node in document";
         stop_ondead ()
       in
+      (* Before ondead, which runs the function right away if the page is already
+         dead *)
+      watched := {node = n; thread = t; resolver = s; stop_ondead} :: !watched;
       Eliom.Client.Page_status.ondead ~stop (fun () ->
           let instances_of_node, rest =
             List.partition (fun {node; _} -> Js.strict_equals n node) !watched
@@ -109,7 +112,6 @@ let nodeready n =
               log ~n "deinstalled"; Lwt.wakeup resolver ()
           )
       );
-      watched := {node = n; thread = t; resolver = s; stop_ondead} :: !watched;
       log ~n "installed";
       t
   )
