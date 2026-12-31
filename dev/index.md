@@ -4,6 +4,8 @@ Ocsigen Toolkit is a set of reusable user-interface widgets for [Eliom](./../../
 
 Ocsigen Toolkit is part of the [Ocsigen project](https://ocsigen.org).
 
+New to Ocsigen? Start with the `Ocsigen tutorial`. Its `mini-tutorial on client-server widgets` shows how to write widgets like those of Ocsigen Toolkit.
+
 ## Installation and getting started
 
 You can install Ocsigen Toolkit via OPAM:
