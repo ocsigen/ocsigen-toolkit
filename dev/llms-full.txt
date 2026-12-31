@@ -13,6 +13,36 @@ Ocsigen Toolkit is part of the [Ocsigen project](https://ocsigen.org).
 
 New to Ocsigen? Start with the `Ocsigen tutorial`. Its `mini-tutorial on client-server widgets` shows how to write widgets like those of Ocsigen Toolkit.
 
+## A small sample of the widgets
+
+**These six demos are only a small sample**: Ocsigen Toolkit has [many more widgets](./#overview), and the documentation of almost all of them has a live demo. Click on a title to read the documentation, with the code of the demo.
+
+[Tabs](./ocsigen-toolkit.server/Ot-Carousel.md#tabs)
+
+[Live demo of Ot.Carousel with tabs](demo/index.html#carousel-tabs)
+
+[Carousel with various sizes](./ocsigen-toolkit.server/Ot-Carousel.md#pages-of-different-sizes)
+
+[Live demo of Ot.Carousel with pages of different sizes](demo/index.html#carousel-sizes)
+
+[Wheel](./ocsigen-toolkit.server/Ot-Carousel.md#wheel)
+
+[Live demo of Ot.Carousel, wheel](demo/index.html#carousel-wheel)
+
+[Color picker](./ocsigen-toolkit.server/Ot-Color_picker.md)
+
+[Live demo of Ot.Color_picker](demo/index.html#color-picker)
+
+[Calendar](./ocsigen-toolkit.server/Ot-Calendar.md)
+
+[Live demo of Ot.Calendar](demo/index.html#calendar)
+
+[Time picker](./ocsigen-toolkit.server/Ot-Time_picker.md)
+
+[Live demo of Ot.Time_picker](demo/index.html#time-picker)
+
+**And many more**: popups, drawers, menus, forms, autocompletion, infinite scroll, pull to refresh... See [the list of all the widgets](./#overview), or [all the live demos](https://ocsigen.org/ocsigen-toolkit/dev/demo/).
+
 ## Installation and getting started
 
 You can install Ocsigen Toolkit via OPAM:
@@ -23,8 +53,6 @@ opam install ocsigen-toolkit
 Add `ocsigen-toolkit.server` and `ocsigen-toolkit.client` to the libraries of the server and client parts of your application.
 
 You may want to use Ocsigen Toolkit in conjunction with `Ocsigen Start`, which provides an application template for quickly getting started with Ocsigen. The template provides various runnable examples of Ocsigen Toolkit widgets. See the `Ocsigen Start manual` for details.
-
-**Try the widgets**: the documentation of almost all of them has a live demo. Follow the links [below](./#overview), or see [the list of the demos](https://ocsigen.org/ocsigen-toolkit/dev/demo/).
 
 You can also see the widgets in action in [Ocsigen Start's demo application](https://ocsigen.org/ocsigen-start/demo/) (also available for Android and iOS, or in your mobile browser).
 
