@@ -26,6 +26,7 @@ Sticky
 Style
 Swipe
 Time_picker
+Tip
 Toggle
 Tongue
 }
@@ -36,7 +37,6 @@ Tongue
 Nodeready
 Noderesize
 Size
-Tip
 }
 
 {2 Indexes}
