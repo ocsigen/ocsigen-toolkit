@@ -52,7 +52,7 @@ val bind :
     [transition_duration] is the maximum duration of the animation, in seconds
     (0.3 by default). It is shorter after a fast swipe.
 
-    See {!gesture} for [mouse].
+    See [gesture] for [mouse].
 
     The element has class [ot-swiping] from the beginning of the swipe to the end
     of the animation. The module sets the CSS property [transform] of the

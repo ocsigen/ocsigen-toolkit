@@ -98,15 +98,16 @@ what is behind it:
 {[
 let%shared card content =
   let card = D.div ~a:[a_class ["card"]] content in
-  ignore
-    (Ot.Swipe.bind
-       ~min:[%client fun () -> -100.]
-       ~max:[%client fun () -> 0.]
-       ~compute_final_pos:
-         [%client
-           fun ~velocity x ->
-             if x +. (0.2 *. velocity) < -50. then -100. else 0.]
-       card);
+  let _move_to =
+    Ot.Swipe.bind
+      ~min:[%client fun () -> -100.]
+      ~max:[%client fun () -> 0.]
+      ~compute_final_pos:
+        [%client
+          fun ~velocity x ->
+            if x +. (0.2 *. velocity) < -50. then -100. else 0.]
+      card
+  in
   card
 ]}
 
