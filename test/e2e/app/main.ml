@@ -469,6 +469,84 @@ let pull_page ?(fail = false) () =
       )
   ]
 
+let show_date id date =
+  show id
+    (React.S.map
+       (fun (year, month, day) -> Printf.sprintf "%04d-%02d-%02d" year month day)
+       date
+    )
+
+let date_picker ?init ?period () =
+  let update, set = React.E.create () in
+  let calendar, date = Ot.Calendar.make_date_picker ?init ?period ~update () in
+  [ calendar
+  ; show_date "date" date
+  ; button "update" (fun () -> set (2030, 2, 14))
+  ]
+
+let calendar_period_page () =
+  date_picker ~init:(2026, 12, 20)
+    ~period:CalendarLib.Date.(make 2026 10 15, make 2027 3 10)
+    ()
+
+(* The calendar of a list of events: only their days can be chosen *)
+let calendar_highlight_page ?(answer = Lwt.return_unit) () =
+  let date, set = React.S.create (0, 0, 0) in
+  let highlight year month =
+    let days =
+      match year, month with
+      | 2026, 12 -> [4; 11; 18]
+      | 2027, 1 -> [8]
+      | _ -> []
+    in
+    Lwt.map (fun () -> days) (if month = 12 then answer else Lwt.return_unit)
+  in
+  let action year month day =
+    set (year, month, day);
+    Lwt.return_unit
+  in
+  [ Ot.Calendar.make ~init:(2026, 12, 11) ~highlight ~action ()
+  ; show_date "date" date
+  ]
+
+(* The days of December are only known after a click on the button *)
+let calendar_late_page () =
+  let answer, wake = Lwt.wait () in
+  button "answer" (Lwt.wakeup wake) :: calendar_highlight_page ~answer ()
+
+(* In French. Two months have the same short name, and the week begins on
+   Monday. *)
+let calendar_french_page () =
+  let intl =
+    { Ot.Calendar.i_days = ["D"; "L"; "M"; "M"; "J"; "V"; "S"]
+    ; i_months =
+        [ "Jan"
+        ; "Fév"
+        ; "Mar"
+        ; "Avr"
+        ; "Mai"
+        ; "Jui"
+        ; "Jui"
+        ; "Aoû"
+        ; "Sep"
+        ; "Oct"
+        ; "Nov"
+        ; "Déc"
+        ]
+    ; i_start = `Mon
+    }
+  and button_labels =
+    { Ot.Calendar.b_prev_year = "An -"
+    ; b_prev_month = "Mois -"
+    ; b_next_month = "Mois +"
+    ; b_next_year = "An +"
+    }
+  in
+  let calendar, date =
+    Ot.Calendar.make_date_picker ~init:(2026, 5, 20) ~intl ~button_labels ()
+  in
+  [calendar; show_date "date" date]
+
 let show_page () =
   let content =
     match Js.to_string Dom_html.window##.location##.hash with
@@ -533,6 +611,14 @@ let show_page () =
     | "#swipe" -> swipe_page ()
     | "#pull" -> pull_page ()
     | "#pull-failing" -> pull_page ~fail:true ()
+    | "#calendar" -> date_picker ~init:(2026, 12, 20) ()
+    | "#calendar-today" -> date_picker ()
+    | "#calendar-period" -> calendar_period_page ()
+    | "#calendar-plain" -> [Ot.Calendar.make ~init:(2026, 12, 20) ()]
+    | "#calendar-1582" -> date_picker ~init:(1582, 11, 20) ()
+    | "#calendar-highlight" -> calendar_highlight_page ()
+    | "#calendar-late" -> calendar_late_page ()
+    | "#calendar-french" -> calendar_french_page ()
     | hash -> failwith ("Unknown page " ^ hash)
   in
   Manip.appendChildren (Manip.Elt.body ()) content

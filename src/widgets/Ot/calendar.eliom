@@ -32,11 +32,31 @@ type button_labels =
   ; b_next_year : string
   }
 
+type names =
+  { n_prev_year : string
+  ; n_prev_month : string
+  ; n_next_month : string
+  ; n_next_year : string
+  ; n_month : string
+  ; n_year : string
+  }
+
+(* Year, month and day *)
+let split_date d =
+  CalendarLib.Date.(year d, int_of_month (month d), day_of_month d)
+
+let%server today = CalendarLib.Date.today
+
 [%%client.start]
 
 open Lwt.Syntax
 open Js_of_ocaml
 open Js_of_ocaml_lwt
+
+(* In the time zone of the browser. CalendarLib uses UTC by default. *)
+let today () =
+  let now = new%js Js.date_now in
+  CalendarLib.Date.make now##getFullYear (now##getMonth + 1) now##getDate
 
 let default_intl =
   { i_days = ["S"; "M"; "T"; "W"; "T"; "F"; "S"]
@@ -57,8 +77,7 @@ let default_intl =
   ; i_start = `Sun
   }
 
-type 'a period =
-  {begin_p : 'a CalendarLib.Date.date; end_p : 'a CalendarLib.Date.date}
+type period = {begin_p : CalendarLib.Date.t; end_p : CalendarLib.Date.t}
 
 let default_period =
   { begin_p = CalendarLib.Date.lmake ~year:1 ()
@@ -72,16 +91,14 @@ let default_button_labels =
   ; b_next_year = ">>"
   }
 
-let calendarlib_of_dow =
-  let open CalendarLib.Date in
-  function
-  | `Sun -> Sun
-  | `Mon -> Mon
-  | `Tue -> Tue
-  | `Wed -> Wed
-  | `Thu -> Thu
-  | `Fri -> Fri
-  | `Sat -> Sat
+let default_names =
+  { n_prev_year = "Previous year"
+  ; n_prev_month = "Previous month"
+  ; n_next_month = "Next month"
+  ; n_next_year = "Next year"
+  ; n_month = "Month"
+  ; n_year = "Year"
+  }
 
 let int_of_dow = function
   | `Sun -> 0
@@ -91,41 +108,6 @@ let int_of_dow = function
   | `Thu -> 4
   | `Fri -> 5
   | `Sat -> 6
-
-let string_of_month intl_months = function
-  | CalendarLib.Date.Jan -> List.nth intl_months 0
-  | CalendarLib.Date.Feb -> List.nth intl_months 1
-  | CalendarLib.Date.Mar -> List.nth intl_months 2
-  | CalendarLib.Date.Apr -> List.nth intl_months 3
-  | CalendarLib.Date.May -> List.nth intl_months 4
-  | CalendarLib.Date.Jun -> List.nth intl_months 5
-  | CalendarLib.Date.Jul -> List.nth intl_months 6
-  | CalendarLib.Date.Aug -> List.nth intl_months 7
-  | CalendarLib.Date.Sep -> List.nth intl_months 8
-  | CalendarLib.Date.Oct -> List.nth intl_months 9
-  | CalendarLib.Date.Nov -> List.nth intl_months 10
-  | CalendarLib.Date.Dec -> List.nth intl_months 11
-
-let int_of_month = function
-  | CalendarLib.Date.Jan -> 1
-  | CalendarLib.Date.Feb -> 2
-  | CalendarLib.Date.Mar -> 3
-  | CalendarLib.Date.Apr -> 4
-  | CalendarLib.Date.May -> 5
-  | CalendarLib.Date.Jun -> 6
-  | CalendarLib.Date.Jul -> 7
-  | CalendarLib.Date.Aug -> 8
-  | CalendarLib.Date.Sep -> 9
-  | CalendarLib.Date.Oct -> 10
-  | CalendarLib.Date.Nov -> 11
-  | CalendarLib.Date.Dec -> 12
-
-let int_of_strmonth intl_months month =
-  let rec aux i =
-    try if month = List.nth intl_months i then i + 1 else aux (i + 1)
-    with _ -> failwith "not_a_month"
-  in
-  aux 0
 
 let rec rotate_list ?(acc = []) l i =
   if i <= 0
@@ -140,368 +122,236 @@ let get_rotated_days {i_days; i_start; _} =
   then invalid_arg "intl.i_days"
   else rotate_list i_days (int_of_dow i_start)
 
-let name_of_calendarlib_month {i_months; _} m =
-  if List.length i_months != 12
-  then invalid_arg "intl.i_months"
-  else List.nth i_months (CalendarLib.Date.int_of_month m - 1)
+let get_months {i_months; _} =
+  if List.length i_months != 12 then invalid_arg "intl.i_months" else i_months
 
-let ( >>! ) = Js.Opt.iter
+let name_of_calendarlib_month intl m =
+  List.nth (get_months intl) (CalendarLib.Date.int_of_month m - 1)
 
-let rec map_interval i j f =
-  if i > j then [] else f i :: map_interval (i + 1) j f
+let in_period {begin_p; end_p} d = begin_p <= d && d <= end_p
 
-let rec iter_interval i j f =
-  if i <= j
-  then (
-    f i;
-    iter_interval (i + 1) j f
-  )
+(* A month is represented by its first day *)
+let first_day d =
+  let y, m, _ = split_date d in
+  CalendarLib.Date.make y m 1
 
-let build_table i_max j_max ~a ~thead ~f_a_row ~f_cell =
-  let f i =
-    let f j =
-      let a, c = f_cell i j in
-      D.td ~a c
-    in
-    D.tr ~a:(f_a_row i) (map_interval 0 j_max f)
-  in
-  D.table ~a ~thead (map_interval 0 i_max f)
+(* CalendarLib.Date.add fails on the days that do not exist (October 5th to
+   14th, 1582), and days_in_month counts them *)
+let add_days date n = CalendarLib.Date.(from_jd (to_jd date + n))
 
-let fst_dow ~intl:{i_start; _} d =
-  let open CalendarLib.Date in
-  nth_weekday_of_month (year d) (month d) (calendarlib_of_dow i_start) 1
+let month_length first =
+  CalendarLib.Date.(to_jd (next first `Month) - to_jd first)
 
-let zeroth_displayed_day ~intl d =
-  let o = fst_dow ~intl d in
-  if CalendarLib.Date.day_of_month o = 1
-  then o
-  else CalendarLib.Date.prev o `Week
+(* The month of the period that is the closest to [month] *)
+let clamp_month {begin_p; end_p} month =
+  max (first_day begin_p) (min (first_day end_p) month)
 
-let select_action ?(size = 1) selector action =
-  let dom_select = Eliom.Content.Html.To_dom.of_select selector in
-  Lwt.async (fun () ->
-      action dom_select (fun _ _ ->
-          dom_select##.size := size;
-          Lwt.return_unit
-      )
-  )
+let prev unit period month =
+  let target = clamp_month period (CalendarLib.Date.prev month unit) in
+  if target < month then Some target else None
 
-let build_calendar
-    ?prehilight
-    ~button_labels:{b_prev_year; b_prev_month; b_next_month; b_next_year}
-    ~intl
-    ~period
-    day =
-  let today = CalendarLib.Date.today () in
-  let fst_dow = fst_dow ~intl day
-  and zero = zeroth_displayed_day ~intl day
-  and prev_button = D.(span ~a:[a_class ["ot-c-prev-button"]] [txt b_prev_month])
-  and next_button = D.(span ~a:[a_class ["ot-c-next-button"]] [txt b_next_month])
-  and prev_year_button =
-    D.(span ~a:[a_class ["ot-c-prev-year-button"]] [txt b_prev_year])
-  and next_year_button =
-    D.(span ~a:[a_class ["ot-c-next-year-button"]] [txt b_next_year])
-  and select_month =
-    let month = CalendarLib.Date.month today |> string_of_month intl.i_months in
-    let open D in
-    select
-      ~a:[a_class ["ot-c-select-month"]]
-      (intl.i_months
-      |> List.map (fun m ->
-          if month = m
-          then option ~a:[a_value m; a_selected ()] (txt m)
-          else option ~a:[a_value m] (txt m)
-      )
-      )
-  and select_year =
-    let year = CalendarLib.Date.year today |> string_of_int in
-    let open D in
-    select
-      ~a:[a_class ["ot-c-select-year"]]
-      (List.init
-         CalendarLib.Date.(year period.end_p - year period.begin_p + 1)
-         (fun i ->
-           let y = string_of_int (CalendarLib.Date.year period.end_p - i) in
-           if year = y
-           then option ~a:[a_value y; a_selected ()] (txt y)
-           else option ~a:[a_value y] (txt y)
-         )
-      )
-  in
-  let () =
-    let open Lwt_js_events in
-    let size = 10 in
-    select_action select_year mousedowns ~size;
-    select_action select_year changes;
-    select_action select_year blurs;
-    select_action select_month mousedowns ~size;
-    select_action select_month changes;
-    select_action select_month blurs
-  in
-  let thead =
-    let open D in
-    thead
-      [ tr
-          [ th
-              ~a:[a_colspan 7; a_class ["ot-c-header"]]
-              [ div
-                  ~a:[a_class ["ot-c-pv-button"]]
-                  [prev_year_button; prev_button]
-              ; div ~a:[a_class ["ot-c-select"]] [select_month; select_year]
-              ; div
-                  ~a:[a_class ["ot-c-nx-button"]]
-                  [next_button; next_year_button]
-              ]
-          ]
-      ; tr (List.map (fun d -> th [txt d]) (get_rotated_days intl))
-      ]
-  and f_cell i j =
-    let d = CalendarLib.Calendar.Date.(add zero (Period.day (j + (7 * i)))) in
-    if CalendarLib.Date.month fst_dow = CalendarLib.Date.month d
-    then
-      let module C = CalendarLib.Calendar in
-      let today = CalendarLib.Date.today () in
-      let classes =
-        [ ( if d < period.begin_p || d > period.end_p
-            then "ot-c-out-period"
-            else if d < today
-            then "ot-c-past"
-            else if d = today
-            then "ot-c-today"
-            else "ot-c-future"
-          )
-        ]
-      in
-      let classes =
-        match prehilight with
-        | Some d' when d = d' -> "ot-c-current" :: classes
-        | _ -> classes
-      in
-      ( [D.a_class classes]
-      , [D.div [CalendarLib.Date.day_of_month d |> string_of_int |> D.txt]] )
-    else [], []
-  and f_a_row _ = [] in
-  ( build_table 5 6 ~a:[D.a_class ["ot-c-table"]] ~thead ~f_cell ~f_a_row
-  , prev_button
-  , next_button
-  , select_month
-  , select_year
-  , prev_year_button
-  , next_year_button )
+let next unit period month =
+  let target = clamp_month period (CalendarLib.Date.next month unit) in
+  if target > month then Some target else None
 
-let get_options selector =
-  let options = selector##.options in
-  let size = selector##.options##.length - 1 in
-  let rec aux i acc =
-    if i < 0
-    then acc
-    else
-      aux (i - 1)
-        (Js.Opt.case
-           (options##item i)
-           (fun _ -> acc)
-           (fun e -> (e##.value, i) :: acc)
+(* The column of a day: 0 for the first day of the week *)
+let column {i_start; _} d =
+  CalendarLib.Date.(int_of_day (day_of_week d) - int_of_dow i_start + 7) mod 7
+
+let set_aria elt name value =
+  (To_dom.of_element elt)##setAttribute
+    (Js.string ("aria-" ^ name))
+    (Js.string value)
+
+(* The second result is a signal to keep: it disables the button when [target]
+   gives no month. The attribute disabled would remove the focus. *)
+let build_arrow classes ~target ~month ~set_month a label =
+  let button =
+    D.button
+      ~a:
+        (D.a_class classes :: D.a_button_type `Button
+        :: D.a_onclick (fun _ ->
+            Option.iter set_month (target (React.S.value month))
         )
+        :: a
+        )
+      [D.txt label]
   in
-  aux size []
-
-let update_classes cal zero d =
-  let rows = (To_dom.of_table cal)##.rows in
-  let f i =
-    rows##(item (i + 2)) >>! fun r ->
-    let cells = r##.cells in
-    let f j =
-      cells##(item j) >>! fun c ->
-      let d' =
-        CalendarLib.Calendar.Date.(j + (7 * i) |> Period.day |> add zero)
-      in
-      if d = d'
-      then c##.classList##(add (Js.string "ot-c-current"))
-      else c##.classList##(remove (Js.string "ot-c-current"))
-    in
-    iter_interval 0 6 f
+  let update month =
+    set_aria button "disabled" (string_of_bool (Option.is_none (target month)))
   in
-  iter_interval 0 5 f
+  button, React.S.map update month
 
-let in_period
-    ?(begin_p = default_period.begin_p)
-    ?(end_p = default_period.end_p)
-    curr_date =
-  curr_date >= begin_p && curr_date <= end_p
+(* The first and the last years of the list. Without a period, only the years
+   around the current one and the displayed one, for the list not to be too long:
+   the other years can be reached in several steps. *)
+let year_range period displayed =
+  match period with
+  | Some {begin_p; end_p} ->
+      ( min displayed (CalendarLib.Date.year begin_p)
+      , max displayed (CalendarLib.Date.year end_p) )
+  | None ->
+      let current = CalendarLib.Date.year (today ()) in
+      ( max
+          (CalendarLib.Date.year default_period.begin_p)
+          (min displayed current - 100)
+      , min
+          (CalendarLib.Date.year default_period.end_p)
+          (max displayed current + 20) )
 
-let in_period_coerced
-    ?(begin_p = default_period.begin_p)
-    ?(end_p = default_period.end_p)
-    curr_date =
-  curr_date >= (begin_p :> [`Month | `Year] CalendarLib.Date.date)
-  && curr_date <= (end_p :> [`Month | `Year] CalendarLib.Date.date)
+let build_select cl name options =
+  D.select ~a:[D.a_class ["ot-c-select-" ^ cl]; D.a_aria "label" [name]] options
 
-let attach_events
-    ?action
-    ?(click_non_highlighted = false)
-    ?update:_
-    ~intl
-    ~period
-    d
-    cal
-    highlight =
-  let rows = (To_dom.of_table cal)##.rows in
-  let fst_dow = fst_dow ~intl d and zero = zeroth_displayed_day ~intl d in
-  let mnth = CalendarLib.Date.month fst_dow in
-  iter_interval 0 5 @@ fun i ->
-  rows##(item (i + 2)) >>! fun r ->
-  let cells = r##.cells in
-  iter_interval 0 6 @@ fun j ->
-  cells##(item j) >>! fun c ->
-  let d = CalendarLib.Calendar.Date.(j + (7 * i) |> Period.day |> add zero) in
-  if mnth = CalendarLib.Date.month d
-  then
-    let dom = CalendarLib.Calendar.Date.day_of_month d
-    and m = CalendarLib.Calendar.Date.(month d |> int_of_month)
-    and y = CalendarLib.Calendar.Date.year d in
-    let action =
-      match action with
-      | Some action ->
-          fun _ _ ->
-            update_classes cal zero d;
-            let* _ = action y m dom in
-            Lwt.return_unit
-      | None -> fun _ _ -> update_classes cal zero d; Lwt.return_unit
-    in
-    let set_onclick () =
-      if in_period d ~begin_p:period.begin_p ~end_p:period.end_p
-      then
-        let f () = Lwt_js_events.clicks c action in
-        Lwt.async f
-      else Lwt.async (fun () -> Lwt.return_unit)
-    in
-    if List.exists (( = ) dom) highlight
-    then (
-      c##.classList##(add (Js.string "ot-c-highlight"));
-      set_onclick ()
-    )
-    else if click_non_highlighted
-    then set_onclick ()
-    else ()
-
-let attach_events_lwt
-    ?action ?click_non_highlighted ~intl ~period d cal highlight =
-  let f () =
-    let m = CalendarLib.Date.(month d |> int_of_month)
-    and y = CalendarLib.Date.year d in
-    let* highlight = highlight y m in
-    attach_events ?action ?click_non_highlighted ~intl ~period d cal highlight;
+(* Displays the month given by the signal. The second result are signals to
+   keep: they update the lists and the buttons. *)
+let build_header ~labels ~names ~intl ~period:period_opt ~month ~set_month =
+  let period = Option.value period_opt ~default:default_period in
+  let months = List.map (fun m -> D.option (D.txt m)) (get_months intl) in
+  let select_year = build_select "year" names.n_year []
+  and select_month = build_select "month" names.n_month months in
+  let year_list = To_dom.of_select select_year
+  and month_list = To_dom.of_select select_month in
+  let on_change _ _ =
+    let year = int_of_string (Js.to_string year_list##.value)
+    and month = month_list##.selectedIndex + 1 in
+    set_month (clamp_month period (CalendarLib.Date.make year month 1));
     Lwt.return_unit
   in
-  Lwt.async f
-
-let make_span_handler
-    selector
-    ((get_sig, set_sig) : int React.signal * (?step:React.step -> int -> unit))
-    apply
-    condi
-    fun_handler =
-  Dom_html.handler (fun _ ->
-      if condi ()
-      then (
-        fun_handler ();
-        set_sig (apply (React.S.value get_sig) 1);
-        selector##.selectedIndex := React.S.value get_sig;
-        Js._false
+  Lwt.async (fun () -> Lwt_js_events.changes year_list on_change);
+  Lwt.async (fun () -> Lwt_js_events.changes month_list on_change);
+  let update_year year =
+    let first, last = year_range period_opt year in
+    Manip.replaceChildren select_year
+      (List.init
+         (last - first + 1)
+         (fun i -> D.option (D.txt (string_of_int (first + i))))
+      );
+    year_list##.selectedIndex := year - first;
+    List.iteri
+      (fun i option ->
+        let month = CalendarLib.Date.make year (i + 1) 1 in
+        (To_dom.of_option option)##.disabled
+        := Js.bool (clamp_month period month <> month)
       )
-      else Js._false
-  )
+      months
+  and update_month month =
+    let _, m, _ = split_date month in
+    month_list##.selectedIndex := m - 1
+  in
+  (* The default labels are symbols: they need a name for screen readers, and
+     the style sheet replaces them by icons *)
+  let arrow cl target label name =
+    let classes, a, label =
+      match labels with
+      | Some labels -> [], [], label labels
+      | None ->
+          ["ot-c-icon"], [D.a_aria "label" [name]], label default_button_labels
+    in
+    build_arrow
+      (Printf.sprintf "ot-c-%s-button" cl :: classes)
+      ~target:(target period) ~month ~set_month a label
+  in
+  let prev_year, update_prev_year =
+    arrow "prev-year" (prev `Year) (fun l -> l.b_prev_year) names.n_prev_year
+  and prev_month, update_prev_month =
+    arrow "prev" (prev `Month) (fun l -> l.b_prev_month) names.n_prev_month
+  and next_month, update_next_month =
+    arrow "next" (next `Month) (fun l -> l.b_next_month) names.n_next_month
+  and next_year, update_next_year =
+    arrow "next-year" (next `Year) (fun l -> l.b_next_year) names.n_next_year
+  in
+  ( D.th
+      ~a:[D.a_colspan 7; D.a_class ["ot-c-header"]]
+      [ D.div
+          ~a:[D.a_class ["ot-c-bar"]]
+          [ D.div ~a:[D.a_class ["ot-c-pv-button"]] [prev_year; prev_month]
+          ; D.div ~a:[D.a_class ["ot-c-select"]] [select_month; select_year]
+          ; D.div ~a:[D.a_class ["ot-c-nx-button"]] [next_month; next_year]
+          ]
+      ]
+  , [ React.S.map update_year (React.S.map CalendarLib.Date.year month)
+    ; React.S.map update_month month
+    ; update_prev_year
+    ; update_prev_month
+    ; update_next_month
+    ; update_next_year
+    ] )
 
-let set_selected_index
-    selector
-    selector_value
-    options
-    ((get_sig, set_sig) : int React.signal * (?step:React.step -> int -> unit))
-    () =
-  let value = selector_value () in
-  try
-    let index = List.assoc (Js.string value) options in
-    set_sig index;
-    selector##.selectedIndex := React.S.value get_sig
-  with Not_found -> ()
+type day =
+  { date : CalendarLib.Date.t
+  ; cell : Html_types.td elt
+  ; number : Html_types.div elt
+  }
 
-let make_selector_handler change_index condi fun_handler =
-  Dom_html.handler (fun _ ->
-      if condi ()
-      then (fun_handler (); change_index (); Js._false)
-      else Js._false
-  )
+(* With [~interactive:true], the days are buttons. They are disabled until
+   [make_clickable] is called. *)
+let build_days ~interactive ~period ~intl first =
+  let today = today () in
+  let year, month, _ = split_date first in
+  let month = List.nth (get_months intl) (month - 1) in
+  let build_day i =
+    let date = add_days first i in
+    let day = CalendarLib.Date.day_of_month date in
+    let c =
+      if not (in_period period date)
+      then "ot-c-out-period"
+      else if date < today
+      then "ot-c-past"
+      else if date = today
+      then "ot-c-today"
+      else "ot-c-future"
+    in
+    let button =
+      if interactive && in_period period date
+      then
+        [ D.a_role ["button"]
+        ; D.a_tabindex (-1)
+        ; D.a_aria "label" [Printf.sprintf "%d %s %d" day month year]
+        ; D.a_aria "disabled" ["true"]
+        ]
+      else []
+    and current = if date = today then [D.a_aria "current" ["date"]] else [] in
+    let number = D.div ~a:(button @ current) [D.txt (string_of_int day)] in
+    {date; cell = D.td ~a:[D.a_class [c]] [number]; number}
+  in
+  List.init (month_length first) build_day
 
-let attach_behavior
-    ?highlight
-    ?click_non_highlighted
-    ?action
-    ~intl
-    ~period
-    d
-    (cal, prev, next, select_month, select_year, prev_year, next_year)
-    f_d =
-  ( match highlight with
-  | Some highlight ->
-      attach_events_lwt ?click_non_highlighted ?action ~intl ~period d cal
-        highlight
-  | None -> attach_events ?click_non_highlighted ?action ~intl ~period d cal []
-  );
-  let s_y = To_dom.of_select select_year in
-  let s_m = To_dom.of_select select_month in
-  let s_y_v () = Js.to_string s_y##.value in
-  let s_m_v () = Js.to_string s_m##.value in
-  let options_year = get_options s_y in
-  let options_month = get_options s_m in
-  let valid_period condi () =
-    in_period_coerced ~begin_p:period.begin_p ~end_p:period.end_p condi
+(* The same day in another month, or the last one of this month *)
+let add_months date n =
+  let _, _, d = split_date date in
+  let first = CalendarLib.Date.(add (first_day date) (Period.month n)) in
+  add_days first (min d (month_length first) - 1)
+
+let is_right_to_left elt =
+  let style = Dom_html.window##getComputedStyle (To_dom.of_element elt) in
+  Js.to_string style##.direction = "rtl"
+
+(* The day that gets the focus after a key *)
+let day_of_key ~intl ~right_to_left ev date =
+  let add_days n = Some (add_days date n)
+  and next = if right_to_left then -1 else 1
+  and months = if Js.to_bool ev##.shiftKey then 12 else 1 in
+  let open Dom_html.Keyboard_code in
+  match of_event ev with
+  | ArrowLeft -> add_days (-next)
+  | ArrowRight -> add_days next
+  | ArrowUp -> add_days (-7)
+  | ArrowDown -> add_days 7
+  | Home -> add_days (-column intl date)
+  | End -> add_days (6 - column intl date)
+  | PageUp -> Some (add_months date (-months))
+  | PageDown -> Some (add_months date months)
+  | _ -> None
+
+(* Always six rows, for the height to be the same for all the months *)
+let build_rows ~intl month days =
+  let first = column intl month in
+  let cell i =
+    match if i < first then None else List.nth_opt days (i - first) with
+    | Some {cell; _} -> cell
+    | None -> D.td []
   in
-  let select_condi =
-    valid_period
-      (CalendarLib.Date.make_year_month
-         (s_y_v () |> int_of_string)
-         (s_m_v () |> int_of_strmonth intl.i_months)
-      )
-  in
-  let select_handler () =
-    f_d
-      (CalendarLib.Date.make_year_month
-         (s_y_v () |> int_of_string)
-         (s_m_v () |> int_of_strmonth intl.i_months)
-      )
-  in
-  let sig_year =
-    React.S.create (CalendarLib.Date.year period.end_p - CalendarLib.Date.year d)
-  in
-  let sig_month =
-    React.S.create ((CalendarLib.Date.month d |> int_of_month) - 1)
-  in
-  s_y##.selectedIndex := React.S.value (fst sig_year);
-  s_m##.selectedIndex := React.S.value (fst sig_month);
-  s_y##.onchange :=
-    make_selector_handler
-      (set_selected_index s_y s_y_v options_year sig_year)
-      select_condi select_handler;
-  s_m##.onchange :=
-    make_selector_handler
-      (set_selected_index s_m s_m_v options_month sig_month)
-      select_condi select_handler;
-  (To_dom.of_element prev)##.onclick
-  := make_span_handler s_m sig_month ( - )
-       (valid_period (CalendarLib.Date.prev d `Month))
-       (fun () -> f_d (CalendarLib.Date.prev d `Month));
-  (To_dom.of_element next)##.onclick
-  := make_span_handler s_m sig_month ( + )
-       (valid_period (CalendarLib.Date.next d `Month))
-       (fun () -> f_d (CalendarLib.Date.next d `Month));
-  (To_dom.of_element prev_year)##.onclick
-  := make_span_handler s_y sig_year ( - )
-       (valid_period (CalendarLib.Date.prev d `Year))
-       (fun () -> f_d (CalendarLib.Date.prev d `Year));
-  (To_dom.of_element next_year)##.onclick
-  := make_span_handler s_y sig_year ( + )
-       (valid_period (CalendarLib.Date.next d `Year))
-       (fun () -> f_d (CalendarLib.Date.next d `Year))
+  List.init 6 (fun i -> D.tr (List.init 7 (fun j -> cell ((7 * i) + j))))
 
 let make :
        ?init:int * int * int
@@ -513,46 +363,159 @@ let make :
          CalendarLib.Date.field CalendarLib.Date.date
          * CalendarLib.Date.field CalendarLib.Date.date
     -> ?button_labels:button_labels
+    -> ?names:names
     -> ?intl:intl
     -> unit
     -> [> `Div] elt =
- fun ?init ?highlight ?click_non_highlighted ?update ?action
-     ?(period = default_period.begin_p, default_period.end_p)
-     ?(button_labels = default_button_labels) ?(intl = default_intl) () ->
-  let period = {begin_p = fst period; end_p = snd period} in
-  let init, init_ym =
-    let y, m, d =
-      match init with
-      | Some x -> x
-      | None ->
-          let a = CalendarLib.Date.today () in
-          CalendarLib.Date.(year a, int_of_month (month a), day_of_month a)
-    in
-    CalendarLib.Date.(make y m d, make_year_month y m)
+ fun ?init ?highlight ?(click_non_highlighted = false) ?update ?action ?period
+     ?button_labels ?(names = default_names) ?(intl = default_intl) () ->
+  let period_opt =
+    Option.map (fun (begin_p, end_p) -> {begin_p; end_p}) period
+  in
+  let period = Option.value period_opt ~default:default_period in
+  let init =
+    match init with
+    | Some (y, m, d) -> CalendarLib.Date.make y m d
+    | None -> today ()
   in
   CalendarLib.Printer.month_name := name_of_calendarlib_month intl;
-  let d_ym, f_d_ym = React.S.create init_ym in
-  let f d_ym =
-    let ((cal, _, _, _, _, _, _) as c) =
-      build_calendar ~intl ~button_labels ~prehilight:init ~period d_ym
-    in
-    attach_behavior ?highlight ?click_non_highlighted ?action ~intl ~period d_ym
-      c f_d_ym;
-    cal
+  let chosen, set_chosen = React.S.create init in
+  let month, set_month = React.S.create (first_day init) in
+  let set_month m = set_month m in
+  (* The last day used, chosen or not *)
+  let cursor, set_cursor = React.S.create init in
+  let interactive = click_non_highlighted || Option.is_some highlight in
+  let choose y m d =
+    let date = CalendarLib.Date.make y m d in
+    set_chosen date;
+    set_cursor date;
+    match action with Some action -> action y m d | None -> Lwt.return_unit
   in
-  let elt = D.div [React.S.map f d_ym |> R.node] in
-  ( match update with
-  | Some update ->
-      let f (y, m, d) =
-        CalendarLib.Date.make_year_month y m |> f_d_ym;
-        match action with
-        | Some action -> Lwt.async (fun () -> action y m d)
-        | None -> ()
-      in
-      Eliom.Lib.Dom_reference.retain (To_dom.of_element elt)
-        ~keep:(React.E.map f update)
-  | None -> ()
-  );
+  let make_clickable {date; cell; number} =
+    if in_period period date
+    then (
+      let y, m, d = split_date date in
+      Manip.Class.add cell "ot-c-clickable";
+      set_aria number "disabled" "false";
+      Lwt.async (fun () ->
+          Lwt_js_events.clicks (To_dom.of_td cell) (fun _ _ -> choose y m d)
+      )
+    )
+  in
+  let show_highlight highlight month days =
+    let y, m, _ = split_date month in
+    let* highlighted = highlight y m in
+    List.iter
+      (fun ({date; cell; _} as day) ->
+        if List.mem (CalendarLib.Date.day_of_month date) highlighted
+        then (
+          Manip.Class.add cell "ot-c-highlight";
+          if not click_non_highlighted then make_clickable day
+        )
+      )
+      days;
+    Lwt.return_unit
+  in
+  let body = D.tbody [] in
+  let show_month month =
+    let days = build_days ~interactive ~period ~intl month in
+    Manip.replaceChildren body (build_rows ~intl month days);
+    if click_non_highlighted then List.iter make_clickable days;
+    Option.iter
+      (fun highlight ->
+        Lwt.async (fun () -> show_highlight highlight month days)
+      )
+      highlight;
+    days
+  in
+  let show_chosen days chosen =
+    List.iter
+      (fun {date; cell; number} ->
+        let is_chosen = date = chosen in
+        if is_chosen
+        then Manip.Class.add cell "ot-c-current"
+        else Manip.Class.remove cell "ot-c-current";
+        if interactive && in_period period date
+        then set_aria number "pressed" (string_of_bool is_chosen)
+      )
+      days
+  in
+  (* Tab only goes to one day, and the other keys to the other ones *)
+  let show_cursor days cursor =
+    let days = List.filter (fun {date; _} -> in_period period date) days in
+    let is_displayed date = List.exists (fun day -> day.date = date) days in
+    let default = List.map (fun {date; _} -> date) days in
+    let stop = List.find_opt is_displayed (cursor :: today () :: default) in
+    List.iter
+      (fun {date; number; _} ->
+        (To_dom.of_div number)##.tabIndex := if Some date = stop then 0 else -1
+      )
+      days
+  in
+  let header, update_header =
+    build_header ~labels:button_labels ~names ~intl ~period:period_opt ~month
+      ~set_month
+  in
+  let days = React.S.map ~eq:( == ) show_month month in
+  let move_to date =
+    let date = max period.begin_p (min period.end_p date) in
+    set_month (first_day date);
+    set_cursor date;
+    List.iter
+      (fun day -> if day.date = date then (To_dom.of_div day.number)##focus)
+      (React.S.value days)
+  in
+  let on_key ev _ =
+    let is_target {number; _} =
+      Js.Opt.case ev##.target
+        (fun () -> false)
+        (fun target -> Js.strict_equals target (To_dom.of_element number))
+    in
+    let handle f = Dom.preventDefault ev; f () in
+    ( match List.find_opt is_target (React.S.value days) with
+    | Some {date; cell; _}
+      when not
+             (Js.to_bool ev##.altKey
+             || Js.to_bool ev##.ctrlKey
+             || Js.to_bool ev##.metaKey
+             ) -> (
+        let open Dom_html.Keyboard_code in
+        match of_event ev with
+        | Enter | NumpadEnter | Space ->
+            handle (fun () -> (To_dom.of_td cell)##click)
+        | _ ->
+            Option.iter
+              (fun date -> handle (fun () -> move_to date))
+              (day_of_key ~intl ~right_to_left:(is_right_to_left body) ev date)
+      )
+    | _ -> ()
+    );
+    Lwt.return_unit
+  in
+  if interactive
+  then
+    Lwt.async (fun () -> Lwt_js_events.keydowns (To_dom.of_element body) on_key);
+  let thead =
+    D.thead
+      [ D.tr [header]
+      ; D.tr (List.map (fun d -> D.th [D.txt d]) (get_rotated_days intl))
+      ]
+  in
+  let elt = D.div [D.tablex ~a:[D.a_class ["ot-c-table"]] ~thead [body]] in
+  let follow (y, m, d) =
+    set_month (CalendarLib.Date.make y m 1);
+    Lwt.async (fun () -> choose y m d)
+  in
+  Eliom.Lib.Dom_reference.retain (To_dom.of_element elt)
+    ~keep:
+      ( update_header
+      , React.S.l2 show_chosen days chosen
+      , ( if interactive
+          then React.S.l2 show_cursor days cursor
+          else React.S.const ()
+        )
+      , Option.map (React.E.map follow) update
+      );
   elt
 
 let%server make :
@@ -565,30 +528,28 @@ let%server make :
          CalendarLib.Date.field CalendarLib.Date.date
          * CalendarLib.Date.field CalendarLib.Date.date
     -> ?button_labels:button_labels
+    -> ?names:names
     -> ?intl:intl
     -> unit
     -> [> `Div] elt =
  fun ?init ?highlight ?click_non_highlighted ?update ?action ?period
-     ?button_labels ?intl () ->
+     ?button_labels ?names ?intl () ->
   ( C.node
       [%client
         ( make ?init:~%init ?highlight:~%highlight
             ?click_non_highlighted:~%click_non_highlighted ?update:~%update
             ?action:~%action ?period:~%period ?intl:~%intl
-            ?button_labels:~%button_labels ()
+            ?button_labels:~%button_labels ?names:~%names ()
           : [> `Div] elt
         )]
     : [`Div] elt
     :> [> `Div] elt
   )
 
-let%shared make_date_picker ?init ?update ?button_labels ?intl ?period () =
+let%shared make_date_picker ?init ?update ?button_labels ?names ?intl ?period ()
+    =
   let init =
-    match init with
-    | Some init -> init
-    | None ->
-        let d = CalendarLib.Date.today () in
-        CalendarLib.Date.(year d, month d |> int_of_month, day_of_month d)
+    match init with Some init -> init | None -> split_date (today ())
   in
   let v, f = Eliom.Shared.React.S.create init in
   let action =
@@ -598,7 +559,7 @@ let%shared make_date_picker ?init ?update ?button_labels ?intl ?period () =
         Lwt.return_unit]
   and click_non_highlighted = true in
   let d =
-    make ~init ~click_non_highlighted ?update ?button_labels ?intl ?period
-      ~action ()
+    make ~init ~click_non_highlighted ?update ?button_labels ?names ?intl
+      ?period ~action ()
   in
   d, v
