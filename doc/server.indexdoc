@@ -27,6 +27,13 @@ Toggle
 Tongue
 }
 
+{2 Client-only widgets}
+
+{!modules:
+Page_transition
+Tip
+}
+
 {2 Indexes}
 
 {!indexlist}
