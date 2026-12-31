@@ -1,0 +1,14 @@
+.ot-infinite-scroll-bottom {
+    clear: both ;
+    /* Without this, the browser may keep the spinner at the same position when
+       new elements are added before it, and load everything at once. */
+    overflow-anchor: none ;
+}
+
+.ot-infinite-scroll-retry {
+    display: block ;
+    margin: 1rem auto ;
+    padding: .2em .6em ;
+    font-size: 1.5rem ;
+    cursor: pointer ;
+}

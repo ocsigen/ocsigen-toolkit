@@ -131,6 +131,8 @@ let%shared popup_button () =
   and keyboard navigation
 - {!Ot.Icons}:
   icon elements styled by the toolkit CSS
+- {!Ot.Infinite_scroll}:
+  list that loads more elements when the user gets near its end
 - {!/ocsigen-toolkit.client/Ot.Page_transition} (client only):
   animated transitions between pages, using screenshots
 - {!Ot.Picture_uploader}:
