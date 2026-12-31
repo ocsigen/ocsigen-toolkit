@@ -54,3 +54,17 @@ jobs:
       - run: opam install . --deps-only
 
       - run: opam exec -- dune build @install
+
+      # Browser tests (test/e2e), not required to pass for now
+      - name: Browser tests
+        if: runner.os == 'Linux' && matrix.ocaml-compiler == '5.4'
+        continue-on-error: true
+        timeout-minutes: 30
+        working-directory: test/e2e
+        env:
+          E2E_BROWSERS: chromium,firefox,webkit
+        run: |
+          opam exec -- dune build @app/js @app/wasm
+          npm ci
+          npx playwright install --with-deps chromium firefox webkit
+          npx playwright test

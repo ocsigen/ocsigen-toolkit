@@ -12,14 +12,9 @@
     display: flex ;
     flex-wrap: nowrap ;
 
-//    transform: translate3d(0,0,0);
-    transition-property: transform, -webkit-transform;
-    transition-timing-function: cubic-bezier(.03,.84,.56,1);
-
     height: 100%;
     width: 100%;
 }
-.ot-carousel > .ot-car2.ot-swiping { will-change: transform; }
 
 .ot-carousel > .ot-car2 .ot-carpage {
         width: 100% ;
@@ -71,7 +66,7 @@
     position: relative;
     user-select: none;
     cursor: pointer;
-    touch-action: pan-x;
+    touch-action: pan-y;
 }
 
 .ot-car-ribbon::after {
@@ -89,18 +84,11 @@
     position: relative;
     width: 100% ;
     display: flex ;
-    left: 0;
     width: 100% ;
 
     white-space: nowrap;
     padding: 20px 0;
     margin: 0;
-}
-
-
-.ot-car-ribbon-list:not(.ot-notransition) {
-    transition-property: left;
-    transition-timing-function: cubic-bezier(.03,.84,.56,1);
 }
 
 .ot-car-ribbon-list-item {

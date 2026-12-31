@@ -3,38 +3,15 @@ open Eliom.Content.Html
 open Eliom.Content.Html.F]
 
 [%%client
-open Lwt.Infix
 open Lwt.Syntax
-open Js_of_ocaml
-open Js_of_ocaml_lwt]
+open Js_of_ocaml]
 
-let%client inertia_parameter1 = 0.1
+(* In an interval, a tongue released at a given speed (in pixels per second)
+   goes on for this time at most, in seconds: *)
+let%client inertia_duration speed = sqrt (0.1 *. abs_float speed)
 
-(* WARNING: inertia_parameter1 must be adapted to cubic-bezier in CSS!
-   If small (0.1), the elt will slow down very progressively and the movement will
-   last for a long time (for a given distance).
-   If large (1), the elt will keep its speed during the whole movement
-   and stop abruptly.
-   If 0.5, the movement will last twice as long
-   than if it was keeping its initial speed all along (for the same distance).
-   Corresponds to the first argument of cubic-bezier(,,,) if the second one is 1.
-   It must be adjusted so that the initial speed of the transition
-   matches the current speed when the finger is released.
-   dx = average_speed * dt
-   dx = initial_speed * dt / inertia_parameter1
-*)
-let%client inertia_parameter2 = 0.1
-
-(* Controls the movement duration, which depends on initial speed.
-   Higher value, longer movement.
-*)
-let%client inertia_parameter3 = 0.5
-
-(* Controls the movement duration.
-   If large (1.0) high duration for high initial speed.
-   dt = (inertia_parameter2 * speed)^inertia_parameter3
-*)
-let%client average_time = 0.1
+(* and for this distance, in pixels: *)
+let%client inertia_distance speed = 0.1 *. speed *. inertia_duration speed
 
 type%shared simple_stop = [`Percent of int | `Px of int | `Full_content]
 
@@ -53,76 +30,27 @@ type%shared tongue =
   ; px_signal_after : int React.S.t Eliom.Client_value.t
   }
 
-let%client now () = Js.to_float (new%js Js.date_now)##getTime /. 1000.
-
-let%client clX ev =
-  Js.Optdef.case
-    ev##.changedTouches##(item 0)
-    (fun () -> 0.)
-    (fun a -> Js.to_float a##.clientX)
-
-let%client clY ev =
-  Js.Optdef.case
-    ev##.changedTouches##(item 0)
-    (fun () -> 0.)
-    (fun a -> Js.to_float a##.clientY)
-
 let%client documentsize vert =
   (if vert then snd else fst) (Size.get_document_size ())
-
-let%client pxb v = Printf.sprintf "translateY(%dpx)" (documentsize true - v)
-let%client pxr v = Printf.sprintf "translateX(%dpx)" (-v)
-let%client pxt v = Printf.sprintf "translateY(%dpx)" v
-let%client pxl v = Printf.sprintf "translateX(%dpx)" v
-
-let%client perb v =
-  Printf.sprintf "translateY(%dpx)" (documentsize true * (100 - v) / 100)
-
-let%client perr v =
-  Printf.sprintf "translateX(%dpx)" (documentsize false * -v / 100)
-
-let%client pert v =
-  Printf.sprintf "translateY(%dpx)" (documentsize true * v / 100)
-
-let%client perl v =
-  Printf.sprintf "translateX(%dpx)" (documentsize false * v / 100)
 
 let%client full_size tongue_elt vert =
   if vert
   then (To_dom.of_element tongue_elt)##.scrollHeight
   else (To_dom.of_element tongue_elt)##.scrollWidth
 
-let%client make_stop tongue_elt side stop =
-  let vert = side = `Top || side = `Bottom in
-  Js.string
-  @@
-  match side, stop with
-  | `Bottom, `Px v -> pxb v
-  | `Left, `Px v -> pxl v
-  | `Top, `Px v -> pxt v
-  | `Right, `Px v -> pxr v
-  | `Bottom, `Full_content -> pxb @@ full_size tongue_elt vert
-  | `Left, `Full_content -> pxl @@ full_size tongue_elt vert
-  | `Top, `Full_content -> pxt @@ full_size tongue_elt vert
-  | `Right, `Full_content -> pxr @@ full_size tongue_elt vert
-  | `Bottom, `Percent v -> perb v
-  | `Left, `Percent v -> perl v
-  | `Top, `Percent v -> pert v
-  | `Right, `Percent v -> perr v
+(* The place of the tongue on its axis, as a CSS translation, from the size of its
+   visible part. Also gives the size from the place. *)
+let%client place_of_size side size =
+  match side with
+  | `Bottom -> float (documentsize true) -. size
+  | `Right -> -.size
+  | `Top | `Left -> size
 
 let%shared class_of_side = function
   | `Top -> "ot-tongue-top"
   | `Bottom -> "ot-tongue-bottom"
   | `Left -> "ot-tongue-left"
   | `Right -> "ot-tongue-right"
-
-let%client get_size ~side elt =
-  let w, h = Size.get_document_size () in
-  match side with
-  | `Top -> Size.client_bottom elt
-  | `Bottom -> float h -. Size.client_top elt
-  | `Left -> Size.client_right elt
-  | `Right -> float w -. Size.client_left elt
 
 let%client px_of_simple_stop vert tongue_elt stop =
   let docsize = documentsize vert in
@@ -152,19 +80,7 @@ let%client px_of_stops tongue_elt vert stops =
   @@ List.fold_right (px_of_stop `Point) stops []
 
 let%client closest_stop ~speed ~maxsize size stops =
-  let size =
-    let sign = if speed < 0.0 then -1. else 1. in
-    min maxsize
-      (size
-      + int_of_float
-          (sign
-          *. Float.(
-               pow (inertia_parameter2 *. abs speed) (1. +. inertia_parameter3)
-             )
-          *. inertia_parameter1 /. inertia_parameter2
-          )
-      )
-  in
+  let size = min maxsize (size + int_of_float (inertia_distance speed)) in
   match
     (* Computes the stop with the minimum distance *)
     List.fold_left
@@ -185,14 +101,14 @@ let%client closest_stop ~speed ~maxsize size stops =
   (* Otherwise we will return the stop *)
   | _, _, s, _ -> s
 
-let%client rec stop_after ~maxsize ~speed size stops =
+let%client rec stop_after ~speed ~maxsize size stops =
   match stops with
   | [] -> `Px 0, true
   | (_, _, `End) :: _ -> closest_stop ~speed ~maxsize size stops
   | (px, _, _) :: _ when px >= maxsize -> `Px maxsize, false
   | [(_, stop, _)] -> stop, true
   | (px, stop, _) :: _ when px >= size -> stop, true
-  | _ :: l -> stop_after ~maxsize ~speed size l
+  | _ :: l -> stop_after ~speed ~maxsize size l
 
 let%client stop_before ~speed ~maxsize size stops =
   let stops = List.rev stops in
@@ -206,177 +122,108 @@ let%client stop_before ~speed ~maxsize size stops =
   in
   aux stops
 
-let%client disable_transition elt =
-  Manip.Class.add elt "notransition";
-  Lwt_js_events.request_animation_frame ()
-
-let%client enable_transition ~duration elt =
-  (To_dom.of_element elt)##.style##.transitionDuration := duration;
-  Manip.Class.remove elt "notransition";
-  Lwt_js_events.request_animation_frame ()
-
 let%client bind
     side
     stops
     init
     handle
+    transition_duration
     update
     set_before_signal
     set_after_signal
     set_swipe_pos
     elt =
-  let open Lwt_js_events in
   let elt' = To_dom.of_element elt in
-  let defaultduration = elt'##.style##.transitionDuration in
-  let handle' = To_dom.of_element handle in
   let vert = side = `Top || side = `Bottom in
-  let sign = match side with `Top | `Left -> -1. | _ -> 1. in
-  let cl = if vert then clY else clX in
-  let prev_speed = ref 0. in
-  let currentstop = ref init in
-  let startpos = ref 0. in
-  let currentpos = ref 0. in
-  let previouspos = ref 0. in
-  let previoustimestamp = ref 0. in
-  let startsize = ref 0. (* height or width of visible part in pixel *) in
-  let animation_frame_requested = ref false in
-  let moves = Lib.moves ~property:"transform" elt' in
-  let set speed (stop, is_attractor) =
-    let move = Lib.new_move moves in
-    currentstop := stop;
-    let duration =
-      if is_attractor
-      then defaultduration
-      else
-        Js.string
-          (Printf.sprintf "%.2fs"
-             Float.(pow (inertia_parameter2 *. abs speed) inertia_parameter3)
-          )
-    in
-    let* () = enable_transition ~duration elt in
-    elt'##.style##.transform := make_stop elt side stop;
-    set_before_signal stop;
-    Lib.at_move_end move (fun () -> set_after_signal stop);
-    Lwt.return_unit
-  in
-  Lwt.async (fun () ->
-      (* Initialize size *)
-      let maxsize = full_size elt vert in
-      let px = px_of_simple_stop vert elt init in
-      let stop = if px > maxsize then `Px maxsize else init in
-      set 0. (stop, true)
-  );
-  let pos ev =
-    try cl ev with _ -> !currentpos
-    (* Firefox (at least on Linux) fails to get touchend touchlist ...
-       I catch the exception and use !currentpos in that case ... *)
-  in
-  let compute_speed prev_speed prev_delta prev_timestamp delta =
-    let timestamp = now () in
-    let delta_t = timestamp -. prev_timestamp in
-    let speed =
-      if delta_t = 0.
-      then prev_speed
-      else
-        let cur_speed = -.(sign *. (delta -. prev_delta)) /. delta_t in
-        if delta_t >= average_time
-        then cur_speed
-        else
-          (((average_time -. delta_t) *. prev_speed) +. (delta_t *. cur_speed))
-          /. average_time
-    in
-    timestamp, speed
-  in
-  let next_stop speed pos =
-    let dpos = sign *. (pos -. !previouspos) in
-    let stops = px_of_stops elt vert stops in
-    let newsize =
-      truncate (!startsize +. (sign *. (!startpos -. !currentpos)))
-    in
-    let maxsize = full_size elt vert in
-    if dpos < 0.
-    then stop_after ~speed ~maxsize newsize stops
-    else stop_before ~speed ~maxsize newsize stops
-  in
-  let set_tongue_position pos =
-    elt'##.style##.transform
-    := Js.string
-       @@
-       match side with
-       | `Bottom -> pxb pos
-       | `Top -> pxt pos
-       | `Left -> pxl pos
-       | `Right -> pxr pos
-  in
-  let ontouchmove ev _ =
-    (* Also cancels a move started by an update during the swipe *)
-    Lib.interrupt_move moves;
-    let pos = cl ev in
-    if pos <> !currentpos
-    then (
-      let timestamp, speed =
-        compute_speed !prev_speed !currentpos !previoustimestamp pos
-      in
-      prev_speed := speed;
-      previouspos := !currentpos;
-      previoustimestamp := timestamp;
-      currentpos := pos
-    );
-    if not !animation_frame_requested
-    then (
-      animation_frame_requested := true;
-      let* () = Lwt_js_events.request_animation_frame () in
-      animation_frame_requested := false;
-      let d = sign *. (!startpos -. !currentpos) in
-      let maxsize = full_size elt vert in
-      let size = min (truncate (!startsize +. d)) maxsize in
-      set_swipe_pos size; set_tongue_position size; Lwt.return_unit
+  let axis = if vert then `Y else `X in
+  (* The place given by the style sheet: the tongue is not visible *)
+  let place = ref (place_of_size side 0.) in
+  let mobile =
+    Swipe.create elt' ~transform:(fun offset ->
+        Swipe.translate axis (!place +. offset)
     )
-    else Lwt.return_unit
   in
-  let ontouchend ev =
-    let pos = pos ev in
-    let _, speed =
-      compute_speed !prev_speed !currentpos !previoustimestamp pos
+  let current_stop = ref init in
+  (* The stop where the tongue goes by itself *)
+  let target = ref None in
+  let set ?velocity ?(duration = transition_duration) stop =
+    let new_place =
+      place_of_size side (float (px_of_simple_stop vert elt stop))
     in
-    set speed (next_stop speed pos)
+    target := Some stop;
+    Swipe.move ~duration ?velocity ~by:(new_place -. !place)
+      ~onend:(fun () ->
+        target := None;
+        set_after_signal stop
+      )
+      mobile
+      (fun () ->
+        place := new_place;
+        elt'##.style##.transform := Js.string (Swipe.translate axis new_place);
+        current_stop := stop;
+        set_before_signal stop
+      )
   in
-  let ontouchcancel ev =
-    let pos = pos ev in
-    let _, speed =
-      compute_speed !prev_speed !currentpos !previoustimestamp pos
-    in
-    set speed (!currentstop, true)
+  let maxsize () = full_size elt vert in
+  set
+    (let maxsize = maxsize () in
+     if px_of_simple_stop vert elt init > maxsize then `Px maxsize else init
+    );
+  let size_at offset = truncate (place_of_size side (!place +. offset)) in
+  (* The direction of the last move *)
+  let size = ref 0 in
+  let growing = ref true in
+  let set_size s =
+    if s <> !size then growing := s > !size;
+    size := s
   in
-  let ontouchstart ev _ =
-    Lib.interrupt_move moves;
-    startpos := cl ev;
-    currentpos := !startpos;
-    previouspos := !startpos;
-    previoustimestamp := now ();
-    startsize := get_size ~side elt';
-    (* To allow the user to stop the transition at the current position *)
-    (* FIXME: This doesn't work too well when an adress bar appears while swiping *)
-    set_tongue_position (truncate !startsize);
-    elt'##.style##.transitionDuration := defaultduration;
-    let following = touchmoves elt' ontouchmove in
-    let release =
-      Lwt.pick
-        [ Lwt.map (fun ev () -> ontouchend ev) (touchend elt')
-        ; Lwt.map (fun ev () -> ontouchcancel ev) (touchcancel elt')
-        ]
-    in
-    let* () = disable_transition elt in
-    let* release = release in
-    (* Another finger can still be on the tongue *)
-    Lwt.cancel following; release ()
-  in
-  Lwt.async (fun () -> touchstarts handle' ontouchstart);
-  match update with
-  | Some update ->
+  Swipe.gesture ~axis
+    ~range:(fun () ->
+      let offset size = place_of_size side size -. !place in
+      let hidden = offset 0. and full = offset (float (maxsize ())) in
+      min hidden full, max hidden full
+    )
+    ~onstart:(fun () ->
+      target := None;
+      size := size_at (Swipe.offset mobile)
+    )
+    ~onmove:(fun offset ->
+      set_size (size_at offset);
+      set_swipe_pos !size
+    )
+    ~onend:(fun ~velocity offset ->
+      set_size (size_at offset);
+      let speed =
+        match side with
+        | `Top | `Left -> velocity
+        | `Bottom | `Right -> -.velocity
+      in
+      let next_stop = if !growing then stop_after else stop_before in
+      let stop, is_attractor =
+        next_stop ~speed ~maxsize:(maxsize ()) !size (px_of_stops elt vert stops)
+      in
+      let duration =
+        if is_attractor then None else Some (inertia_duration speed)
+      in
+      set ~velocity ?duration stop
+    )
+    ~oncancel:(fun _ -> set !current_stop)
+    (To_dom.of_element handle) mobile;
+  Option.iter
+    (fun update ->
       Eliom.Lib.Dom_reference.retain elt'
-        ~keep:(React.E.map (fun stop -> set 0.0 (stop, true)) update)
-  | None -> ()
+        ~keep:
+          (React.E.map
+             (Lib.after_react_step (fun stop ->
+                  (* Do not restart the move, for example if the event comes
+                     from the change of [stop_signal_before] *)
+                  if !target <> Some stop then set stop
+              )
+             )
+             update
+          )
+    )
+    update
 
 let%shared tongue
     ?(a = [])
@@ -385,6 +232,7 @@ let%shared tongue
       [`Px 70; `Percent 100; `Interval (`Percent 100, `Full_content)])
     ?(init : simple_stop = `Px 70)
     ?handle
+    ?(transition_duration = 0.4)
     ?update
     content =
   let a = (a :> Html_types.div_attrib attrib list) in
@@ -414,7 +262,7 @@ let%shared tongue
     [%client
       ( Lwt.async (fun () ->
             let* () = Nodeready.nodeready (To_dom.of_element ~%elt) in
-            bind ~%side ~%stops ~%init ~%handle
+            bind ~%side ~%stops ~%init ~%handle ~%transition_duration
               ~%(update : simple_stop React.E.t Eliom.Client_value.t option)
               (snd ~%before_signal) (snd ~%after_signal) (snd ~%swipe_pos) ~%elt;
             Lwt.return_unit

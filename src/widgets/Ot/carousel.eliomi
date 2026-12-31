@@ -84,8 +84,8 @@ val make :
     [?update] is a react event you can use to command the carousel from outside.
     [?disabled] is always [false] by default. When [true], it is not possible
     to change carousel position.
-    [?transition_duration] allows to adjust the
-    transition duration (which is currently constant). Default is 0.6s.
+    [?transition_duration] is the maximum duration of the transition, in
+    seconds. Default is 0.6. It is shorter after a fast swipe.
     [?inertia] makes it possible to reduce (or increase) inertia.
     Default is [1.0]. No inertia is [0.0].
     Set [?swipeable] to [false] if you want to disable swiping.

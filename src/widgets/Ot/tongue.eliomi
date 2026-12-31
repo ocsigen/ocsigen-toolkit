@@ -18,7 +18,7 @@ type tongue =
   }
 (** Signals contain the current
     position of the tongue, as a [simple_stop] or as [int].
-    Before (resp. after) signals are triggered before (resp. after) transition.
+    Before (resp. after) signals are triggered before (resp. after) the move.
     After signals only get the stop of the last move, when it ends: they are not
     updated for a move replaced by another one or interrupted by a swipe.
     [swipe_pos] represents the position during the swipe of the user *)
@@ -29,6 +29,7 @@ val tongue :
   -> ?stops:stop list
   -> ?init:simple_stop
   -> ?handle:Html_types.div_content Eliom.Content.Html.elt
+  -> ?transition_duration:float
   -> ?update:simple_stop React.event Eliom.Client_value.t
   -> [< Html_types.div_content_fun] Eliom.Content.Html.elt list
   -> tongue
@@ -60,6 +61,10 @@ val tongue :
    (usually an element of the content).
    It must be a D element.
    By default, it is the whole tongue.
+
+   [?transition_duration] is the maximum duration of the move to a stop, in
+   seconds (0.4 by default). A move inside an interval can be longer: it depends
+   on the speed of the finger.
 
    [?update] is a react event you can use to command the tongue position
    from outside.

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Browser tests of Ocsigen Toolkit</title>
+    <link rel="stylesheet" href="css/ot_carousel.css">
+    <link rel="stylesheet" href="css/ot_drawer.css">
+    <link rel="stylesheet" href="css/ot_tongue.css">
+    <link rel="stylesheet" href="css/ot_pull_to_refresh.css">
+    <style>
+      body { margin: 0; }
+      .ot-carousel { width: 300px; height: 150px; }
+    </style>
+    <!-- For Eliom, because no server sends this page. To remove when Eliom has
+         the standalone mode (ocsigen/eliom#1023). -->
+    <script>
+      var __eliom_server = location.origin;
+      var __eliom_app_name = "test";
+    </script>
+    <script src="main.js" defer></script>
+  </head>
+  <body></body>
+</html>

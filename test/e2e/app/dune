@@ -1,0 +1,21 @@
+; The page of the browser tests: client-side only, no server. Not built by
+; default: see ../playwright.config.js
+
+(executable
+ (name main)
+ (modes js wasm)
+ (preprocess
+  (pps js_of_ocaml-ppx))
+ (libraries ocsigen-toolkit.client))
+
+(alias
+ (name default)
+ (deps))
+
+(alias
+ (name js)
+ (deps index.html main.bc.js))
+
+(alias
+ (name wasm)
+ (deps index.html main.bc.wasm.js))
