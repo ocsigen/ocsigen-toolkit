@@ -133,7 +133,8 @@ let%client timing ~duration ~velocity start =
    keyframe, the browser takes this position from the style: it can come from a
    class. But WebKit then takes the shortest way for a rotation, and forgets the
    turns of a wheel. So the position is in the keyframes if it is in the inline
-   style. *)
+   style. Chromium and Firefox give it back with 6 significant digits: the
+   difference is only visible for a very long element. *)
 let%client keyframes t from =
   let from = Js.string from in
   let resting = t.elt##.style##.transform in
@@ -141,6 +142,7 @@ let%client keyframes t from =
     val transform =
       Js.array (if resting##.length = 0 then [|from|] else [|from; resting|])
 
+    (* Of the first keyframe: alone, it would be the last one *)
     val offset = Js.float 0.
   end
 

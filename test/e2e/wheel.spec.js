@@ -171,8 +171,8 @@ test("the last face is not visible before the first one during an overswipe", as
 test.describe("fewer faces than elements", () => {
   test.beforeEach(({ page }) => open(page, "wheel-faces"));
 
-  // Clicks on [id], and returns the elements visible at the front of the wheel in
-  // each frame until the end of the move
+  // Clicks on [id], and returns the elements visible at the front of the wheel
+  // before the move, every 16 ms of the animation, and after it
   const fronts = (page, id) =>
     page.evaluate(async (id) => {
       const wheel = document.querySelector(".ot-car2");
@@ -193,8 +193,8 @@ test.describe("fewer faces than elements", () => {
       // The event starts the move a bit later. Wait for it before the first frame:
       // then the wheel is up to date when [front] is called.
       while (!moving()) await new Promise((resolve) => setTimeout(resolve, 0));
-      // The time of the animation does not depend on the clock: WebKit computes the
-      // style a bit later than the widget, and the wheel turns fast
+      // The test sets the time of the animation itself: WebKit computes the style a
+      // bit later than the widget, and the wheel turns fast
       const [animation] = wheel.getAnimations();
       const { endTime } = animation.effect.getComputedTiming();
       animation.pause();
@@ -221,7 +221,7 @@ test.describe("fewer faces than elements", () => {
       const numbers = found.flat();
       expect(numbers[0]).toBe(start);
       expect(numbers.at(-1)).toBe(end);
-      // In order
+      // In order: a wheel that turns the wrong way also has one element at a time
       const sorted = numbers.toSorted((a, b) => (start < end ? a - b : b - a));
       expect(numbers).toEqual(sorted);
     });
