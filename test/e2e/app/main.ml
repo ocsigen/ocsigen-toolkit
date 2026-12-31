@@ -590,6 +590,22 @@ let color_picker_page () =
   ; button "black" (fun () -> set (0, 0., 0.))
   ]
 
+let form_page () =
+  let number id (widget, value) =
+    let text = function Ok n -> string_of_int n | Error () -> "error" in
+    F.div ~a:[F.a_id id] [widget; show (id ^ "-value") (React.S.map text value)]
+  in
+  let search, (raw, debounced, set) = Ot.Form.debounced_input ~delay:1. () in
+  let box, _ = Ot.Form.checkbox [F.txt "I agree"] in
+  [ number "bounds" (Ot.Form.int_input ~min:1 ~max:10 5)
+  ; number "no-bound" (Ot.Form.int_input 5)
+  ; F.div ~a:[F.a_id "search"] [search]
+  ; show "raw" raw
+  ; show "debounced" debounced
+  ; button "set" (fun () -> set "from the program")
+  ; box
+  ]
+
 (* Buttons that open popups. "answers" shows the answers of the prompts. It is at
    the end: above the screen, a new line would move the scroll position. *)
 let popup_page () =
@@ -1164,6 +1180,7 @@ let show_page () =
     | "#tip" -> tip_page ()
     | "#range" -> range_page ()
     | "#color-picker" -> color_picker_page ()
+    | "#form" -> form_page ()
     | "#popup" -> popup_page ()
     | "#tongue" -> tongue_page ()
     | "#tongue-top" -> tongue_page ~side:`Top ()

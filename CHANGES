@@ -159,6 +159,8 @@
   was raised.
 * Ot.Color_picker: the current color always has a mark, on the nearest cell. The
   initial color often had none.
+* Ot.Form.int_input, Ot.Form.optional_int_input: without ~max, they can be created
+  on the server. The client could not read max_int.
 
 ===== 5.0.0 (2026-11-26) =====
 * Module namespace modernization

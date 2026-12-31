@@ -772,7 +772,7 @@ let%shared int_step_button
         | Ok (Some v) ->
             if ~%step < 0
             then if ~%optional then v < ~%min_value else v <= ~%min_value
-            else v >= ~%max_value]
+            else v >= Option.value ~default:max_int ~%max_value]
       value
   in
   let execute_step =
@@ -796,6 +796,7 @@ let%shared int_step_button
     ~disabled
     [F.txt (if step < 0 then "\xe2\x88\x92" else "+")]
 
+(* [max] is an option: [max_int] of the server is too large for the client *)
 let%shared make_int_input ~min ~max ~size ~optional initial_value =
   let input_r =
     let initial_value =
@@ -831,11 +832,10 @@ let%shared make_int_input ~min ~max ~size ~optional initial_value =
   ( F.div ~a:[F.a_class ["ot-form-int-input"]] [less_button; input; more_button]
   , value )
 
-let%shared optional_int_input
-    ?(min = 0) ?(max = max_int) ?(size = 2) initial_value =
+let%shared optional_int_input ?(min = 0) ?max ?(size = 2) initial_value =
   make_int_input ~min ~max ~size ~optional:true initial_value
 
-let%shared int_input ?(min = 0) ?(max = max_int) ?(size = 2) initial_value =
+let%shared int_input ?(min = 0) ?max ?(size = 2) initial_value =
   let buttons, value =
     make_int_input ~min ~max ~size ~optional:false (Some initial_value)
   in
