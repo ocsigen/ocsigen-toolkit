@@ -189,15 +189,23 @@ test.describe("fewer faces than elements", () => {
       };
       const moving = () => wheel.classList.contains("ot-swiping");
       const found = [front()];
-      const next = async () => {
-        await frame();
-        found.push(front());
-      };
       document.getElementById(id).click();
       // The event starts the move a bit later. Wait for it before the first frame:
       // then the wheel is up to date when [front] is called.
       while (!moving()) await new Promise((resolve) => setTimeout(resolve, 0));
-      while (moving()) await next();
+      // The time of the animation does not depend on the clock: WebKit computes the
+      // style a bit later than the widget, and the wheel turns fast
+      const [animation] = wheel.getAnimations();
+      const { endTime } = animation.effect.getComputedTiming();
+      animation.pause();
+      for (let time = 0; time < endTime; time += 16) {
+        animation.currentTime = time;
+        await frame();
+        found.push(front());
+      }
+      animation.finish();
+      while (moving()) await frame();
+      found.push(front());
       return found;
     }, id);
 
