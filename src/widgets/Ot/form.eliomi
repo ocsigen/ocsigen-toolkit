@@ -89,8 +89,8 @@ open%shared Eliom.Content.Html
 
     Some of the inputs of the module, with their current value on the right. The
     signal of the last one waits until the user stops typing: use it for example
-    to search on a server. The limits of the first one, [~min] and [~max], are
-    only for its two buttons: check the number that the user types.
+    to search on a server. The value of the first one is an error if the number is
+    not between [~min] and [~max].
 
     {%html:<!--wodoc:iframe src="../../../demo/index.html#form-inputs" title="Live demo of the inputs of Ot.Form" width=375 height=242 loading=lazy-->%}
 
@@ -378,7 +378,7 @@ val%shared optional_int_input :
   -> int option
   -> [> `Div] elt * (int option, unit) result Eliom.Shared.React.S.t
 (** An integer input with +/- buttons that can be empty (None).
-    Displays ["-"] when empty. *)
+    Displays ["-"] when empty. The bounds are the ones of {!int_input}. *)
 
 val%shared int_input :
      ?min:int
@@ -386,7 +386,9 @@ val%shared int_input :
   -> ?size:int
   -> int
   -> [> `Div] elt * (int, unit) result Eliom.Shared.React.S.t
-(** An integer input with +/- buttons. Always contains a value. *)
+(** An integer input with +/- buttons. The value is [Error ()] if the text is not
+    an integer between [min] (default: 0) and [max] (default: no limit). On the
+    server, [min_int] and [max_int] are too large for the client. *)
 
 (** {3 Password input} *)
 

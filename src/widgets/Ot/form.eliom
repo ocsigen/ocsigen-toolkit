@@ -761,6 +761,15 @@ let%shared validate_as_int value =
     | None -> Error ()
     | Some value -> Ok (Some value)
 
+let%shared validate_between ~min ~max value =
+  match validate_as_int value with
+  | Ok (Some value)
+    when value < min || Option.fold ~none:false ~some:(( > ) value) max ->
+      Error ()
+  | result -> result
+
+(* [value] is the number that the user typed, even if it is out of the bounds: the
+   buttons bring it back. *)
 let%shared int_step_button
     ~min_value ~max_value ~value ~set_value ~input_elt ~optional step =
   let disabled =
@@ -786,7 +795,9 @@ let%shared int_step_button
         let s =
           if ~%step < 0 && value = ~%min_value && ~%optional
           then none_input_value
-          else string_of_int @@ ( + ) ~%step @@ value
+          else
+            let value = max ~%min_value (value + ~%step) in
+            string_of_int (Option.fold ~none:value ~some:(min value) ~%max_value)
         in
         ~%set_value s;
         (To_dom.of_input ~%input_elt)##.value := Js.string s]
@@ -806,25 +817,30 @@ let%shared make_int_input ~min ~max ~size ~optional initial_value =
     in
     Eliom.Shared.React.S.create initial_value
   in
-  let input, value =
-    let input, (value, _) =
-      reactive_input
-        ~validate:[%client fun x -> Result.is_ok (validate_as_int x)]
-        ~input_r
-        ~a:
-          [ a_input_type `Text
-          ; a_inputmode `Numeric
-          ; a_size size
-          ; a_onfocus [%client select_input_value]
-          ; a_class ["ot-form-input"]
-          ]
-        ()
-    in
-    input, Eliom.Shared.React.S.map [%shared validate_as_int] value
+  let input, (text, _) =
+    reactive_input
+      ~validate:
+        [%client
+          fun x -> Result.is_ok (validate_between ~min:~%min ~max:~%max x)]
+      ~input_r
+      ~a:
+        [ a_input_type `Text
+        ; a_inputmode `Numeric
+        ; a_size size
+        ; a_onfocus [%client select_input_value]
+        ; a_class ["ot-form-input"]
+        ]
+      ()
+  in
+  let typed = Eliom.Shared.React.S.map [%shared validate_as_int] text
+  and value =
+    Eliom.Shared.React.S.map
+      [%shared validate_between ~min:~%min ~max:~%max]
+      text
   in
   let less_button, more_button =
     let step_button =
-      int_step_button ~min_value:min ~max_value:max ~value
+      int_step_button ~min_value:min ~max_value:max ~value:typed
         ~set_value:(snd input_r) ~input_elt:input ~optional
     in
     step_button (-1), step_button 1

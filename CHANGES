@@ -161,6 +161,9 @@
   initial color often had none.
 * Ot.Form.int_input, Ot.Form.optional_int_input: without ~max, they can be created
   on the server. The client could not read max_int.
+* Ot.Form.int_input, Ot.Form.optional_int_input: min and max also apply to what
+  the user types. Out of these bounds, the value is an error. The default value
+  of min is 0: give ~min to accept negative numbers.
 
 ===== 5.0.0 (2026-11-26) =====
 * Module namespace modernization
