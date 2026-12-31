@@ -21,6 +21,7 @@ let demos : (string * string * (unit -> Html_types.div_content elt list)) list =
   ; "form-signup", "Ot.Form: sign-up", Form_signup.demo
   ; "form-inputs", "Ot.Form: inputs", Form_inputs.demo
   ; "icons", "Ot.Icons", Icons.demo
+  ; "infinite-scroll", "Ot.Infinite_scroll", Infinite_scroll.demo
   ; "picture-uploader", "Ot.Picture_uploader", Picture_uploader.demo
   ; "popup", "Ot.Popup", Popup.demo
   ; "pulltorefresh", "Ot.Pulltorefresh", Finger.of_mouse Pulltorefresh.demo
