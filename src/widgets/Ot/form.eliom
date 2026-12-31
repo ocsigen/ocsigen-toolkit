@@ -627,20 +627,26 @@ let%shared debounced_input ?(a = []) ?(delay = 0.3) ?value ?validate () =
   let input, (raw_signal, set) = reactive_input ~a ?value ?validate () in
   let init = match value with Some v -> v | None -> "" in
   let debounced, set_debounced = Eliom.Shared.React.S.create init in
+  let pending = [%client (ref Lwt.return_unit : unit Lwt.t ref)] in
   let (_ : unit Eliom.Client_value.t) =
     [%client
-      let pending = ref Lwt.return_unit in
       let el = To_dom.of_input ~%input in
       Lwt.async (fun () ->
           Lwt_js_events.inputs el (fun _ _ ->
-              Lwt.cancel !pending;
-              (pending :=
+              Lwt.cancel !(~%pending);
+              (~%pending :=
                  let* () = Lwt_js.sleep ~%delay in
                  ~%set_debounced (Js.to_string el##.value);
                  Lwt.return_unit
               );
               Lwt.return_unit
           )
+      )]
+  in
+  let set =
+    [%client
+      ( fun value -> Lwt.cancel !(~%pending); ~%set value; ~%set_debounced value
+        : string -> unit
       )]
   in
   input, (raw_signal, debounced, set)
@@ -761,6 +767,15 @@ let%shared validate_as_int value =
     | None -> Error ()
     | Some value -> Ok (Some value)
 
+let%shared validate_between ~min ~max value =
+  match validate_as_int value with
+  | Ok (Some value)
+    when value < min || Option.fold ~none:false ~some:(( > ) value) max ->
+      Error ()
+  | result -> result
+
+(* [value] is the number that the user typed, even if it is out of the bounds: the
+   buttons bring it back. *)
 let%shared int_step_button
     ~min_value ~max_value ~value ~set_value ~input_elt ~optional step =
   let disabled =
@@ -772,7 +787,7 @@ let%shared int_step_button
         | Ok (Some v) ->
             if ~%step < 0
             then if ~%optional then v < ~%min_value else v <= ~%min_value
-            else v >= ~%max_value]
+            else v >= Option.value ~default:max_int ~%max_value]
       value
   in
   let execute_step =
@@ -786,7 +801,9 @@ let%shared int_step_button
         let s =
           if ~%step < 0 && value = ~%min_value && ~%optional
           then none_input_value
-          else string_of_int @@ ( + ) ~%step @@ value
+          else
+            let value = max ~%min_value (value + ~%step) in
+            string_of_int (Option.fold ~none:value ~some:(min value) ~%max_value)
         in
         ~%set_value s;
         (To_dom.of_input ~%input_elt)##.value := Js.string s]
@@ -796,6 +813,7 @@ let%shared int_step_button
     ~disabled
     [F.txt (if step < 0 then "\xe2\x88\x92" else "+")]
 
+(* [max] is an option: [max_int] of the server is too large for the client *)
 let%shared make_int_input ~min ~max ~size ~optional initial_value =
   let input_r =
     let initial_value =
@@ -805,25 +823,30 @@ let%shared make_int_input ~min ~max ~size ~optional initial_value =
     in
     Eliom.Shared.React.S.create initial_value
   in
-  let input, value =
-    let input, (value, _) =
-      reactive_input
-        ~validate:[%client fun x -> Result.is_ok (validate_as_int x)]
-        ~input_r
-        ~a:
-          [ a_input_type `Text
-          ; a_inputmode `Numeric
-          ; a_size size
-          ; a_onfocus [%client select_input_value]
-          ; a_class ["ot-form-input"]
-          ]
-        ()
-    in
-    input, Eliom.Shared.React.S.map [%shared validate_as_int] value
+  let input, (text, _) =
+    reactive_input
+      ~validate:
+        [%client
+          fun x -> Result.is_ok (validate_between ~min:~%min ~max:~%max x)]
+      ~input_r
+      ~a:
+        [ a_input_type `Text
+        ; a_inputmode `Numeric
+        ; a_size size
+        ; a_onfocus [%client select_input_value]
+        ; a_class ["ot-form-input"]
+        ]
+      ()
+  in
+  let typed = Eliom.Shared.React.S.map [%shared validate_as_int] text
+  and value =
+    Eliom.Shared.React.S.map
+      [%shared validate_between ~min:~%min ~max:~%max]
+      text
   in
   let less_button, more_button =
     let step_button =
-      int_step_button ~min_value:min ~max_value:max ~value
+      int_step_button ~min_value:min ~max_value:max ~value:typed
         ~set_value:(snd input_r) ~input_elt:input ~optional
     in
     step_button (-1), step_button 1
@@ -831,11 +854,10 @@ let%shared make_int_input ~min ~max ~size ~optional initial_value =
   ( F.div ~a:[F.a_class ["ot-form-int-input"]] [less_button; input; more_button]
   , value )
 
-let%shared optional_int_input
-    ?(min = 0) ?(max = max_int) ?(size = 2) initial_value =
+let%shared optional_int_input ?(min = 0) ?max ?(size = 2) initial_value =
   make_int_input ~min ~max ~size ~optional:true initial_value
 
-let%shared int_input ?(min = 0) ?(max = max_int) ?(size = 2) initial_value =
+let%shared int_input ?(min = 0) ?max ?(size = 2) initial_value =
   let buttons, value =
     make_int_input ~min ~max ~size ~optional:false (Some initial_value)
   in

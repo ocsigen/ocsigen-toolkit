@@ -547,6 +547,65 @@ let drawer_page ?transition_duration ?opened ?wrap_close position =
       ]
   ]
 
+(* The menu does not reach the bottom of the page *)
+let buttons_page () =
+  [ Ot.Buttons.dropdown
+      ~a:[F.a_id "dropdown"]
+      ~menu:[F.p [F.txt "Menu"]]
+      [F.txt "Open the menu"]
+  ]
+
+(* One button for each side of the tip *)
+let tip_page () =
+  let tip id side =
+    let show ev =
+      Js.Opt.iter ev##.currentTarget (fun origin ->
+          ignore
+            (Ot.Tip.display ~side ~origin
+               ~content:(fun _ -> [F.div [F.txt "A short text"]])
+               ()
+            )
+      )
+    in
+    F.button ~a:[F.a_id id; F.a_onclick show] [F.txt "?"]
+  in
+  [ F.div
+      ~a:[F.a_style "padding: 100px 180px"]
+      [tip "left" `Left; tip "right" `Right; tip "center" `Center]
+  ]
+
+let range_page () =
+  let range, value = Ot.Range.make ~f:(Printf.sprintf "item %d") ~lb:3 6 in
+  [range; show_int "value" value]
+
+let color_picker_page () =
+  let update, set = React.E.create () in
+  let picker, color = Ot.Color_picker.make ~hsv:(210, 0.8, 0.8) ~update () in
+  let text (hue, saturation, value) =
+    Printf.sprintf "%d %.2f %.2f" hue saturation value
+  in
+  [ picker
+  ; show "color" (React.S.map text color)
+  ; button "red" (fun () -> set (359, 1., 1.))
+  ; button "black" (fun () -> set (0, 0., 0.))
+  ]
+
+let form_page () =
+  let number id (widget, value) =
+    let text = function Ok n -> string_of_int n | Error () -> "error" in
+    F.div ~a:[F.a_id id] [widget; show (id ^ "-value") (React.S.map text value)]
+  in
+  let search, (raw, debounced, set) = Ot.Form.debounced_input ~delay:1. () in
+  let box, _ = Ot.Form.checkbox [F.txt "I agree"] in
+  [ number "bounds" (Ot.Form.int_input ~min:1 ~max:10 5)
+  ; number "no-bound" (Ot.Form.int_input 5)
+  ; F.div ~a:[F.a_id "search"] [search]
+  ; show "raw" raw
+  ; show "debounced" debounced
+  ; button "set" (fun () -> set "from the program")
+  ; box
+  ]
+
 (* Buttons that open popups. "answers" shows the answers of the prompts. It is at
    the end: above the screen, a new line would move the scroll position. *)
 let popup_page () =
@@ -1117,6 +1176,11 @@ let show_page () =
     | "#drawer-opened" -> drawer_page ~opened:true `Left
     | "#drawer-locked" -> drawer_page ~wrap_close:(fun _ -> ignore) `Left
     | "#drawer-slow" -> drawer_page ~transition_duration:2. `Left
+    | "#buttons" -> buttons_page ()
+    | "#tip" -> tip_page ()
+    | "#range" -> range_page ()
+    | "#color-picker" -> color_picker_page ()
+    | "#form" -> form_page ()
     | "#popup" -> popup_page ()
     | "#tongue" -> tongue_page ()
     | "#tongue-top" -> tongue_page ~side:`Top ()

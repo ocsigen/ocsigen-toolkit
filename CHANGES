@@ -148,6 +148,24 @@
 * Ot.Nodeready: with the next version of Eliom, nodeready returns right away if
   its page is already dead (the user has left it, for example). Before, it never
   returned.
+* Ot.Buttons.dropdown: one touch outside closes the menu. It needed two.
+* Ot.Tip: with ot-tip-left and ot-tip-right, ot-tip-src was at the wrong side of
+  the tip, far from the element. The default class, ot-tip-container, has the
+  same style as ot-tip-menu: the tip was not next to the element.
+* Ot.Pulltorefresh: the default space above the content was 30px too high, and
+  its bottom was visible, without box-sizing: border-box in your style sheet.
+  If you change its height and its margin-top, the height includes the padding.
+* Ot.Range: with ~f and ~lb, the text was not the one of the value, or an exception
+  was raised.
+* Ot.Color_picker: the current color always has a mark, on the nearest cell. The
+  initial color often had none.
+* Ot.Form.int_input, Ot.Form.optional_int_input: without ~max, they can be created
+  on the server. The client could not read max_int.
+* Ot.Form.int_input, Ot.Form.optional_int_input: min and max also apply to what
+  the user types. Out of these bounds, the value is an error. The default value
+  of min is 0: give ~min to accept negative numbers.
+* Ot.Form.debounced_input: the setter also changes the debounced signal.
+* Ot.Form.checkbox: the focus is visible.
 
 ===== 5.0.0 (2026-11-26) =====
 * Module namespace modernization

@@ -2,8 +2,10 @@
 
 .ot-tip-bottom > .ot-tip-src { top: 100% ; }
 .ot-tip-top > .ot-tip-src { bottom: 100% ; }
-.ot-tip-left > .ot-tip-src { left: 0 ; }
-.ot-tip-right > .ot-tip-src { right: 0 ; }
+/* With ot-tip-left, the tip goes from the element to the left: the element is
+   at its right side */
+.ot-tip-left > .ot-tip-src { right: 0 ; }
+.ot-tip-right > .ot-tip-src { left: 0 ; }
 .ot-tip-center > .ot-tip-src { left: auto ; right: calc(50% - 14px) ; }
 .ot-tip-src { position: absolute ; }
 
@@ -15,6 +17,8 @@
     right: 0 ;
 }
 
+/* The default class of the tip, and the one to add to yours */
+.ot-tip-container,
 .ot-tip-menu {
     position: absolute ;
     min-width: max-content ;
