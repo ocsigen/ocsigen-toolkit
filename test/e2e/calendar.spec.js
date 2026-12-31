@@ -166,22 +166,32 @@ test("the days that do not exist in October 1582", async ({ page }) => {
 test("the calendar fits in its container", async ({ page }) => {
   for (const name of ["calendar", "calendar-french"]) {
     await open(page, name);
-    // The labels of the second one need more room
-    for (const width of name === "calendar" ? [400, 280] : [400]) {
+    for (const width of [400, 280]) {
       await page.evaluate((w) => (document.body.style.width = `${w}px`), width);
       const table = await page.locator(".ot-c-table").boundingBox();
       expect(table.width).toBe(Math.min(width, 320));
       // From left to right, without any overlap. 12px of padding, 1px of border.
-      let right = table.x + 13;
+      // The last two buttons are on a second line if there is not enough room.
+      const left = table.x + 13;
+      let line = (await button(page, "prev-year").boundingBox()).y;
+      let right = left;
+      let lines = 1;
       for (const element of [
         button(page, "prev-year"), button(page, "prev"), month(page),
         year(page), button(page, "next"), button(page, "next-year"),
       ]) {
-        const { x, width } = await element.boundingBox();
+        const { x, y, width, height } = await element.boundingBox();
+        if (y >= line + height) {
+          line = y;
+          right = left;
+          lines++;
+        }
         expect(x).toBeGreaterThanOrEqual(right - 0.5);
         right = x + width;
+        expect(right).toBeLessThanOrEqual(table.x + table.width - 12.5);
       }
-      expect(right).toBeLessThanOrEqual(table.x + table.width - 12.5);
+      expect(lines).toBe(name === "calendar-french" && width === 280 ? 2 : 1);
+      expect(right).toBeCloseTo(table.x + table.width - 13, 0);
       // The year is not cut: 34px around it
       const text = await year(page).evaluate((list) => {
         const context = document.createElement("canvas").getContext("2d");
@@ -191,6 +201,11 @@ test("the calendar fits in its container", async ({ page }) => {
       expect((await year(page).boundingBox()).width).toBeGreaterThanOrEqual(text + 34);
     }
   }
+  // The second line is on the other side in a right-to-left page
+  await page.evaluate(() => (document.documentElement.dir = "rtl"));
+  const table = await page.locator(".ot-c-table").boundingBox();
+  const { x } = await button(page, "next-year").boundingBox();
+  expect(x).toBeCloseTo(table.x + 13, 0);
 });
 
 test("names of the months and labels of the buttons", async ({ page }) => {
