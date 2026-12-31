@@ -155,6 +155,8 @@
 * Ot.Pulltorefresh: the default space above the content was 30px too high, and
   its bottom was visible, without box-sizing: border-box in your style sheet.
   If you change its height and its margin-top, the height includes the padding.
+* Ot.Range: with ~f and ~lb, the text was not the one of the value, or an exception
+  was raised.
 
 ===== 5.0.0 (2026-11-26) =====
 * Module namespace modernization

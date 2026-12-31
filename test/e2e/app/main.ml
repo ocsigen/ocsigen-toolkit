@@ -574,6 +574,10 @@ let tip_page () =
       [tip "left" `Left; tip "right" `Right; tip "center" `Center]
   ]
 
+let range_page () =
+  let range, value = Ot.Range.make ~f:(Printf.sprintf "item %d") ~lb:3 6 in
+  [range; show_int "value" value]
+
 (* Buttons that open popups. "answers" shows the answers of the prompts. It is at
    the end: above the screen, a new line would move the scroll position. *)
 let popup_page () =
@@ -1146,6 +1150,7 @@ let show_page () =
     | "#drawer-slow" -> drawer_page ~transition_duration:2. `Left
     | "#buttons" -> buttons_page ()
     | "#tip" -> tip_page ()
+    | "#range" -> range_page ()
     | "#popup" -> popup_page ()
     | "#tongue" -> tongue_page ()
     | "#tongue-top" -> tongue_page ~side:`Top ()

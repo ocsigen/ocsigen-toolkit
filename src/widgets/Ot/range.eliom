@@ -23,8 +23,9 @@
 open Eliom.Content.Html
 open Eliom.Shared.React.S.Infix
 
-let display_aux (_, _, a) v =
-  let v = match a with Some a -> a.(v) | None -> string_of_int v
+(* [a] contains the texts of the values, from [lb] to [ub - 1] *)
+let display_aux (lb, _, a) v =
+  let v = match a with Some a -> a.(v - lb) | None -> string_of_int v
   and a = [D.a_class ["ot-r-value"]] in
   D.div ~a [D.txt v]
 
