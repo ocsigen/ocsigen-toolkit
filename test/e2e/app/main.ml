@@ -15,6 +15,176 @@ let counter () =
 let button id f = F.button ~a:[F.a_id id; F.a_onclick (fun _ -> f ())] [F.txt id]
 let colours = ["tomato"; "gold"; "mediumseagreen"; "steelblue"]
 
+type city = {name : string; country : string}
+
+let display_city {name; country} = name ^ " " ^ country
+
+(* For "p", more cities than what the list displays without scrolling. Two cities
+   have the same name. *)
+let cities =
+  let country country = List.map (fun name -> {name; country}) in
+  country "FR" ["Paris"; "Pau"; "Perpignan"; "Poitiers"]
+  @ country "IT" ["Palermo"; "Parma"; "Perugia"; "Pescara"; "Pisa"]
+  @ country "PT" ["Peniche"; "Pombal"; "Porto"]
+  @ country "PL" ["Poznan"]
+  @ country "CZ" ["Pilsen"; "Prague"]
+  @ country "NO" ["Oslo"] @ country "ES" ["Valencia"] @ country "VE" ["Valencia"]
+
+let find_cities text =
+  let prefix = String.lowercase_ascii text in
+  List.filter
+    (fun {name; _} -> String.starts_with ~prefix (String.lowercase_ascii name))
+    cities
+
+(* A form that contains the widget returned by [make search]. If [manual], the
+   searches wait for the button "answer" or "fail", and the last one gets its
+   result first. *)
+let autocomplete_form ?(manual = false) ~find make =
+  let texts, set_texts = React.S.create [] in
+  let submitted, on_submit = counter () in
+  let waiting = ref [] in
+  let search text =
+    set_texts (React.S.value texts @ [text]);
+    if manual
+    then (
+      let result, resolver = Lwt.wait () in
+      waiting := (text, resolver) :: !waiting;
+      result
+    )
+    else Lwt.return (find text)
+  in
+  let resolve f () =
+    let searches = !waiting in
+    waiting := [];
+    List.iter f searches
+  in
+  let widget, state = make search in
+  F.Raw.form
+    ~a:[F.a_onsubmit (fun ev -> Dom.preventDefault ev; on_submit ())]
+    [widget; F.button ~a:[F.a_id "submit"] [F.txt "submit"]]
+  :: button "answer"
+       (resolve (fun (text, resolver) -> Lwt.wakeup resolver (find text)))
+  :: button "fail"
+       (resolve (fun (_, resolver) ->
+            Lwt.wakeup_exn resolver (Failure "On purpose")
+        )
+       )
+  :: show "searches" (React.S.map (String.concat ",") texts)
+  :: show_int "submitted" submitted
+  :: state
+
+let autocomplete_input ~readonly =
+  F.a_id "input" :: (if readonly then [F.a_readonly ()] else [])
+
+let autocomplete_page
+    ?(delay = 0.)
+    ?min_length
+    ?of_string
+    ?value
+    ?(readonly = false)
+    ?(on_change = ignore)
+    ?manual
+    () =
+  autocomplete_form ?manual ~find:find_cities (fun search ->
+      let widget, _, (value, set) =
+        Ot.Autocomplete.make
+          ~a_inp:(autocomplete_input ~readonly)
+          ~delay ?min_length ?of_string
+          ~render:(fun {name; country} ->
+            [F.txt (name ^ " "); F.b [F.txt country]]
+          )
+          ?value
+          ~to_string:(fun {name; _} -> name)
+          search
+      in
+      let dom = To_dom.of_element widget in
+      Eliom.Lib.Dom_reference.retain dom
+        ~keep:(React.E.map (fun _ -> on_change ()) (React.S.changes value));
+      let outside, on_outside = counter () in
+      Lwt.async (fun () ->
+          Lwt.map (fun _ -> on_outside ()) (Ot.Lib.click_outside dom)
+      );
+      ( widget
+      , [ show "value"
+            (React.S.map (Option.fold ~none:"none" ~some:display_city) value)
+        ; show_int "outside" outside
+        ; button "set" (fun () -> set (Some {name = "London"; country = "GB"}))
+        ; button "clear" (fun () -> set None)
+        ] )
+  )
+
+(* Values that cannot be compared with [=] *)
+let autocomplete_functions_page () =
+  let find _ = ["one\nline", succ; "two\nlines", pred] in
+  autocomplete_form ~find (fun search ->
+      let widget, _, (value, _) =
+        Ot.Autocomplete.make
+          ~a_inp:(autocomplete_input ~readonly:false)
+          ~delay:0.
+          ~equal:(fun (x, _) (y, _) -> x = y)
+          ~to_string:fst search
+      in
+      let result = function
+        | None -> "none"
+        | Some (_, f) -> string_of_int (f 1)
+      in
+      widget, [show "value" (React.S.map result value)]
+  )
+
+let autocomplete_popup_page () =
+  let open_popup () =
+    Lwt.async (fun () ->
+        Lwt.map ignore
+          (Ot.Popup.popup ~close_on_escape:true (fun _ ->
+               Lwt.return (F.div (autocomplete_page ~manual:true ()))
+           )
+          )
+    )
+  in
+  [button "open" open_popup]
+
+let autocomplete_multiple_page
+    ?min_length
+    ?max
+    ?equal
+    ?of_string
+    ?remove_label
+    ?(value = [])
+    ?(readonly = false)
+    ?manual
+    () =
+  autocomplete_form ?manual ~find:find_cities (fun search ->
+      let widget, _, (values, set) =
+        Ot.Autocomplete.make_multiple
+          ~a:[F.a_id "widget"]
+          ~a_inp:(autocomplete_input ~readonly)
+          ~delay:0. ?min_length ?max ?equal ?of_string ?remove_label
+          ~value:(List.filter (fun {name; _} -> List.mem name value) cities)
+          ~to_string:(fun {name; _} -> name)
+          search
+      in
+      let names l = String.concat "," (List.map (fun {name; _} -> name) l) in
+      let set_button n =
+        button (Printf.sprintf "set%d" n) (fun () ->
+            set (List.filteri (fun i _ -> i < n) cities)
+        )
+      in
+      ( widget
+      , show "value" (React.S.map names values) :: List.map set_button [1; 2; 3]
+      )
+  )
+
+(* Accepts the e-mail addresses, and raises an exception for "pa" *)
+let email name =
+  if name = "pa"
+  then failwith "On purpose"
+  else if String.contains name '@'
+  then Some {name; country = "-"}
+  else None
+
+let any_city name = Some {name; country = "-"}
+let focus_submit () = (Dom_html.getElementById "submit")##focus
+
 let page ?(content = []) i colour =
   F.div
     ~a:
@@ -302,6 +472,35 @@ let pull_page ?(fail = false) () =
 let show_page () =
   let content =
     match Js.to_string Dom_html.window##.location##.hash with
+    | "#autocomplete" -> autocomplete_page ()
+    | "#autocomplete-value" ->
+        autocomplete_page ~value:{name = "Paris"; country = "FR"} ()
+    | "#autocomplete-delay" -> autocomplete_page ~delay:1. ()
+    | "#autocomplete-long-delay" -> autocomplete_page ~delay:3600. ()
+    | "#autocomplete-manual" -> autocomplete_page ~manual:true ()
+    | "#autocomplete-email" -> autocomplete_page ~of_string:email ()
+    | "#autocomplete-focus" ->
+        autocomplete_page ~of_string:any_city ~on_change:focus_submit ()
+    | "#autocomplete-min0" -> autocomplete_page ~min_length:0 ()
+    | "#autocomplete-min3" -> autocomplete_page ~min_length:3 ()
+    | "#autocomplete-readonly" ->
+        autocomplete_page ~min_length:0 ~readonly:true ()
+    | "#autocomplete-functions" -> autocomplete_functions_page ()
+    | "#autocomplete-popup" -> autocomplete_popup_page ()
+    | "#multiple" -> autocomplete_multiple_page ()
+    | "#multiple-max" ->
+        autocomplete_multiple_page ~max:3 ~remove_label:"Enlever"
+          ~value:["Paris"; "Oslo"] ()
+    | "#multiple-min0" -> autocomplete_multiple_page ~max:2 ~min_length:0 ()
+    | "#multiple-manual" -> autocomplete_multiple_page ~manual:true ()
+    | "#multiple-any" ->
+        autocomplete_multiple_page ~max:3 ~of_string:any_city
+          ~value:["Paris"; "Oslo"] ()
+    | "#multiple-readonly" ->
+        autocomplete_multiple_page ~max:2 ~readonly:true
+          ~value:["Paris"; "Oslo"] ()
+    | "#multiple-equal" ->
+        autocomplete_multiple_page ~equal:(fun x y -> x.name = y.name) ()
     | "#carousel" -> carousel_page ()
     | "#vertical" -> carousel_page ~vertical:true ()
     | "#early" -> early_page ()
