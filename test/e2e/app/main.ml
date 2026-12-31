@@ -13,6 +13,28 @@ let counter () =
   count, fun () -> set (React.S.value count + 1)
 
 let button id f = F.button ~a:[F.a_id id; F.a_onclick (fun _ -> f ())] [F.txt id]
+
+(* A function [wait], whose calls end with the button "answer" or "fail". The last
+   call ends first. *)
+let calls_ended_by_buttons () =
+  let waiting = ref [] in
+  let wait () =
+    let result, resolver = Lwt.wait () in
+    waiting := resolver :: !waiting;
+    result
+  in
+  let resolve f () =
+    let resolvers = !waiting in
+    waiting := [];
+    List.iter f resolvers
+  in
+  ( wait
+  , [ button "answer" (resolve (fun resolver -> Lwt.wakeup resolver ()))
+    ; button "fail"
+        (resolve (fun resolver -> Lwt.wakeup_exn resolver (Failure "On purpose"))
+        )
+    ] )
+
 let colours = ["tomato"; "gold"; "mediumseagreen"; "steelblue"]
 
 type city = {name : string; country : string}
@@ -42,36 +64,19 @@ let find_cities text =
 let autocomplete_form ?(manual = false) ~find make =
   let texts, set_texts = React.S.create [] in
   let submitted, on_submit = counter () in
-  let waiting = ref [] in
+  let wait, buttons = calls_ended_by_buttons () in
   let search text =
     set_texts (React.S.value texts @ [text]);
-    if manual
-    then (
-      let result, resolver = Lwt.wait () in
-      waiting := (text, resolver) :: !waiting;
-      result
-    )
-    else Lwt.return (find text)
-  in
-  let resolve f () =
-    let searches = !waiting in
-    waiting := [];
-    List.iter f searches
+    Lwt.map (fun () -> find text) (if manual then wait () else Lwt.return_unit)
   in
   let widget, state = make search in
   F.Raw.form
     ~a:[F.a_onsubmit (fun ev -> Dom.preventDefault ev; on_submit ())]
     [widget; F.button ~a:[F.a_id "submit"] [F.txt "submit"]]
-  :: button "answer"
-       (resolve (fun (text, resolver) -> Lwt.wakeup resolver (find text)))
-  :: button "fail"
-       (resolve (fun (_, resolver) ->
-            Lwt.wakeup_exn resolver (Failure "On purpose")
-        )
-       )
-  :: show "searches" (React.S.map (String.concat ",") texts)
-  :: show_int "submitted" submitted
-  :: state
+  :: buttons
+  @ show "searches" (React.S.map (String.concat ",") texts)
+    :: show_int "submitted" submitted
+    :: state
 
 let autocomplete_input ~readonly =
   F.a_id "input" :: (if readonly then [F.a_readonly ()] else [])
