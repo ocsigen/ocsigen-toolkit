@@ -7,7 +7,11 @@ open Eliom.Content.Html
 
 (* The fragment, the title and the content of each demo *)
 let demos : (string * string * (unit -> Html_types.div_content elt list)) list =
-  [ "buttons", "Ot.Buttons", Buttons.demo
+  [ "autocomplete", "Ot.Autocomplete", Autocomplete.demo
+  ; ( "autocomplete-multiple"
+    , "Ot.Autocomplete: several values"
+    , Autocomplete_multiple.demo )
+  ; "buttons", "Ot.Buttons", Buttons.demo
   ; "calendar", "Ot.Calendar", Calendar.demo
   ; "carousel", "Ot.Carousel", Carousel.demo
   ; "carousel-tabs", "Ot.Carousel: tabs", Carousel_tabs.demo
