@@ -1127,6 +1127,8 @@ If `swipe` is true (default), the user can swipe to close the drawer. A short sw
 
 If present, function `onclose` is called just after the drawer is closed (not if it is opened again before), and function `onopen` just before it starts opening.
 
+The content of a closed drawer is hidden: it cannot take the focus. To give the focus to an element when the drawer opens, use `wrap_open`, and do it after the call of the function, not in `onopen`. The CSS transitions of this element must not include `visibility` (as `transition: all` does).
+
 `wrap_close` and `wrap_open` can be used to customize calls to `close` and `open_` functions when the drawer closing or opening is triggered. For example, drawer closing can be disabled using `wrap_close`.
 
 
@@ -7969,6 +7971,8 @@ If `swipe` is true (default), the user can swipe to close the drawer. A short sw
 `transition_duration` is the maximum duration of the opening and of the closing, in seconds (0.3 by default).
 
 If present, function `onclose` is called just after the drawer is closed (not if it is opened again before), and function `onopen` just before it starts opening.
+
+The content of a closed drawer is hidden: it cannot take the focus. To give the focus to an element when the drawer opens, use `wrap_open`, and do it after the call of the function, not in `onopen`. The CSS transitions of this element must not include `visibility` (as `transition: all` does).
 
 `wrap_close` and `wrap_open` can be used to customize calls to `close` and `open_` functions when the drawer closing or opening is triggered. For example, drawer closing can be disabled using `wrap_close`.
 

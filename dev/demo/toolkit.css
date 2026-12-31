@@ -971,6 +971,14 @@ html.ot-drawer-open, html.ot-drawer-open > body {
     background-color: white;
 }
 
+/* A closed drawer is out of the screen: what it contains, except its button, must
+   not take the focus. With :where, any rule of your style sheet can make it visible
+   again, for example if a part of your closed drawer is on the screen. */
+:where(.ot-drawer-bckgrnd:not(.ot-dr-open):not(.ot-dr-opening):not(.ot-dr-closing)
+    > .ot-drawer > :not(.ot-dr-toggle-button)) {
+    visibility: hidden;
+}
+
 @media (min-width: 720px) {
     .ot-drawer.ot-dr-left, .ot-drawer.ot-dr-right {
         width: 300px;
@@ -1028,6 +1036,10 @@ html.ot-drawer-open, html.ot-drawer-open > body {
     border: none;
     font-size: 30px;
     outline: none;
+}
+
+.ot-drawer > .ot-dr-toggle-button:focus-visible {
+    outline: auto;
 }
 
 .ot-drawer.ot-dr-top > .ot-dr-toggle-button {
