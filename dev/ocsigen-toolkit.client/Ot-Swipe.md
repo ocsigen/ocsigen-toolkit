@@ -152,6 +152,8 @@ An element that a finger or the program moves along an axis.
 
 The *resting position* of the element is the one that its style gives (classes, style sheets, inline style): the widget decides it, as usual. The swipes and the animations are temporary changes over this style. They are described by an *offset*, in pixels from the resting position.
 
+While the element moves, change its resting position only with `move` or `update`. Otherwise the element jumps, or the change is lost.
+
 During these changes, the module sets the CSS properties `transform`, `transition` and `will-change` in the inline style of the element. Then it restores the first two, and removes `will-change`.
 
 The functions below exist on the client only.
@@ -163,6 +165,8 @@ val create :
   t
 ```
 `create ~transform elt`: `transform offset` is the value of the CSS property `transform` that puts `elt` at `offset` from its current resting position. Between two offsets, the browser interpolates the values: if it is not a translation proportional to `offset`, the element jumps when the user catches it during an animation.
+
+For a rotation of more than half a turn, the resting position must be in the inline style, not in a class: otherwise WebKit takes the shortest way.
 
 ```ocaml
 val translate : axis -> float -> string

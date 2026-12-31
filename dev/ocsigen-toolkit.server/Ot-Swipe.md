@@ -152,6 +152,8 @@ An element that a finger or the program moves along an axis.
 
 The *resting position* of the element is the one that its style gives (classes, style sheets, inline style): the widget decides it, as usual. The swipes and the animations are temporary changes over this style. They are described by an *offset*, in pixels from the resting position.
 
+While the element moves, change its resting position only with `move` or `update`. Otherwise the element jumps, or the change is lost.
+
 During these changes, the module sets the CSS properties `transform`, `transition` and `will-change` in the inline style of the element. Then it restores the first two, and removes `will-change`.
 
 The functions below exist on the client only.
