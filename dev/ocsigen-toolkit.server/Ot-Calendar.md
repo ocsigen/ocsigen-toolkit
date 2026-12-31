@@ -19,7 +19,19 @@ type button_labels = {
   b_next_year : string;
 }
 ```
-An instance of `button_labels` is used to customize the button labels. The defaults are "\<\<", "\<", "\>", and "\>\>".
+An instance of `button_labels` is used to customize the button labels. The defaults are "\<\<", "\<", "\>", and "\>\>"; the style sheet of the toolkit shows icons instead of them.
+
+```ocaml
+type names = {
+  n_prev_year : string;
+  n_prev_month : string;
+  n_next_month : string;
+  n_next_year : string;
+  n_month : string;
+  n_year : string;
+}
+```
+The names of the buttons and of the lists, for screen readers. The names of the buttons are only used with the default labels. The defaults are `"Previous year"`, `"Previous month"`, `"Next month"`, `"Next year"`, `"Month"` and `"Year"`.
 
 ```ocaml
 val make : 
@@ -32,6 +44,7 @@ val make :
     (CalendarLib.Date.field CalendarLib.Date.date
      * CalendarLib.Date.field CalendarLib.Date.date) ->
   ?button_labels:button_labels ->
+  ?names:names ->
   ?intl:intl ->
   unit ->
   [> `Div ] Eliom.Content.Html.elt
@@ -44,13 +57,16 @@ If `click_non_highlighted` is `true`, every date is clickable; otherwise, only t
 
 If a client-side function `action` is provided, when the user clicks on the date `d`:`m`:`y`, `action y m d` is called.
 
-If `period` is provided, the calendar will have a period restriction between the two dates given contained in `update`.
+If `period` is provided, only the days between these two dates (included) can be chosen, and the buttons and the lists stay in this period. Otherwise, the list of years begins 100 years before the current year or the displayed one, and ends 20 years after them: the other years can be reached in several steps.
+
+With the keyboard, Tab goes to one of the days. The arrows, Home and End (first and last days of the week), Page Up and Page Down (previous and next months, or years with Shift) go to the other ones. Enter and Space choose the day.
 
 ```ocaml
 val make_date_picker : 
   ?init:(int * int * int) ->
   ?update:(int * int * int) React.E.t Eliom.Client_value.t ->
   ?button_labels:button_labels ->
+  ?names:names ->
   ?intl:intl ->
   ?period:
     (CalendarLib.Date.field CalendarLib.Date.date
@@ -58,4 +74,4 @@ val make_date_picker :
   unit ->
   [> `Div ] Eliom.Content.Html.elt * (int * int * int) Eliom.Shared.React.S.t
 ```
-`make_date_picker ?init ()` returns a client-side reactive signal `(y, m, d)` corresponding to the date `d`:`m`:`y` that the user clicks on. The optional parameter `init` provides an initial value for the signal. `?intl` is used to internationalize the calendar (see [`intl`](./#type-intl)). The default behavior is for English.
+`make_date_picker ?init ()` returns a client-side reactive signal `(y, m, d)` corresponding to the date `d`:`m`:`y` that the user clicks on. The optional parameter `init` provides an initial value for the signal. By default, it is the current day: the one of the browser on the client side, and the UTC day on the server side. `?intl` is used to internationalize the calendar (see [`intl`](./#type-intl)). The default behavior is for English.
