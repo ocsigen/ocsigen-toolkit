@@ -22,7 +22,9 @@ Add `ocsigen-toolkit.server` and `ocsigen-toolkit.client` to the libraries of th
 
 You may want to use Ocsigen Toolkit in conjunction with `Ocsigen Start`, which provides an application template for quickly getting started with Ocsigen. The template provides various runnable examples of Ocsigen Toolkit widgets. See the `Ocsigen Start manual` for details.
 
-See the widgets in action in [Ocsigen Start's demo application](https://ocsigen.org/ocsigen-start/demo/) (also available for Android and iOS, or in your mobile browser).
+**Try the widgets**: the documentation of almost all of them has a live demo. Follow the links [below](./#overview), or see [the list of the demos](https://ocsigen.org/ocsigen-toolkit/dev/demo/).
+
+You can also see the widgets in action in [Ocsigen Start's demo application](https://ocsigen.org/ocsigen-start/demo/) (also available for Android and iOS, or in your mobile browser).
 
 ## Migrating from version 4
 
@@ -46,52 +48,20 @@ Ocsigen Start uses these files by default. If your application does not use Ocsi
 
 Of course, you are free to modify the style to suit the desired look.
 
-## Elements moved with a finger
+## Live demos
 
-The widgets that the user can move with a finger ([`Ot.Carousel`](./ocsigen-toolkit.server/Ot-Carousel.md), [`Ot.Drawer`](./ocsigen-toolkit.server/Ot-Drawer.md), [`Ot.Tongue`](./ocsigen-toolkit.server/Ot-Tongue.md)...) all use [`Ot.Swipe`](./ocsigen-toolkit.server/Ot-Swipe.md). You can use it for your own widgets: it handles the fingers, the nested elements, and the animation when the finger releases the element.
+The live demos in the documentation of the widgets are client-side programs: static files, without any OCaml server. In a client-server application, their code goes in client sections (`let%client`).
 
-[`Ot.Swipe.bind`](./ocsigen-toolkit.server/Ot-Swipe.md#val-bind) is enough for an element that moves between two positions. For example, this card can be swiped to the left to show what is behind it:
+Load the style sheets of the toolkit before yours, so that your rules win.
 
-```ocaml
-let%shared card content =
-  let card = D.div ~a:[a_class ["card"]] content in
-  ignore
-    (Ot.Swipe.bind
-       ~min:[%client fun () -> -100.]
-       ~max:[%client fun () -> 0.]
-       ~compute_final_pos:
-         [%client
-           fun ~velocity x ->
-             if x +. (0.2 *. velocity) < -50. then -100. else 0.]
-       card);
-  card
-```
-For more complex widgets, use the client functions [`create`, `gesture` and `move`](./ocsigen-toolkit.client/Ot-Swipe.md).
-
-For example, take a panel fixed at the bottom of the screen, such as a menu or a notification. The user closes it by swiping it down. If the finger goes down by more than half of the panel, or fast enough, the panel leaves the screen, and `on_close` is called, for example to remove it from the page. Otherwise it comes back to its place:
+Most widgets can also be created in shared code (`let%shared`), so that the server can send a page that already contains them. The functions that run in the browser are then client values. For example, this button opens the popup of the demo of [`Ot.Popup`](./ocsigen-toolkit.server/Ot-Popup.md), whether the server or the client created it:
 
 ```ocaml
-let%client close_with_swipe panel on_close =
-  let panel = To_dom.of_element panel in
-  let swipe =
-    Ot.Swipe.create panel ~transform:(Ot.Swipe.translate `Y)
-  in
-  let closed = ref false in
-  Ot.Swipe.gesture ~axis:`Y
-    ~enabled:(fun () -> not !closed)
-    ~range:(fun () -> 0., infinity) (* only down *)
-    ~onend:(fun ~velocity y ->
-      let height = float panel##.offsetHeight in
-      (* Where it would be 0.2 seconds later at this speed *)
-      if y +. (0.2 *. velocity) > height /. 2.
-      then (
-        closed := true;
-        Ot.Swipe.move ~velocity ~by:height ~onend:on_close swipe
-          (fun () ->
-            (* Its new place is below the screen *)
-            panel##.style##.transform :=
-              Js.string (Ot.Swipe.translate `Y height))))
-    panel swipe
+let%shared popup_button () =
+  Eliom.Content.Html.F.(
+    button
+      ~a:[a_onclick [%client fun _ -> Lwt.async open_popup]]
+      [txt "Open a popup"])
 ```
 
 ## Widgets overview
@@ -113,7 +83,7 @@ let%client close_with_swipe panel on_close =
 - [`Ot.Spinner`](./ocsigen-toolkit.server/Ot-Spinner.md): a spinner that appears while we wait for "slow" HTML content to be generated
 - [`Ot.Swipe`](./ocsigen-toolkit.server/Ot-Swipe.md): move elements with a finger, and write your own widgets doing it
 - [`Ot.Time_picker`](./ocsigen-toolkit.server/Ot-Time_picker.md): clock-like widget that allows the user to pick a time
-- [`Ot.Tip`](./ocsigen-toolkit.client/Ot-Tip.md) (client only): a box displayed over the page content, closed by a click outside it
+- [`Ot.Tip`](./ocsigen-toolkit.client/Ot-Tip.md) (client only): a box displayed over the page content, closed by a click anywhere
 - [`Ot.Toggle`](./ocsigen-toolkit.server/Ot-Toggle.md): binary toggle widget
 
 ### Non-widget utilities
@@ -157,7 +127,47 @@ A text input that suggests values while the user is typing.
 
 #### Example
 
-The suggestions are computed by `search_cities`, a function that can be called from the client (for example an RPC) and returns the cities whose name contains a given text:
+Choose a suggestion with the mouse, or with the arrow keys and Enter. You can also type its whole text, with the same capital letters. Another text is refused when you leave the field.
+
+[Live demo of Ot.Autocomplete](../../../demo/index.html#autocomplete)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#autocomplete)
+
+```ocaml
+open Eliom.Content.Html
+open Lwt.Syntax
+
+let cities =
+  String.split_on_char ' '
+    "Amsterdam Athens Barcelona Berlin Bordeaux Bristol Brussels Budapest \
+     Cambridge Copenhagen Dublin Florence Geneva Hamburg Helsinki Lisbon \
+     London Lyon Madrid Marseille Milan Munich Naples Oslo Paris Porto Prague \
+     Rome Stockholm Toulouse Vienna Warsaw"
+
+(* In a real application, this is often a request to a server *)
+let search text =
+  let+ () = Js_of_ocaml_lwt.Lwt_js.sleep 0.3 in
+  let prefix = String.lowercase_ascii text in
+  List.filter
+    (fun city -> String.starts_with ~prefix (String.lowercase_ascii city))
+    cities
+
+let demo () =
+  let field, _, (city, _) =
+    Ot.Autocomplete.make
+      ~a_inp:[F.a_placeholder "City"; F.a_aria "label" ["City"]]
+      ~to_string:Fun.id search
+  in
+  let message = function
+    | None -> "Where do you live? Try the letter B."
+    | Some city -> "You live in " ^ city ^ "."
+  in
+  [field; F.p [R.txt (React.S.map message city)]]
+```
+
+#### In a client-server application
+
+The widget can also be created in shared code. The suggestions are computed by `search_cities`, a function that can be called from the client (for example an RPC) and returns the cities whose name contains a given text:
 
 ```ocaml
   let%shared city_input () =
@@ -170,6 +180,31 @@ The suggestions are computed by `search_cities`, a function that can be called f
     ...
 ```
 `city` is a signal of type `city option`, and `set_city` changes its value.
+
+#### Several values
+
+[`make_multiple`](./#val-make_multiple) displays the chosen values before the input. Each one has a button to remove it, and Backspace in the empty input removes the last one. With `max`, the input is read-only once there are enough values. This demo uses the search function of the first one.
+
+[Live demo of Ot.Autocomplete, several values](../../../demo/index.html#autocomplete-multiple)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#autocomplete-multiple)
+
+```ocaml
+open Eliom.Content.Html
+
+let max = 4
+
+let demo () =
+  let field, _, (cities, _) =
+    Ot.Autocomplete.make_multiple
+      ~a_inp:[F.a_placeholder "Add a city"; F.a_aria "label" ["Add a city"]]
+      ~max ~value:["Paris"; "Rome"] ~to_string:Fun.id Autocomplete.search
+  in
+  let message cities =
+    Printf.sprintf "%d of %d cities chosen." (List.length cities) max
+  in
+  [field; F.p [R.txt (React.S.map message cities)]]
+```
 
 #### Value
 
@@ -196,7 +231,7 @@ With `~min_length:0`, suggestions are also displayed when the user enters the em
 
 #### Style
 
-Use the CSS file `ot_autocomplete.css`. The returned element has class `ot-autocomplete`, and also:
+Use the CSS file `ot_autocomplete.css`: the demos need nothing else. The returned element has class `ot-autocomplete`, and also:
 
 - `ot-autocomplete-open` when suggestions are displayed,
 - `ot-autocomplete-loading` while the search function is running, but not during `delay`,
@@ -272,6 +307,31 @@ The returned element also has class `ot-autocomplete-multiple`, and `ot-autocomp
 
 # Module `Ot.Buttons`
 
+### Button with a menu
+
+The menu opens when the mouse is over the button, or with a tap on a touch screen. It uses only CSS: there is no way to open it with the keyboard.
+
+[Live demo of Ot.Buttons](../../../demo/index.html#buttons)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#buttons), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/buttons.css).
+
+```ocaml
+open Eliom.Content.Html
+
+let demo () =
+  let choice, choose = React.S.create "nothing yet" in
+  let item name =
+    F.button ~a:[F.a_onclick (fun _ -> choose name)] [F.txt name]
+  in
+  [ F.p [F.txt "You chose: "; R.txt choice; F.txt "."]
+  ; Ot.Buttons.dropdown
+      ~a:[F.a_class ["demo-menu"]]
+      ~menu:[item "Open"; item "Rename"; item "Delete"]
+      [F.txt "File"]
+  ]
+```
+`ot_buttons.css` places the menu, and opens and closes it. The demo adds the borders and the colors.
+
 ```ocaml
 val dropdown : 
   ?a:Html_types.div_attrib Eliom.Content.Html.attrib list ->
@@ -279,11 +339,36 @@ val dropdown :
   Html_types.div_content Eliom.Content.Html.elt list ->
   Html_types.div_content Eliom.Content.Html.elt
 ```
+`dropdown ~menu content` creates a dropdown button with `content` as the button's content and `menu` as the menu's content.
 
 
 ---
 
 # Module `Ot.Calendar`
+
+### Calendar widget
+
+[`make_date_picker`](./#val-make_date_picker) returns a calendar and the date that the user chooses, a React signal: the rest of the page can follow it.
+
+[Live demo of Ot.Calendar](../../../demo/index.html#calendar)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#calendar)
+
+```ocaml
+open Eliom.Content.Html
+
+let string_of_date (year, month, day) =
+  Printf.sprintf "%04d-%02d-%02d" year month day
+
+let demo () =
+  let calendar, date = Ot.Calendar.make_date_picker () in
+  [ calendar
+  ; F.p [F.txt "You chose "; R.txt (React.S.map string_of_date date); F.txt "."]
+  ]
+```
+[`make`](./#val-make) has more options: highlight some days, or call a function after each click. With `make`, only the highlighted days are clickable, unless you give `~click_non_highlighted:true`. Both functions can allow only the dates of a period. `~intl` translates the names of the days and of the months, and `~names` the names of the arrows and of the lists, for screen readers.
+
+The style of the calendar is in `ot_datetime.css`, with the time picker and the toggle. The calendar takes the width of its container, from 280 to 320 pixels. Its colors are CSS variables, to set on `.ot-c-table`, for example `--ot-c-accent`: the style sheet lists them, with the classes of the elements.
 
 ```ocaml
 type intl = {
@@ -376,7 +461,150 @@ This module also defines two other widgets related to the carousel:
 
 - bullets displays the current position in the carousel (as a set of bullets),
 - ribbon: display a swipeable horizontal menu to navigate the carousel.
-You can use all these widgets in client or server OCaml side programs.
+You can use all these widgets in client or server OCaml side programs. They need the style sheet `ot_carousel.css`, loaded before yours.
+
+Here are three examples.
+
+#### Buttons and bullets
+
+The buttons and the bullets are separate widgets, to place where you want. They follow the position of the carousel, the signal `pos`, and move it through a React event. The arrow keys move it too: click in the demo first.
+
+[Live demo of Ot.Carousel with buttons and bullets](../../../demo/index.html#carousel)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#carousel), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/carousel.css).
+
+```ocaml
+open Eliom.Content.Html
+
+let page color =
+  F.div ~a:[F.a_style ("background-color: " ^ color)] [F.txt color]
+
+let demo () =
+  let pages = List.map page ["firebrick"; "darkgreen"; "steelblue"; "indigo"] in
+  let length = List.length pages in
+  (* [change] moves the carousel, through the event [update] *)
+  let update, change = React.E.create () in
+  let {Ot.Carousel.elt; pos; vis_elts; _} =
+    Ot.Carousel.make ~a:[F.a_class ["demo-carousel"]] ~update pages
+  in
+  let box =
+    D.div
+      ~a:[D.a_role ["group"]; D.a_aria "label" ["Colors"]; D.a_tabindex 0]
+      [ elt
+      ; F.div
+          ~a:[F.a_class ["demo-carousel-controls"]]
+          [ Ot.Carousel.previous
+              ~a:[F.a_aria "label" ["Previous"]]
+              ~change ~pos []
+          ; Ot.Carousel.bullets ~change ~pos ~length ~size:vis_elts ()
+          ; Ot.Carousel.next
+              ~a:[F.a_aria "label" ["Next"]]
+              ~change ~pos ~vis_elts ~length []
+          ]
+      ]
+  in
+  (* The arrow keys work when the focus is in the box *)
+  Lwt.async (fun () -> Ot.Carousel.bind_arrow_keys ~change (To_dom.of_div box));
+  [box]
+```
+By default a carousel is 200 pixels wide and 150 pixels high. The style sheet of the demo changes this size, lays out the controls, and draws the arrows. The bullets are white: they need a dark background.
+
+#### Tabs
+
+[`ribbon`](./#val-ribbon) displays the titles of the pages, with a cursor that follows the finger during a swipe. With the parameter `full_height`, and `height: auto` in the style sheet, the pages have no scroll bar of their own: the window scrolls, and each tab keeps its position. The arrow keys work here too.
+
+[Live demo of Ot.Carousel with tabs](../../../demo/index.html#carousel-tabs)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#carousel-tabs), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/carousel_tabs.css).
+
+```ocaml
+open Eliom.Content.Html
+
+let tabs =
+  [ ( "Ingredients"
+    , [ "250 g of flour"
+      ; "4 eggs"
+      ; "50 cl of milk"
+      ; "50 g of melted butter"
+      ; "A pinch of salt"
+      ] )
+  ; ( "Recipe"
+    , [ "Mix the flour and the salt, and make a well in the middle."
+      ; "Break the eggs into the well, and mix from the middle."
+      ; "Pour the milk little by little while mixing, to avoid lumps."
+      ; "Add the melted butter, and let the batter rest for one hour."
+      ; "Pour a small ladle of batter in a hot pan, and spread it."
+      ; "Turn the crêpe over when its edge is golden."
+      ] )
+  ; "Advice", ["The first crêpe is always a failure. Eat it anyway."]
+  ]
+
+let page lines = F.div (List.map (fun line -> F.p [F.txt line]) lines)
+
+let demo () =
+  let titles = List.map (fun (title, _) -> [F.txt title]) tabs in
+  let pages = List.map (fun (_, lines) -> page lines) tabs in
+  let update, change = React.E.create () in
+  let header = D.div ~a:[D.a_class ["demo-tabs-header"]] [] in
+  let header_bottom () =
+    int_of_float (Ot.Size.client_bottom (To_dom.of_div header))
+  in
+  (* The window scrolls, not the pages: each tab keeps its own position *)
+  let {Ot.Carousel.elt; pos; swipe_pos; _} =
+    Ot.Carousel.make ~update ~full_height:(`Header header_bottom) pages
+  in
+  Manip.appendChild header
+    (Ot.Carousel.ribbon ~change ~pos ~cursor:swipe_pos titles);
+  let box =
+    D.div
+      ~a:
+        [ D.a_class ["demo-tabs"]
+        ; D.a_role ["group"]
+        ; D.a_aria "label" ["Pancakes"]
+        ; D.a_tabindex 0
+        ]
+      [header; elt]
+  in
+  Lwt.async (fun () -> Ot.Carousel.bind_arrow_keys ~change (To_dom.of_div box));
+  [box]
+```
+
+#### Wheel
+
+[`wheel`](./#val-wheel) puts the blocks on a cylinder, for example to choose a date or a time. Turn it with the buttons, or with a finger on a touch screen. With `~loop:true`, the first block comes after the last one: here, midnight comes after 23:00. Give it to the buttons too, otherwise their arrows disappear at the two ends of the list.
+
+[Live demo of Ot.Carousel, wheel](../../../demo/index.html#carousel-wheel)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#carousel-wheel), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/carousel_wheel.css).
+
+```ocaml
+open Eliom.Content.Html
+
+let hours = List.init 24 (Printf.sprintf "%02d:00")
+
+let demo () =
+  let faces = List.map (fun hour -> F.div [F.txt hour]) hours in
+  let update, change = React.E.create () in
+  let wheel, pos, _ = Ot.Carousel.wheel ~loop:true ~update ~position:10 faces in
+  let hour = React.S.map (List.nth hours) pos in
+  [ F.div
+      ~a:[F.a_class ["demo-wheel"]]
+      [ wheel
+      ; F.div
+          [ Ot.Carousel.previous
+              ~a:[F.a_aria "label" ["Earlier"]]
+              ~loop:true ~change ~pos []
+          ; Ot.Carousel.next
+              ~a:[F.a_aria "label" ["Later"]]
+              ~loop:true ~change ~pos ~vis_elts:(React.S.const 1)
+              ~length:(List.length hours) []
+          ]
+      ]
+  ; F.p [F.txt "See you at "; R.txt hour; F.txt "."]
+  ]
+```
+
+### Reference
 
 ```ocaml
 type 'a t = {
@@ -553,6 +781,10 @@ val bind_arrow_keys :
   Js_of_ocaml.Dom_html.eventTarget Js_of_ocaml.Js.t ->
   unit Lwt.t
 ```
+Make the arrow keys pressed in the element call `change`: left (``Prev`) and right (``Next`), or up and down if `vertical` is `true` (default: `false`). The default action and the propagation of the event are then stopped. Nothing happens if the target of the event is an `<input>`, a `<textarea>` or has attribute `contenteditable`, or if Alt, Ctrl or Meta is pressed: Alt+Left still goes back in the history of the browser.
+
+Returns a thread that never stops until you call `Lwt.cancel` on it.
+
 ```ocaml
 val set_default_fail : 
   (exn -> [< Html_types.div_content ] Eliom.Content.Html.elt) ->
@@ -565,7 +797,37 @@ Change the default function used to display error messages
 
 # Module `Ot.Color_picker`
 
-This module implements a color picker.
+### Color picker
+
+[`make`](./#val-make) returns the color picker and the color that the user chooses, a React signal. The color is given by its hue, its saturation and its value, and [`hsv_to_rgb`](./#val-hsv_to_rgb) converts it. The widget does not work with the keyboard.
+
+[Live demo of Ot.Color_picker](../../../demo/index.html#color-picker)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#color-picker), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/color_picker.css).
+
+```ocaml
+open Eliom.Content.Html
+
+let css_color (hue, saturation, value) =
+  let red, green, blue = Ot.Color_picker.hsv_to_rgb hue saturation value in
+  Printf.sprintf "rgb(%.0f, %.0f, %.0f)" red green blue
+
+let demo () =
+  let picker, color = Ot.Color_picker.make ~hsv:(210, 0.8, 0.8) () in
+  let color = React.S.map css_color color in
+  [ picker
+  ; F.p
+      [ F.span
+          ~a:
+            [ F.a_class ["demo-color"]
+            ; R.a_style (React.S.map (( ^ ) "background-color: ") color)
+            ]
+          []
+      ; R.txt color
+      ]
+  ]
+```
+`ot_color_picker.css` is required. The demo adds the style of the rectangle that shows the color.
 
 ```ocaml
 val hsv_to_rgb : int -> float -> float -> float * float * float
@@ -589,6 +851,38 @@ val make :
 # Module `Ot.Drawer`
 
 ### Drawer menu for mobile and Web applications
+
+A panel, usually a menu, that comes from a side of the screen: the left one by default. It has its own button. It closes with a click outside, or when the user pushes it back with a finger on a touch screen. The program can also open and close it.
+
+[Live demo of Ot.Drawer](../../../demo/index.html#drawer)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#drawer), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/drawer.css).
+
+[`drawer`](./#val-drawer) returns the element, a function to open it, and a function to close it. Here the items of the menu close the drawer, so they are added after its creation.
+
+```ocaml
+open Eliom.Content.Html
+
+let demo () =
+  let page, go_to = React.S.create "Home" in
+  let menu = D.ul ~a:[D.a_class ["demo-drawer-menu"]] [] in
+  let drawer, open_drawer, close_drawer = Ot.Drawer.drawer [menu] in
+  let item name =
+    let choose _ = go_to name; close_drawer () in
+    F.li [F.button ~a:[F.a_onclick choose] [F.txt name]]
+  in
+  Manip.appendChildren menu [item "Home"; item "Messages"; item "Settings"];
+  [ drawer
+  ; F.div
+      ~a:[F.a_class ["demo-drawer-page"]]
+      [ F.p [F.txt "Page: "; R.txt page]
+      ; F.button
+          ~a:[F.a_onclick (fun _ -> open_drawer ())]
+          [F.txt "Open the menu"]
+      ]
+  ]
+```
+`ot_drawer.css` is required. The demo adds the style of the menu.
 
 ```ocaml
 val drawer : 
@@ -651,12 +945,119 @@ An HTML element which can be selected by pressing the tab key.
 
 # Module `Ot.Form`
 
+### Reactive form widgets
+
+Inputs that come with a React signal of their value, and tools to check and to send what the user types. They need the style sheet `ot_form.css`, loaded before yours. Here are two examples.
+
+#### Example: a form that checks its fields
+
+The button is active only when the three fields are correct: it follows a signal computed from their values. There is no `<form>` element: the button calls a function of the program.
+
+[Live demo of Ot.Form with a sign-up form](../../../demo/index.html#form-signup)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#form-signup), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/form_signup.css).
+
+```ocaml
+open Js_of_ocaml
+open Eliom.Content.Html
+
+(* In characters, not in bytes *)
+let length text = (Js.string text)##.length
+
+let demo () =
+  let name, (name_value, _) =
+    Ot.Form.reactive_input
+      ~a:[F.a_placeholder "Name"; F.a_aria "label" ["Name"]]
+      ()
+  in
+  let password, input, _ =
+    Ot.Form.password_input
+      ~a:[F.a_aria "label" ["Password"]]
+      ~placeholder:"Password, 8 characters or more" ()
+  in
+  let password_value, _ = Ot.Form.reactify_input input in
+  let terms = Ot.Form.reactive_checkbox [F.txt "I accept the terms"] in
+  let incomplete =
+    React.S.l3
+      (fun name password terms ->
+        String.trim name = "" || length password < 8 || not terms
+      )
+      name_value password_value terms#value
+  in
+  let message, set_message = React.S.create "" in
+  let sign_up _ = set_message ("Welcome, " ^ React.S.value name_value ^ "!") in
+  [ F.div
+      ~a:[F.a_class ["demo-form"]]
+      [ name
+      ; password
+      ; terms#label
+      ; Ot.Form.disableable_button
+          ~a:[F.a_onclick sign_up]
+          ~disabled:incomplete
+          [F.txt "Sign up"]
+      ; F.p [R.txt message]
+      ]
+  ]
+```
+
+#### Example: inputs
+
+Some of the inputs of the module, with their current value on the right. The signal of the last one waits until the user stops typing: use it for example to search on a server. The limits of the first one, `~min` and `~max`, are only for its two buttons: check the number that the user types.
+
+[Live demo of the inputs of Ot.Form](../../../demo/index.html#form-inputs)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#form-inputs), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/form_inputs.css).
+
+```ocaml
+open Eliom.Content.Html
+
+let row name input value =
+  F.div
+    ~a:[F.a_class ["demo-row"]]
+    [F.span [F.txt name]; input; F.span [R.txt value]]
+
+(* The name of an input, for screen readers *)
+let label name = F.a_aria "label" [name]
+
+let demo () =
+  let size, size_value = Ot.Form.int_input ~min:1 ~max:10 3 in
+  let size = F.div ~a:[F.a_role ["group"]; label "Size"] [size] in
+  let color, (color_value, _) =
+    Ot.Form.reactive_select
+      ~a:[label "Color"]
+      ~options:["red", "Red"; "green", "Green"; "blue", "Blue"]
+      ()
+  in
+  let gift = Ot.Form.reactive_checkbox ~style:`Toggle [F.txt "Gift"] in
+  let date, (date_value, _) =
+    Ot.Form.reactive_date_input ~a:[label "Date"] ()
+  in
+  let search, (_, search_value, _) =
+    Ot.Form.debounced_input ~a:[label "Search"] ~delay:0.5 ()
+  in
+  let string_of_size = function Ok n -> string_of_int n | Error () -> "?" in
+  let string_of_date = function
+    | Some date -> Ot.Form.string_of_date date
+    | None -> "no date"
+  in
+  [ row "Size" size (React.S.map string_of_size size_value)
+  ; row "Color" color color_value
+  ; row "Option" gift#label (React.S.map string_of_bool gift#value)
+  ; row "Date" date (React.S.map string_of_date date_value)
+  ; row "Search" search search_value
+  ]
+```
+
+#### Reactive components
+
 ```ocaml
 type 'a react_component =
   'a Eliom.Shared.React.S.t
   * (?step:React.step -> 'a -> unit) Eliom.Shared.Value.t
 ```
 A reactive component: a signal and its setter.
+
+#### Client-side utilities
 
 ```ocaml
 val resize_textarea : 
@@ -699,6 +1100,8 @@ val on_enter :
 ```
 `on_enter ~f inp` calls `f` with the input value when the user presses Enter, provided the input is valid.
 
+#### Buttons
+
 ```ocaml
 val disableable_button : 
   ?a:[< Html_types.button_attrib ] Eliom.Content.Html.attrib list ->
@@ -709,6 +1112,8 @@ val disableable_button :
 ```
 A button that can be reactively disabled.
 
+#### Toggle button
+
 ```ocaml
 val reactive_toggle_button : 
   ?a:[< Html_types.button_attrib ] Eliom.Content.Html.attrib list ->
@@ -718,6 +1123,8 @@ val reactive_toggle_button :
   [> `Button ] Eliom.Content.Html.elt * bool react_component
 ```
 A toggle button that alternates between on/off states. The CSS classes `"ot-toggle-on"` and `"ot-toggle-off"` are set reactively on the button element.
+
+#### Radio buttons
 
 ```ocaml
 val radio : 
@@ -753,6 +1160,8 @@ val radio_selector :
   [> `Div ] Eliom.Content.Html.elt
 ```
 A styled container with label for a group of radio buttons.
+
+#### Reactive inputs
 
 ```ocaml
 val reactify_input : 
@@ -801,6 +1210,8 @@ val reactive_textarea :
 ```
 Create a reactive textarea.
 
+#### Debounced input
+
 ```ocaml
 val debounced_input : 
   ?a:[< Html_types.input_attrib ] Eliom.Content.Html.attrib list ->
@@ -814,6 +1225,8 @@ val debounced_input :
      * (string -> unit) Eliom.Client_value.t)
 ```
 A reactive input where the debounced signal updates only after `delay` seconds (default 0\.3) of inactivity. Returns `(input, (raw_signal, debounced_signal, setter))`. `raw_signal` updates on every keystroke; `debounced_signal` waits for the user to stop typing.
+
+#### Enter key binding
 
 ```ocaml
 val lwt_bind_input_enter : 
@@ -834,6 +1247,8 @@ val lwt_bound_input_enter :
   [> `Input ] Eliom.Content.Html.elt
 ```
 Create an input with an Lwt action triggered on Enter key.
+
+#### Checkboxes
 
 ```ocaml
 type checkbox_position = [ 
@@ -891,6 +1306,9 @@ A reactive checkbox. The returned object provides:
 - `input`: the input element
 - `value`: a signal tracking whether it is checked
 - `manually_changed`: a signal tracking whether the user changed it
+
+#### Validation
+
 ```ocaml
 val input_validation_tools : 
   ?init:string ->
@@ -915,6 +1333,8 @@ val graceful_invalid_style : [ `Input ] Eliom.Content.Html.elt -> unit
 ```
 Adds the `"ot-invalid"` class after each blur. This allows styling for invalidity without showing errors before the user interacts. Inspired by `:-moz-ui-invalid`.
 
+#### Integer inputs
+
 ```ocaml
 val optional_int_input : 
   ?min:int ->
@@ -936,6 +1356,8 @@ val int_input :
 ```
 An integer input with \+/- buttons. Always contains a value.
 
+#### Password input
+
 ```ocaml
 val password_input : 
   ?a:[< Html_types.input_attrib ] Eliom.Content.Html.attrib list ->
@@ -947,12 +1369,16 @@ val password_input :
 ```
 A password input with a visibility toggle button. Returns `(container, input, (visible_signal, set_visible))`. The toggle switches between `type=password` and `type=text`. CSS classes: `ot-password-container`, `ot-password-input`, `ot-password-toggle`, `ot-password-toggle-show`, `ot-password-toggle-hide`.
 
+#### Password toggle (non-reactive)
+
 ```ocaml
 val password_toggle : 
   [< Html_types.input ] Eliom.Content.Html.elt ->
   [> `Div ] Eliom.Content.Html.elt
 ```
 `password_toggle inp` wraps an existing password input element `inp` in a container with a visibility toggle button. Unlike [`password_input`](./#val-password_input), this does not use reactive signals: it manipulates the DOM directly on click, making it suitable for use with `D.Form.input` in Eliom forms. CSS classes: `ot-password-container`, `ot-password-toggle`, `ot-password-toggle-show`, `ot-password-toggle-hide`.
+
+#### Prevent double submit
 
 ```ocaml
 val prevent_double_submit : 
@@ -964,6 +1390,8 @@ val prevent_double_submit :
 ```
 A button that disables itself while the action `f` is running, preventing double submissions.
 
+#### Reactive select
+
 ```ocaml
 val reactive_select : 
   ?a:[< Html_types.select_attrib ] Eliom.Content.Html.attrib list ->
@@ -973,6 +1401,8 @@ val reactive_select :
   [> `Select ] Eliom.Content.Html.elt * string react_component
 ```
 `reactive_select ~options ()` creates a `<select>` element with reactive selection tracking. `options` is a list of `(value, label)` pairs. Returns the element and a `(signal, setter)` pair. The setter can be used to change the selection programmatically.
+
+#### Misc
 
 ```ocaml
 val validate_as_int : string -> (int option, unit) result
@@ -984,6 +1414,8 @@ val none_input_value : string
 ```
 The string `"-"`, used as placeholder for empty optional int inputs.
 
+#### Reactive fieldset
+
 ```ocaml
 val reactive_fieldset : 
   ?a:[< Html_types.fieldset_attrib ] Eliom.Content.Html.attrib list ->
@@ -992,6 +1424,8 @@ val reactive_fieldset :
   [> `Fieldset ] Eliom.Content.Html.elt
 ```
 A fieldset that can be reactively disabled. When disabled, all form elements inside are disabled by the browser.
+
+#### Date and time inputs
 
 ```ocaml
 val parse_date : string -> (int * int * int) option
@@ -1030,6 +1464,8 @@ val reactive_time_input :
   [> `Input ] Eliom.Content.Html.elt * (int * int) option react_component
 ```
 A reactive HTML5 time input. The signal carries `Some (hours, minutes)` or `None` when empty.
+
+### Tab cycling (client-only)
 
 ```ocaml
 module Tabbable : sig ... end
@@ -4516,6 +4952,55 @@ val screenshot_container :
 
 # Module `Ot.Page_transition`
 
+### Page transition
+
+This widget helps realize page transition with screenshots. It animates the change of page of an Eliom application, as in a mobile application: the new page slides over a picture of the old one, and goes back the other way when the user goes back in the history.
+
+The program gives the picture. In a mobile application, a plugin can take a screenshot. In this example, it is a copy of the elements of the page. If the plugin returns the address of an image, use the function `install_global_handler_withURI`: it needs no functor. This module exists only in the browser.
+
+```ocaml
+open Js_of_ocaml
+open Eliom.Content.Html
+
+module Transition = Ot.Page_transition.Make (struct
+  type screenshot = Dom_html.element Js.t
+
+  let screenshot_container screenshot =
+    D.div
+      ~a:[D.a_class ["ot-page-transition-ss-container"]]
+      (List.map Of_dom.of_element (Option.to_list screenshot))
+end)
+
+(* The "screenshot" is a copy of the elements of the page, at the position where the
+   page is scrolled, on the background of the page (white here) *)
+let take_screenshot callback =
+  let copy = Dom_html.createDiv Dom_html.document in
+  let style = copy##.style in
+  let _, scroll = Dom_html.getDocumentScroll () in
+  style##.position := Js.string "absolute";
+  style##.width := Js.string "100%";
+  style##.minHeight := Js.string "100%";
+  style##.top := Js.string (Printf.sprintf "%.0fpx" (-.scroll));
+  style##.backgroundColor := Js.string "white";
+  List.iter
+    (fun node -> Dom.appendChild copy (node##cloneNode Js._true))
+    (Dom.list_of_nodeList Dom_html.document##.body##.childNodes);
+  callback (copy :> Dom_html.element Js.t)
+
+(* Backward when the user comes back to a page of the history *)
+let animation_type {Eliom.Client.target_id; origin_id; _} =
+  match target_id with
+  | Some id when id < origin_id -> Ot.Page_transition.Backward
+  | _ -> Ot.Page_transition.Forward
+
+(* To call once, when the client-side program starts *)
+let install () =
+  Transition.install_global_handler ~take_screenshot ~animation_type ()
+```
+`ot_page_transition.css` is required.
+
+There is no live demo, because the demos of this documentation are programs with only one page.
+
 ```ocaml
 type animation = 
   | Nil
@@ -4551,7 +5036,52 @@ val install_global_handler_withURI :
 
 ### Picture uploader widget
 
-`Picture_uploader` allows the user to see a picture he wants to send to the before sending it server. Also, controllers can be added to allow the user to specify a cropping area. No cropping is actually done on the client side, it MUST be handled on server side.
+`Picture_uploader` allows the user to see a picture before sending it to the server. Also, controllers can be added to allow the user to specify a cropping area, with a mouse or a finger. No cropping is actually done on the client side, it MUST be handled on server side: the function that sends the file receives the whole file, and the part to remove on each side, in percent.
+
+[Live demo of Ot.Picture_uploader](../../../demo/index.html#picture-uploader)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#picture-uploader), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/picture_uploader.css).
+
+This demo uses [`mk_form`](./#val-mk_form). It does not send anything: it shows what an application would send. To send the file to an Eliom service, use the functions `mk_service` and `ocaml_service_upload`. `~crop:(Some 1.)` asks for a square.
+
+```ocaml
+open Js_of_ocaml
+open Eliom.Content.Html
+open Lwt.Syntax
+
+(* An application would send to its server the file and the part to remove on each
+   side, in percent *)
+let upload result ?progress:_ ?cropping file =
+  let top, right, bottom, left =
+    match cropping with
+    | Some cropping -> React.S.value cropping
+    | None -> 0., 0., 0., 0.
+  in
+  Manip.replaceChildren result
+    [ F.txt
+        (Printf.sprintf
+           "%s: %d bytes. Remove %.0f%% (top), %.0f%% (right), %.0f%% \
+            (bottom), %.0f%% (left)."
+           (Js.to_string file##.name)
+           file##.size top right bottom left
+        )
+    ];
+  Lwt.return_unit
+
+let demo () =
+  let result = D.p [D.txt "The picture stays in your browser."] in
+  let form =
+    let* form =
+      Ot.Picture_uploader.mk_form ~crop:(Some 1.)
+        ~input:([], [F.txt "Choose a picture"])
+        ~submit:([], [F.txt "Send"])
+        (upload result)
+    in
+    Lwt.return [form]
+  in
+  [Ot.Spinner.with_spinner_no_lwt ~a:[F.a_class ["demo-picture"]] form; result]
+```
+`ot_picture_uploader.css` is required. The demo changes the size of the picture and the look of the first button.
 
 ```ocaml
 type cropping = (float * float * float * float) React.S.t
@@ -4687,7 +5217,55 @@ Ready-to-use form. Customizable with `input`, the input button content, `submit`
 
 # Module `Ot.Popup`
 
-Popup widget
+### Popup widget
+
+A window over the page, with an optional button to close it. The page behind does not scroll in the meantime. A popup can also ask a question: the answer is a promise, so the code that needs it is written in sequence.
+
+[Live demo of Ot.Popup](../../../demo/index.html#popup)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#popup), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/popup.css).
+
+```ocaml
+open Eliom.Content.Html
+open Lwt.Syntax
+
+let open_popup () =
+  let* _ =
+    Ot.Popup.popup
+      ~close_button:[F.txt "×"]
+      ~close_on_background_click:true
+      (fun close ->
+        Lwt.return
+          (F.div
+             [ F.p [F.txt "Click outside or press Escape to close me."]
+             ; F.button ~a:[F.a_onclick (fun _ -> Lwt.async close)] [F.txt "OK"]
+             ]
+          )
+      )
+  in
+  Lwt.return_unit
+
+let demo () =
+  let answer, set_answer = React.S.create "" in
+  let ask () =
+    let* tea =
+      Ot.Popup.confirm
+        [F.p [F.txt "Would you like some tea?"]]
+        [F.txt "Yes"]
+        [F.txt "No"]
+    in
+    set_answer (if tea then "Tea it is." else "No tea, then.");
+    Lwt.return_unit
+  in
+  let button action label =
+    F.button ~a:[F.a_onclick (fun _ -> Lwt.async action)] [F.txt label]
+  in
+  [ button open_popup "Open a popup"
+  ; button ask "Ask a question"
+  ; F.p [R.txt answer]
+  ]
+```
+`ot_popup.css` places the popup and the background. Give the class `ot-popup` the size and the padding that you want, as the demo does.
 
 ```ocaml
 val hcf : 
@@ -4769,7 +5347,39 @@ Disable body scrolling hack
 
 # Module `Ot.Pulltorefresh`
 
-Pull to refresh This widget can handle any element that needs to be refreshed after being pulled down.
+### Pull to refresh
+
+This widget can handle any element that needs to be refreshed after being pulled down with a finger, from the top of the page.
+
+It needs a touch screen. On a computer, in this demo only, the mouse acts as the finger.
+
+[Live demo of Ot.Pulltorefresh](../../../demo/index.html#pulltorefresh)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#pulltorefresh), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/pulltorefresh.css).
+
+The function given to the widget refreshes the content, and returns whether it worked. By default the gesture is active only in a mobile application: `~app_only:false` adds it to the Web page too. `~scale:8.` makes the gesture shorter: about 100 pixels, instead of 256 by default.
+
+```ocaml
+open Eliom.Content.Html
+open Lwt.Syntax
+
+let demo () =
+  let list = D.ul [D.li [D.txt "Message 1"]] in
+  let count = ref 1 in
+  (* The result tells whether the refresh succeeded *)
+  let refresh () =
+    let* () = Js_of_ocaml_lwt.Lwt_js.sleep 1. in
+    incr count;
+    Manip.insertFirstChild list
+      (F.li [F.txt (Printf.sprintf "Message %d" !count)]);
+    Lwt.return_true
+  in
+  let content =
+    F.div ~a:[F.a_class ["demo-pull"]] [F.p [F.txt "Pull me down"]; list]
+  in
+  [Ot.Pulltorefresh.make ~app_only:false ~scale:8. ~content refresh]
+```
+`ot_pull_to_refresh.css` is required, with `ot_icons.css` and `ot_spinner.css` for the default spinner. It expects `box-sizing: border-box` on the elements with class `ot-pull-refresh-head-container`: the demo adds it.
 
 ```ocaml
 type state = 
@@ -4803,7 +5413,38 @@ Creates a pull-to-refresh container from an html element. `?a` is the attribute 
 
 # Module `Ot.Range`
 
-Range selection widget
+### Range selection widget
+
+The user chooses a value in a list, with two buttons. After the last value, the widget goes back to the first one. The buttons do not work with the keyboard.
+
+[Live demo of Ot.Range](../../../demo/index.html#range)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#range), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/range.css).
+
+```ocaml
+open Eliom.Content.Html
+
+let days =
+  [| "Monday"
+   ; "Tuesday"
+   ; "Wednesday"
+   ; "Thursday"
+   ; "Friday"
+   ; "Saturday"
+   ; "Sunday"
+  |]
+
+let demo () =
+  let range, day =
+    Ot.Range.make ~txt_up:"▲" ~txt_down:"▼" ~f:(Array.get days)
+      (Array.length days)
+  in
+  [ range
+  ; F.p
+      [F.txt "See you on "; R.txt (React.S.map (Array.get days) day); F.txt "."]
+  ]
+```
+The toolkit has no style sheet for this widget: start from the one of the demo.
 
 ```ocaml
 val make : 
@@ -4961,6 +5602,45 @@ Current vertical scroll position of the page.
 # Module `Ot.Spinner`
 
 ### Spinner widget
+
+An animation, displayed while a promise computes some content, and then replaced with this content. If the promise fails, the widget shows an error.
+
+[Live demo of Ot.Spinner](../../../demo/index.html#spinner)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#spinner)
+
+This demo uses `with_spinner_no_lwt`, which returns the element immediately. It exists only in the browser. In shared code, use [`with_spinner`](./#val-with_spinner): on the server, it waits for the content, and the page has no spinner.
+
+```ocaml
+open Js_of_ocaml
+open Eliom.Content.Html
+open Lwt.Syntax
+
+let slow_content () =
+  let* () = Js_of_ocaml_lwt.Lwt_js.sleep 2. in
+  Lwt.return [F.p [F.txt "Here is the content."]]
+
+let failure () =
+  let* () = Js_of_ocaml_lwt.Lwt_js.sleep 2. in
+  Lwt.fail_with "no network"
+
+(* The details are for the console, not for the user *)
+let show_error exn =
+  Console.console##error (Js.string (Printexc.to_string exn));
+  [F.p [F.txt "It does not work. Try again later."]]
+
+let demo () =
+  let result = D.div [] in
+  let load content _ =
+    Manip.replaceChildren result
+      [Ot.Spinner.with_spinner_no_lwt ~fail:show_error (content ())]
+  in
+  [ F.button ~a:[F.a_onclick (load slow_content)] [F.txt "Load"]
+  ; F.button ~a:[F.a_onclick (load failure)] [F.txt "Load with an error"]
+  ; result
+  ]
+```
+The spinner needs `ot_spinner.css` and `ot_icons.css`.
 
 ```ocaml
 val with_spinner : 
@@ -5199,6 +5879,80 @@ The element follows the finger, then goes to its final position with an animatio
 
 **Nested elements.** If several nested elements can move along the axis of the swipe, the innermost one moves first. When it reaches its limit, the next one takes the rest of the move, and gives it back if the finger comes back.
 
+#### Example
+
+In this list, a line goes away if you swipe it far enough to the left, or fast, and comes back otherwise. By default the element only follows a finger. Here the mouse can move it too, with `~mouse:true`.
+
+[Live demo of Ot.Swipe](../../../demo/index.html#swipe)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#swipe), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/swipe.css).
+
+```ocaml
+open Js_of_ocaml
+open Eliom.Content.Html
+open Lwt.Syntax
+
+(* A line that goes away when you swipe it far enough to the left, or fast *)
+let line name =
+  let line = D.div ~a:[D.a_class ["demo-line"]] [D.txt name] in
+  let width () = float (To_dom.of_element line)##.offsetWidth in
+  let compute_final_pos ~velocity pos =
+    (* Where the line would be 0.2 seconds later at this speed *)
+    let target = pos +. (0.2 *. velocity) in
+    if target < -.width () /. 3. then -.width () else 0.
+  in
+  (* The user can still catch the line while it goes away *)
+  let leaving = ref false in
+  let onstart _ = leaving := false in
+  let onend final_pos =
+    leaving := final_pos < 0.;
+    if !leaving
+    then
+      Lwt.async (fun () ->
+          let+ () = Js_of_ocaml_lwt.Lwt_js.sleep 0.3 in
+          if !leaving then Manip.removeSelf line
+      )
+  in
+  let _move_to =
+    Ot.Swipe.bind ~mouse:true ~transition_duration:0.3
+      ~min:(fun () -> -.width ())
+      ~max:(fun () -> 0.)
+      ~compute_final_pos ~onstart ~onend line
+  in
+  line
+
+let demo () =
+  let list = D.div ~a:[D.a_class ["demo-lines"]] [] in
+  let fill _ =
+    Manip.replaceChildren list (List.map line ["Flour"; "Eggs"; "Milk"; "Salt"])
+  in
+  fill ();
+  [list; F.button ~a:[F.a_onclick fill] [F.txt "Fill the list again"]]
+```
+The toolkit has no style sheet for this module.
+
+#### In a client-server application
+
+The element can also be created in shared code. For example, this card can be swiped to the left to show what is behind it:
+
+```ocaml
+  let%shared card content =
+    let card = D.div ~a:[D.a_class ["card"]] content in
+    let _move_to =
+      Ot.Swipe.bind
+        ~min:[%client fun () -> -100.]
+        ~max:[%client fun () -> 0.]
+        ~compute_final_pos:
+          [%client
+            fun ~velocity x ->
+              if x +. (0.2 *. velocity) < -50. then -100. else 0.]
+        card
+    in
+    card
+```
+
+### Moving an element
+
 ```ocaml
 type axis = [ 
   | `X
@@ -5229,12 +5983,39 @@ val bind :
 
 `transition_duration` is the maximum duration of the animation, in seconds (0.3 by default). It is shorter after a fast swipe.
 
-See [`gesture`](./#val-gesture) for `mouse`.
+See `gesture` for `mouse`.
 
 The element has class `ot-swiping` from the beginning of the swipe to the end of the animation. The module sets the CSS property `transform` of the element: do not use it for something else.
 
 ### Writing a widget
 
+If [`bind`](./#val-bind) is not enough, use the functions `create`, `gesture` and `move`. They exist only in the client API.
+
+For example, take a panel fixed at the bottom of the screen, such as a menu or a notification. The user closes it by swiping it down. If the finger goes down by more than half of the panel, or fast enough, the panel leaves the screen, and `on_close` is called, for example to remove it from the page. Otherwise it comes back to its place:
+
+```ocaml
+  let%client close_with_swipe panel on_close =
+    let panel = To_dom.of_element panel in
+    let swipe =
+      Ot.Swipe.create panel ~transform:(Ot.Swipe.translate `Y)
+    in
+    let closed = ref false in
+    Ot.Swipe.gesture ~axis:`Y
+      ~enabled:(fun () -> not !closed)
+      ~range:(fun () -> 0., infinity) (* only down *)
+      ~onend:(fun ~velocity y ->
+        let height = float panel##.offsetHeight in
+        (* Where it would be 0.2 seconds later at this speed *)
+        if y +. (0.2 *. velocity) > height /. 2.
+        then (
+          closed := true;
+          Ot.Swipe.move ~velocity ~by:height ~onend:on_close swipe
+            (fun () ->
+              (* Its new place is below the screen *)
+              panel##.style##.transform :=
+                Js.string (Ot.Swipe.translate `Y height))))
+      panel swipe
+```
 ```ocaml
 type t
 ```
@@ -5318,7 +6099,31 @@ Only one finger is followed at a time in the whole page. The function sets the C
 
 # Module `Ot.Time_picker`
 
-This module implements a clock-style time picker.
+### Time picker
+
+A clock to choose the hours, then the minutes.
+
+[Live demo of Ot.Time_picker](../../../demo/index.html#time-picker)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#time-picker)
+
+```ocaml
+open Eliom.Content.Html
+
+let string_of_time (hours, minutes) = Printf.sprintf "%02d:%02d" hours minutes
+
+let demo () =
+  let clock, time, back_to_hours =
+    Ot.Time_picker.make ~init:(10, 30) ~round_5:true ()
+  in
+  [ clock
+  ; F.button
+      ~a:[F.a_onclick (fun _ -> back_to_hours ())]
+      [F.txt "Change the hour"]
+  ; F.p [F.txt "See you at "; R.txt (React.S.map string_of_time time); F.txt "."]
+  ]
+```
+The style of the clock is in `ot_datetime.css`, with the calendar and the toggle.
 
 ```ocaml
 val make : 
@@ -5366,6 +6171,38 @@ Alias of `make`. Deprecated.
 # Module `Ot.Tip`
 
 ### Tip widget
+
+A small box next to an element, above or below it, where there is enough space. It closes with a click anywhere, or when the page scrolls. This module exists only in the browser.
+
+[Live demo of Ot.Tip](../../../demo/index.html#tip)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#tip), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/tip.css).
+
+```ocaml
+open Js_of_ocaml
+open Eliom.Content.Html
+
+let show_tip origin =
+  ignore
+    (Ot.Tip.display
+       ~container_a:[F.a_class ["ot-tip-menu"; "demo-tip"]]
+       ~origin
+       ~content:(fun _close -> [F.div [F.txt "Click anywhere to close me."]])
+       ()
+    )
+
+let demo () =
+  let help =
+    F.button
+      ~a:
+        [ F.a_aria "label" ["Help"]
+        ; F.a_onclick (fun ev -> Js.Opt.iter ev##.currentTarget show_tip)
+        ]
+      [F.txt "?"]
+  in
+  [F.p [F.txt "Do you need some help? "; help]]
+```
+`ot_tip.css` is required. It has no colors: the demo adds them, and the arrow. Keep the class `ot-tip-menu`: it places the box.
 
 This module implements a `display` function which displays a tip (i.e. a box over the page content).
 
@@ -5421,6 +6258,22 @@ val display :
 
 ### Binary toggle widget
 
+A switch between two positions. [`make`](./#val-make) returns the element and its state, a React signal: the rest of the page can follow it. The switch does not work with the keyboard.
+
+[Live demo of Ot.Toggle](../../../demo/index.html#toggle)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#toggle), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/toggle.css).
+
+```ocaml
+open Eliom.Content.Html
+
+let demo () =
+  let toggle, on = Ot.Toggle.make ~up_txt:"On" ~down_txt:"Off" () in
+  let state = React.S.map (fun on -> if on then "on" else "off") on in
+  [toggle; F.p [F.txt "The light is "; R.txt state; F.txt "."]]
+```
+The style of the toggle is in `ot_datetime.css`, with the time picker. The text of the inactive position is white, for a dark background. On a light one, choose another color, as the demo does.
+
 ```ocaml
 val make : 
   ?init_up:bool ->
@@ -5436,6 +6289,39 @@ val make :
 ---
 
 # Module `Ot.Tongue`
+
+### Tongue
+
+A panel that comes from a side of the screen and stops at the positions that you choose. The user moves it with a finger on a touch screen, and the program with a React event.
+
+[Live demo of Ot.Tongue](../../../demo/index.html#tongue)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#tongue), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/tongue.css).
+
+Here the tongue has two positions: 70 pixels, or its whole content.
+
+```ocaml
+open Eliom.Content.Html
+
+let demo () =
+  let update, move = React.E.create () in
+  let tongue =
+    Ot.Tongue.tongue ~side:`Bottom
+      ~stops:[`Px 70; `Full_content]
+      ~init:(`Px 70) ~update
+      [ F.div
+          ~a:[F.a_class ["demo-tongue"]]
+          [ F.p [F.txt "Drag me up and down with your finger,"]
+          ; F.p [F.txt "or use the buttons."]
+          ]
+      ]
+  in
+  [ F.button ~a:[F.a_onclick (fun _ -> move `Full_content)] [F.txt "Open"]
+  ; F.button ~a:[F.a_onclick (fun _ -> move (`Px 70))] [F.txt "Close"]
+  ; (tongue.Ot.Tongue.elt :> Html_types.div_content elt)
+  ]
+```
+`ot_tongue.css` is required. The demo adds the colors.
 
 ```ocaml
 type simple_stop = [ 
@@ -5514,8 +6400,6 @@ module Carousel : sig ... end
 ```ocaml
 module Color_picker : sig ... end
 ```
-This module implements a color picker.
-
 ```ocaml
 module Drawer : sig ... end
 ```
@@ -5543,18 +6427,12 @@ module Picture_uploader : sig ... end
 ```ocaml
 module Popup : sig ... end
 ```
-Popup widget
-
 ```ocaml
 module Pulltorefresh : sig ... end
 ```
-Pull to refresh This widget can handle any element that needs to be refreshed after being pulled down.
-
 ```ocaml
 module Range : sig ... end
 ```
-Range selection widget
-
 ```ocaml
 module Size : sig ... end
 ```
@@ -5577,8 +6455,6 @@ Elements moved with a finger.
 ```ocaml
 module Time_picker : sig ... end
 ```
-This module implements a clock-style time picker.
-
 ```ocaml
 module Tip : sig ... end
 ```
@@ -5600,7 +6476,47 @@ A text input that suggests values while the user is typing.
 
 #### Example
 
-The suggestions are computed by `search_cities`, a function that can be called from the client (for example an RPC) and returns the cities whose name contains a given text:
+Choose a suggestion with the mouse, or with the arrow keys and Enter. You can also type its whole text, with the same capital letters. Another text is refused when you leave the field.
+
+[Live demo of Ot.Autocomplete](../../../demo/index.html#autocomplete)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#autocomplete)
+
+```ocaml
+open Eliom.Content.Html
+open Lwt.Syntax
+
+let cities =
+  String.split_on_char ' '
+    "Amsterdam Athens Barcelona Berlin Bordeaux Bristol Brussels Budapest \
+     Cambridge Copenhagen Dublin Florence Geneva Hamburg Helsinki Lisbon \
+     London Lyon Madrid Marseille Milan Munich Naples Oslo Paris Porto Prague \
+     Rome Stockholm Toulouse Vienna Warsaw"
+
+(* In a real application, this is often a request to a server *)
+let search text =
+  let+ () = Js_of_ocaml_lwt.Lwt_js.sleep 0.3 in
+  let prefix = String.lowercase_ascii text in
+  List.filter
+    (fun city -> String.starts_with ~prefix (String.lowercase_ascii city))
+    cities
+
+let demo () =
+  let field, _, (city, _) =
+    Ot.Autocomplete.make
+      ~a_inp:[F.a_placeholder "City"; F.a_aria "label" ["City"]]
+      ~to_string:Fun.id search
+  in
+  let message = function
+    | None -> "Where do you live? Try the letter B."
+    | Some city -> "You live in " ^ city ^ "."
+  in
+  [field; F.p [R.txt (React.S.map message city)]]
+```
+
+#### In a client-server application
+
+The widget can also be created in shared code. The suggestions are computed by `search_cities`, a function that can be called from the client (for example an RPC) and returns the cities whose name contains a given text:
 
 ```ocaml
   let%shared city_input () =
@@ -5613,6 +6529,31 @@ The suggestions are computed by `search_cities`, a function that can be called f
     ...
 ```
 `city` is a signal of type `city option`, and `set_city` changes its value.
+
+#### Several values
+
+[`make_multiple`](./#val-make_multiple) displays the chosen values before the input. Each one has a button to remove it, and Backspace in the empty input removes the last one. With `max`, the input is read-only once there are enough values. This demo uses the search function of the first one.
+
+[Live demo of Ot.Autocomplete, several values](../../../demo/index.html#autocomplete-multiple)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#autocomplete-multiple)
+
+```ocaml
+open Eliom.Content.Html
+
+let max = 4
+
+let demo () =
+  let field, _, (cities, _) =
+    Ot.Autocomplete.make_multiple
+      ~a_inp:[F.a_placeholder "Add a city"; F.a_aria "label" ["Add a city"]]
+      ~max ~value:["Paris"; "Rome"] ~to_string:Fun.id Autocomplete.search
+  in
+  let message cities =
+    Printf.sprintf "%d of %d cities chosen." (List.length cities) max
+  in
+  [field; F.p [R.txt (React.S.map message cities)]]
+```
 
 #### Value
 
@@ -5639,7 +6580,7 @@ With `~min_length:0`, suggestions are also displayed when the user enters the em
 
 #### Style
 
-Use the CSS file `ot_autocomplete.css`. The returned element has class `ot-autocomplete`, and also:
+Use the CSS file `ot_autocomplete.css`: the demos need nothing else. The returned element has class `ot-autocomplete`, and also:
 
 - `ot-autocomplete-open` when suggestions are displayed,
 - `ot-autocomplete-loading` while the search function is running, but not during `delay`,
@@ -5715,6 +6656,31 @@ The returned element also has class `ot-autocomplete-multiple`, and `ot-autocomp
 
 # Module `Ot.Buttons`
 
+### Button with a menu
+
+The menu opens when the mouse is over the button, or with a tap on a touch screen. It uses only CSS: there is no way to open it with the keyboard.
+
+[Live demo of Ot.Buttons](../../../demo/index.html#buttons)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#buttons), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/buttons.css).
+
+```ocaml
+open Eliom.Content.Html
+
+let demo () =
+  let choice, choose = React.S.create "nothing yet" in
+  let item name =
+    F.button ~a:[F.a_onclick (fun _ -> choose name)] [F.txt name]
+  in
+  [ F.p [F.txt "You chose: "; R.txt choice; F.txt "."]
+  ; Ot.Buttons.dropdown
+      ~a:[F.a_class ["demo-menu"]]
+      ~menu:[item "Open"; item "Rename"; item "Delete"]
+      [F.txt "File"]
+  ]
+```
+`ot_buttons.css` places the menu, and opens and closes it. The demo adds the borders and the colors.
+
 ```ocaml
 val dropdown : 
   ?a:Html_types.div_attrib Eliom.Content.Html.attrib list ->
@@ -5722,13 +6688,36 @@ val dropdown :
   Html_types.div_content Eliom.Content.Html.elt list ->
   Html_types.div_content Eliom.Content.Html.elt
 ```
+`dropdown ~menu content` creates a dropdown button with `content` as the button's content and `menu` as the menu's content.
 
 
 ---
 
 # Module `Ot.Calendar`
 
-Calendar widget
+### Calendar widget
+
+[`make_date_picker`](./#val-make_date_picker) returns a calendar and the date that the user chooses, a React signal: the rest of the page can follow it.
+
+[Live demo of Ot.Calendar](../../../demo/index.html#calendar)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#calendar)
+
+```ocaml
+open Eliom.Content.Html
+
+let string_of_date (year, month, day) =
+  Printf.sprintf "%04d-%02d-%02d" year month day
+
+let demo () =
+  let calendar, date = Ot.Calendar.make_date_picker () in
+  [ calendar
+  ; F.p [F.txt "You chose "; R.txt (React.S.map string_of_date date); F.txt "."]
+  ]
+```
+[`make`](./#val-make) has more options: highlight some days, or call a function after each click. With `make`, only the highlighted days are clickable, unless you give `~click_non_highlighted:true`. Both functions can allow only the dates of a period. `~intl` translates the names of the days and of the months, and `~names` the names of the arrows and of the lists, for screen readers.
+
+The style of the calendar is in `ot_datetime.css`, with the time picker and the toggle. The calendar takes the width of its container, from 280 to 320 pixels. Its colors are CSS variables, to set on `.ot-c-table`, for example `--ot-c-accent`: the style sheet lists them, with the classes of the elements.
 
 ```ocaml
 type intl = {
@@ -5821,7 +6810,150 @@ This module also defines two other widgets related to the carousel:
 
 - bullets displays the current position in the carousel (as a set of bullets),
 - ribbon: display a swipeable horizontal menu to navigate the carousel.
-You can use all these widgets in client or server OCaml side programs.
+You can use all these widgets in client or server OCaml side programs. They need the style sheet `ot_carousel.css`, loaded before yours.
+
+Here are three examples.
+
+#### Buttons and bullets
+
+The buttons and the bullets are separate widgets, to place where you want. They follow the position of the carousel, the signal `pos`, and move it through a React event. The arrow keys move it too: click in the demo first.
+
+[Live demo of Ot.Carousel with buttons and bullets](../../../demo/index.html#carousel)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#carousel), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/carousel.css).
+
+```ocaml
+open Eliom.Content.Html
+
+let page color =
+  F.div ~a:[F.a_style ("background-color: " ^ color)] [F.txt color]
+
+let demo () =
+  let pages = List.map page ["firebrick"; "darkgreen"; "steelblue"; "indigo"] in
+  let length = List.length pages in
+  (* [change] moves the carousel, through the event [update] *)
+  let update, change = React.E.create () in
+  let {Ot.Carousel.elt; pos; vis_elts; _} =
+    Ot.Carousel.make ~a:[F.a_class ["demo-carousel"]] ~update pages
+  in
+  let box =
+    D.div
+      ~a:[D.a_role ["group"]; D.a_aria "label" ["Colors"]; D.a_tabindex 0]
+      [ elt
+      ; F.div
+          ~a:[F.a_class ["demo-carousel-controls"]]
+          [ Ot.Carousel.previous
+              ~a:[F.a_aria "label" ["Previous"]]
+              ~change ~pos []
+          ; Ot.Carousel.bullets ~change ~pos ~length ~size:vis_elts ()
+          ; Ot.Carousel.next
+              ~a:[F.a_aria "label" ["Next"]]
+              ~change ~pos ~vis_elts ~length []
+          ]
+      ]
+  in
+  (* The arrow keys work when the focus is in the box *)
+  Lwt.async (fun () -> Ot.Carousel.bind_arrow_keys ~change (To_dom.of_div box));
+  [box]
+```
+By default a carousel is 200 pixels wide and 150 pixels high. The style sheet of the demo changes this size, lays out the controls, and draws the arrows. The bullets are white: they need a dark background.
+
+#### Tabs
+
+[`ribbon`](./#val-ribbon) displays the titles of the pages, with a cursor that follows the finger during a swipe. With the parameter `full_height`, and `height: auto` in the style sheet, the pages have no scroll bar of their own: the window scrolls, and each tab keeps its position. The arrow keys work here too.
+
+[Live demo of Ot.Carousel with tabs](../../../demo/index.html#carousel-tabs)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#carousel-tabs), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/carousel_tabs.css).
+
+```ocaml
+open Eliom.Content.Html
+
+let tabs =
+  [ ( "Ingredients"
+    , [ "250 g of flour"
+      ; "4 eggs"
+      ; "50 cl of milk"
+      ; "50 g of melted butter"
+      ; "A pinch of salt"
+      ] )
+  ; ( "Recipe"
+    , [ "Mix the flour and the salt, and make a well in the middle."
+      ; "Break the eggs into the well, and mix from the middle."
+      ; "Pour the milk little by little while mixing, to avoid lumps."
+      ; "Add the melted butter, and let the batter rest for one hour."
+      ; "Pour a small ladle of batter in a hot pan, and spread it."
+      ; "Turn the crêpe over when its edge is golden."
+      ] )
+  ; "Advice", ["The first crêpe is always a failure. Eat it anyway."]
+  ]
+
+let page lines = F.div (List.map (fun line -> F.p [F.txt line]) lines)
+
+let demo () =
+  let titles = List.map (fun (title, _) -> [F.txt title]) tabs in
+  let pages = List.map (fun (_, lines) -> page lines) tabs in
+  let update, change = React.E.create () in
+  let header = D.div ~a:[D.a_class ["demo-tabs-header"]] [] in
+  let header_bottom () =
+    int_of_float (Ot.Size.client_bottom (To_dom.of_div header))
+  in
+  (* The window scrolls, not the pages: each tab keeps its own position *)
+  let {Ot.Carousel.elt; pos; swipe_pos; _} =
+    Ot.Carousel.make ~update ~full_height:(`Header header_bottom) pages
+  in
+  Manip.appendChild header
+    (Ot.Carousel.ribbon ~change ~pos ~cursor:swipe_pos titles);
+  let box =
+    D.div
+      ~a:
+        [ D.a_class ["demo-tabs"]
+        ; D.a_role ["group"]
+        ; D.a_aria "label" ["Pancakes"]
+        ; D.a_tabindex 0
+        ]
+      [header; elt]
+  in
+  Lwt.async (fun () -> Ot.Carousel.bind_arrow_keys ~change (To_dom.of_div box));
+  [box]
+```
+
+#### Wheel
+
+[`wheel`](./#val-wheel) puts the blocks on a cylinder, for example to choose a date or a time. Turn it with the buttons, or with a finger on a touch screen. With `~loop:true`, the first block comes after the last one: here, midnight comes after 23:00. Give it to the buttons too, otherwise their arrows disappear at the two ends of the list.
+
+[Live demo of Ot.Carousel, wheel](../../../demo/index.html#carousel-wheel)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#carousel-wheel), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/carousel_wheel.css).
+
+```ocaml
+open Eliom.Content.Html
+
+let hours = List.init 24 (Printf.sprintf "%02d:00")
+
+let demo () =
+  let faces = List.map (fun hour -> F.div [F.txt hour]) hours in
+  let update, change = React.E.create () in
+  let wheel, pos, _ = Ot.Carousel.wheel ~loop:true ~update ~position:10 faces in
+  let hour = React.S.map (List.nth hours) pos in
+  [ F.div
+      ~a:[F.a_class ["demo-wheel"]]
+      [ wheel
+      ; F.div
+          [ Ot.Carousel.previous
+              ~a:[F.a_aria "label" ["Earlier"]]
+              ~loop:true ~change ~pos []
+          ; Ot.Carousel.next
+              ~a:[F.a_aria "label" ["Later"]]
+              ~loop:true ~change ~pos ~vis_elts:(React.S.const 1)
+              ~length:(List.length hours) []
+          ]
+      ]
+  ; F.p [F.txt "See you at "; R.txt hour; F.txt "."]
+  ]
+```
+
+### Reference
 
 ```ocaml
 type 'a t = {
@@ -5995,7 +7127,37 @@ Button to go to the next page (or more pages if `offset` is present). It has cla
 
 # Module `Ot.Color_picker`
 
-This module implements a color picker.
+### Color picker
+
+[`make`](./#val-make) returns the color picker and the color that the user chooses, a React signal. The color is given by its hue, its saturation and its value, and [`hsv_to_rgb`](./#val-hsv_to_rgb) converts it. The widget does not work with the keyboard.
+
+[Live demo of Ot.Color_picker](../../../demo/index.html#color-picker)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#color-picker), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/color_picker.css).
+
+```ocaml
+open Eliom.Content.Html
+
+let css_color (hue, saturation, value) =
+  let red, green, blue = Ot.Color_picker.hsv_to_rgb hue saturation value in
+  Printf.sprintf "rgb(%.0f, %.0f, %.0f)" red green blue
+
+let demo () =
+  let picker, color = Ot.Color_picker.make ~hsv:(210, 0.8, 0.8) () in
+  let color = React.S.map css_color color in
+  [ picker
+  ; F.p
+      [ F.span
+          ~a:
+            [ F.a_class ["demo-color"]
+            ; R.a_style (React.S.map (( ^ ) "background-color: ") color)
+            ]
+          []
+      ; R.txt color
+      ]
+  ]
+```
+`ot_color_picker.css` is required. The demo adds the style of the rectangle that shows the color.
 
 ```ocaml
 val hsv_to_rgb : int -> float -> float -> float * float * float
@@ -6019,6 +7181,38 @@ val make :
 # Module `Ot.Drawer`
 
 ### Drawer menu for mobile and Web applications
+
+A panel, usually a menu, that comes from a side of the screen: the left one by default. It has its own button. It closes with a click outside, or when the user pushes it back with a finger on a touch screen. The program can also open and close it.
+
+[Live demo of Ot.Drawer](../../../demo/index.html#drawer)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#drawer), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/drawer.css).
+
+[`drawer`](./#val-drawer) returns the element, a function to open it, and a function to close it. Here the items of the menu close the drawer, so they are added after its creation.
+
+```ocaml
+open Eliom.Content.Html
+
+let demo () =
+  let page, go_to = React.S.create "Home" in
+  let menu = D.ul ~a:[D.a_class ["demo-drawer-menu"]] [] in
+  let drawer, open_drawer, close_drawer = Ot.Drawer.drawer [menu] in
+  let item name =
+    let choose _ = go_to name; close_drawer () in
+    F.li [F.button ~a:[F.a_onclick choose] [F.txt name]]
+  in
+  Manip.appendChildren menu [item "Home"; item "Messages"; item "Settings"];
+  [ drawer
+  ; F.div
+      ~a:[F.a_class ["demo-drawer-page"]]
+      [ F.p [F.txt "Page: "; R.txt page]
+      ; F.button
+          ~a:[F.a_onclick (fun _ -> open_drawer ())]
+          [F.txt "Open the menu"]
+      ]
+  ]
+```
+`ot_drawer.css` is required. The demo adds the style of the menu.
 
 ```ocaml
 val drawer : 
@@ -6058,6 +7252,109 @@ If present, function `onclose` is called just after the drawer is closed (not if
 # Module `Ot.Form`
 
 ### Reactive form widgets
+
+Inputs that come with a React signal of their value, and tools to check and to send what the user types. They need the style sheet `ot_form.css`, loaded before yours. Here are two examples.
+
+#### Example: a form that checks its fields
+
+The button is active only when the three fields are correct: it follows a signal computed from their values. There is no `<form>` element: the button calls a function of the program.
+
+[Live demo of Ot.Form with a sign-up form](../../../demo/index.html#form-signup)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#form-signup), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/form_signup.css).
+
+```ocaml
+open Js_of_ocaml
+open Eliom.Content.Html
+
+(* In characters, not in bytes *)
+let length text = (Js.string text)##.length
+
+let demo () =
+  let name, (name_value, _) =
+    Ot.Form.reactive_input
+      ~a:[F.a_placeholder "Name"; F.a_aria "label" ["Name"]]
+      ()
+  in
+  let password, input, _ =
+    Ot.Form.password_input
+      ~a:[F.a_aria "label" ["Password"]]
+      ~placeholder:"Password, 8 characters or more" ()
+  in
+  let password_value, _ = Ot.Form.reactify_input input in
+  let terms = Ot.Form.reactive_checkbox [F.txt "I accept the terms"] in
+  let incomplete =
+    React.S.l3
+      (fun name password terms ->
+        String.trim name = "" || length password < 8 || not terms
+      )
+      name_value password_value terms#value
+  in
+  let message, set_message = React.S.create "" in
+  let sign_up _ = set_message ("Welcome, " ^ React.S.value name_value ^ "!") in
+  [ F.div
+      ~a:[F.a_class ["demo-form"]]
+      [ name
+      ; password
+      ; terms#label
+      ; Ot.Form.disableable_button
+          ~a:[F.a_onclick sign_up]
+          ~disabled:incomplete
+          [F.txt "Sign up"]
+      ; F.p [R.txt message]
+      ]
+  ]
+```
+
+#### Example: inputs
+
+Some of the inputs of the module, with their current value on the right. The signal of the last one waits until the user stops typing: use it for example to search on a server. The limits of the first one, `~min` and `~max`, are only for its two buttons: check the number that the user types.
+
+[Live demo of the inputs of Ot.Form](../../../demo/index.html#form-inputs)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#form-inputs), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/form_inputs.css).
+
+```ocaml
+open Eliom.Content.Html
+
+let row name input value =
+  F.div
+    ~a:[F.a_class ["demo-row"]]
+    [F.span [F.txt name]; input; F.span [R.txt value]]
+
+(* The name of an input, for screen readers *)
+let label name = F.a_aria "label" [name]
+
+let demo () =
+  let size, size_value = Ot.Form.int_input ~min:1 ~max:10 3 in
+  let size = F.div ~a:[F.a_role ["group"]; label "Size"] [size] in
+  let color, (color_value, _) =
+    Ot.Form.reactive_select
+      ~a:[label "Color"]
+      ~options:["red", "Red"; "green", "Green"; "blue", "Blue"]
+      ()
+  in
+  let gift = Ot.Form.reactive_checkbox ~style:`Toggle [F.txt "Gift"] in
+  let date, (date_value, _) =
+    Ot.Form.reactive_date_input ~a:[label "Date"] ()
+  in
+  let search, (_, search_value, _) =
+    Ot.Form.debounced_input ~a:[label "Search"] ~delay:0.5 ()
+  in
+  let string_of_size = function Ok n -> string_of_int n | Error () -> "?" in
+  let string_of_date = function
+    | Some date -> Ot.Form.string_of_date date
+    | None -> "no date"
+  in
+  [ row "Size" size (React.S.map string_of_size size_value)
+  ; row "Color" color color_value
+  ; row "Option" gift#label (React.S.map string_of_bool gift#value)
+  ; row "Date" date (React.S.map string_of_date date_value)
+  ; row "Search" search search_value
+  ]
+```
+
+#### Reactive components
 
 ```ocaml
 type 'a react_component =
@@ -9677,6 +10974,30 @@ Each icon is rendered as an empty `<i class="ot-icon ...">` element whose CSS cl
 
 Use [`Ot.Icons.F`](./Ot-Icons-F.md) for static HTML and [`Ot.Icons.D`](./Ot-Icons-D.md) for HTML with DOM identity (typically when you need to refer to the produced element from client code), the same way Eliom exposes [`Eliom.Content.Html.F`](../../../eliom/dev/eliom.server/Eliom-Content-Html-F.md) and [`Eliom.Content.Html.D`](../../../eliom/dev/eliom.server/Eliom-Content-Html-D.md).
 
+[Live demo of Ot.Icons](../../../demo/index.html#icons)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#icons), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/icons.css).
+
+```ocaml
+open Eliom.Content.Html
+
+let icons =
+  [ "user", Ot.Icons.F.user ()
+  ; "config", Ot.Icons.F.config ()
+  ; "question", Ot.Icons.F.question ()
+  ; "close", Ot.Icons.F.close ()
+  ; "signout", Ot.Icons.F.signout ()
+  ; "shutdown", Ot.Icons.F.shutdown ()
+  ; "spinner", Ot.Icons.F.spinner ()
+  ; "plus", Ot.Icons.F.plus ()
+  ]
+
+let demo () =
+  let show (name, icon) = F.div [icon; F.div [F.txt name]] in
+  [F.div ~a:[F.a_class ["demo-icons"]] (List.map show icons)]
+```
+The image of the spinner is in another style sheet, `ot_spinner.css`.
+
 ```ocaml
 module type S = sig ... end
 ```
@@ -9738,6 +11059,55 @@ module List : sig ... end
 
 # Module `Ot.Page_transition`
 
+### Page transition
+
+This widget helps realize page transition with screenshots. It animates the change of page of an Eliom application, as in a mobile application: the new page slides over a picture of the old one, and goes back the other way when the user goes back in the history.
+
+The program gives the picture. In a mobile application, a plugin can take a screenshot. In this example, it is a copy of the elements of the page. If the plugin returns the address of an image, use the function `install_global_handler_withURI`: it needs no functor. This module exists only in the browser.
+
+```ocaml
+open Js_of_ocaml
+open Eliom.Content.Html
+
+module Transition = Ot.Page_transition.Make (struct
+  type screenshot = Dom_html.element Js.t
+
+  let screenshot_container screenshot =
+    D.div
+      ~a:[D.a_class ["ot-page-transition-ss-container"]]
+      (List.map Of_dom.of_element (Option.to_list screenshot))
+end)
+
+(* The "screenshot" is a copy of the elements of the page, at the position where the
+   page is scrolled, on the background of the page (white here) *)
+let take_screenshot callback =
+  let copy = Dom_html.createDiv Dom_html.document in
+  let style = copy##.style in
+  let _, scroll = Dom_html.getDocumentScroll () in
+  style##.position := Js.string "absolute";
+  style##.width := Js.string "100%";
+  style##.minHeight := Js.string "100%";
+  style##.top := Js.string (Printf.sprintf "%.0fpx" (-.scroll));
+  style##.backgroundColor := Js.string "white";
+  List.iter
+    (fun node -> Dom.appendChild copy (node##cloneNode Js._true))
+    (Dom.list_of_nodeList Dom_html.document##.body##.childNodes);
+  callback (copy :> Dom_html.element Js.t)
+
+(* Backward when the user comes back to a page of the history *)
+let animation_type {Eliom.Client.target_id; origin_id; _} =
+  match target_id with
+  | Some id when id < origin_id -> Ot.Page_transition.Backward
+  | _ -> Ot.Page_transition.Forward
+
+(* To call once, when the client-side program starts *)
+let install () =
+  Transition.install_global_handler ~take_screenshot ~animation_type ()
+```
+`ot_page_transition.css` is required.
+
+There is no live demo, because the demos of this documentation are programs with only one page.
+
 
 ---
 
@@ -9745,7 +11115,52 @@ module List : sig ... end
 
 ### Picture uploader widget
 
-`Picture_uploader` allows the user to see a picture he wants to send to the before sending it server. Also, controllers can be added to allow the user to specify a cropping area. No cropping is actually done on the client side, it MUST be handled on server side.
+`Picture_uploader` allows the user to see a picture before sending it to the server. Also, controllers can be added to allow the user to specify a cropping area, with a mouse or a finger. No cropping is actually done on the client side, it MUST be handled on server side: the function that sends the file receives the whole file, and the part to remove on each side, in percent.
+
+[Live demo of Ot.Picture_uploader](../../../demo/index.html#picture-uploader)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#picture-uploader), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/picture_uploader.css).
+
+This demo uses [`mk_form`](./#val-mk_form). It does not send anything: it shows what an application would send. To send the file to an Eliom service, use the functions `mk_service` and `ocaml_service_upload`. `~crop:(Some 1.)` asks for a square.
+
+```ocaml
+open Js_of_ocaml
+open Eliom.Content.Html
+open Lwt.Syntax
+
+(* An application would send to its server the file and the part to remove on each
+   side, in percent *)
+let upload result ?progress:_ ?cropping file =
+  let top, right, bottom, left =
+    match cropping with
+    | Some cropping -> React.S.value cropping
+    | None -> 0., 0., 0., 0.
+  in
+  Manip.replaceChildren result
+    [ F.txt
+        (Printf.sprintf
+           "%s: %d bytes. Remove %.0f%% (top), %.0f%% (right), %.0f%% \
+            (bottom), %.0f%% (left)."
+           (Js.to_string file##.name)
+           file##.size top right bottom left
+        )
+    ];
+  Lwt.return_unit
+
+let demo () =
+  let result = D.p [D.txt "The picture stays in your browser."] in
+  let form =
+    let* form =
+      Ot.Picture_uploader.mk_form ~crop:(Some 1.)
+        ~input:([], [F.txt "Choose a picture"])
+        ~submit:([], [F.txt "Send"])
+        (upload result)
+    in
+    Lwt.return [form]
+  in
+  [Ot.Spinner.with_spinner_no_lwt ~a:[F.a_class ["demo-picture"]] form; result]
+```
+`ot_picture_uploader.css` is required. The demo changes the size of the picture and the look of the first button.
 
 ```ocaml
 type cropping = (float * float * float * float) React.S.t
@@ -9826,7 +11241,55 @@ val mk_service : string -> 'a Deriving_Json.t -> ('a, 'b) service
 
 # Module `Ot.Popup`
 
-Popup widget
+### Popup widget
+
+A window over the page, with an optional button to close it. The page behind does not scroll in the meantime. A popup can also ask a question: the answer is a promise, so the code that needs it is written in sequence.
+
+[Live demo of Ot.Popup](../../../demo/index.html#popup)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#popup), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/popup.css).
+
+```ocaml
+open Eliom.Content.Html
+open Lwt.Syntax
+
+let open_popup () =
+  let* _ =
+    Ot.Popup.popup
+      ~close_button:[F.txt "×"]
+      ~close_on_background_click:true
+      (fun close ->
+        Lwt.return
+          (F.div
+             [ F.p [F.txt "Click outside or press Escape to close me."]
+             ; F.button ~a:[F.a_onclick (fun _ -> Lwt.async close)] [F.txt "OK"]
+             ]
+          )
+      )
+  in
+  Lwt.return_unit
+
+let demo () =
+  let answer, set_answer = React.S.create "" in
+  let ask () =
+    let* tea =
+      Ot.Popup.confirm
+        [F.p [F.txt "Would you like some tea?"]]
+        [F.txt "Yes"]
+        [F.txt "No"]
+    in
+    set_answer (if tea then "Tea it is." else "No tea, then.");
+    Lwt.return_unit
+  in
+  let button action label =
+    F.button ~a:[F.a_onclick (fun _ -> Lwt.async action)] [F.txt label]
+  in
+  [ button open_popup "Open a popup"
+  ; button ask "Ask a question"
+  ; F.p [R.txt answer]
+  ]
+```
+`ot_popup.css` places the popup and the background. Give the class `ot-popup` the size and the padding that you want, as the demo does.
 
 ```ocaml
 val hcf : 
@@ -9843,7 +11306,39 @@ Section with header, content and footer. `header` and `footer` are empty by defa
 
 # Module `Ot.Pulltorefresh`
 
-Pull to refresh This widget can handle any element that needs to be refreshed after being pulled down.
+### Pull to refresh
+
+This widget can handle any element that needs to be refreshed after being pulled down with a finger, from the top of the page.
+
+It needs a touch screen. On a computer, in this demo only, the mouse acts as the finger.
+
+[Live demo of Ot.Pulltorefresh](../../../demo/index.html#pulltorefresh)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#pulltorefresh), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/pulltorefresh.css).
+
+The function given to the widget refreshes the content, and returns whether it worked. By default the gesture is active only in a mobile application: `~app_only:false` adds it to the Web page too. `~scale:8.` makes the gesture shorter: about 100 pixels, instead of 256 by default.
+
+```ocaml
+open Eliom.Content.Html
+open Lwt.Syntax
+
+let demo () =
+  let list = D.ul [D.li [D.txt "Message 1"]] in
+  let count = ref 1 in
+  (* The result tells whether the refresh succeeded *)
+  let refresh () =
+    let* () = Js_of_ocaml_lwt.Lwt_js.sleep 1. in
+    incr count;
+    Manip.insertFirstChild list
+      (F.li [F.txt (Printf.sprintf "Message %d" !count)]);
+    Lwt.return_true
+  in
+  let content =
+    F.div ~a:[F.a_class ["demo-pull"]] [F.p [F.txt "Pull me down"]; list]
+  in
+  [Ot.Pulltorefresh.make ~app_only:false ~scale:8. ~content refresh]
+```
+`ot_pull_to_refresh.css` is required, with `ot_icons.css` and `ot_spinner.css` for the default spinner. It expects `box-sizing: border-box` on the elements with class `ot-pull-refresh-head-container`: the demo adds it.
 
 ```ocaml
 type state = 
@@ -9877,7 +11372,38 @@ Creates a pull-to-refresh container from an html element. `?a` is the attribute 
 
 # Module `Ot.Range`
 
-Range selection widget
+### Range selection widget
+
+The user chooses a value in a list, with two buttons. After the last value, the widget goes back to the first one. The buttons do not work with the keyboard.
+
+[Live demo of Ot.Range](../../../demo/index.html#range)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#range), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/range.css).
+
+```ocaml
+open Eliom.Content.Html
+
+let days =
+  [| "Monday"
+   ; "Tuesday"
+   ; "Wednesday"
+   ; "Thursday"
+   ; "Friday"
+   ; "Saturday"
+   ; "Sunday"
+  |]
+
+let demo () =
+  let range, day =
+    Ot.Range.make ~txt_up:"▲" ~txt_down:"▼" ~f:(Array.get days)
+      (Array.length days)
+  in
+  [ range
+  ; F.p
+      [F.txt "See you on "; R.txt (React.S.map (Array.get days) day); F.txt "."]
+  ]
+```
+The toolkit has no style sheet for this widget: start from the one of the demo.
 
 ```ocaml
 val make : 
@@ -9901,6 +11427,45 @@ val make :
 # Module `Ot.Spinner`
 
 ### Spinner widget
+
+An animation, displayed while a promise computes some content, and then replaced with this content. If the promise fails, the widget shows an error.
+
+[Live demo of Ot.Spinner](../../../demo/index.html#spinner)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#spinner)
+
+This demo uses `with_spinner_no_lwt`, which returns the element immediately. It exists only in the browser. In shared code, use [`with_spinner`](./#val-with_spinner): on the server, it waits for the content, and the page has no spinner.
+
+```ocaml
+open Js_of_ocaml
+open Eliom.Content.Html
+open Lwt.Syntax
+
+let slow_content () =
+  let* () = Js_of_ocaml_lwt.Lwt_js.sleep 2. in
+  Lwt.return [F.p [F.txt "Here is the content."]]
+
+let failure () =
+  let* () = Js_of_ocaml_lwt.Lwt_js.sleep 2. in
+  Lwt.fail_with "no network"
+
+(* The details are for the console, not for the user *)
+let show_error exn =
+  Console.console##error (Js.string (Printexc.to_string exn));
+  [F.p [F.txt "It does not work. Try again later."]]
+
+let demo () =
+  let result = D.div [] in
+  let load content _ =
+    Manip.replaceChildren result
+      [Ot.Spinner.with_spinner_no_lwt ~fail:show_error (content ())]
+  in
+  [ F.button ~a:[F.a_onclick (load slow_content)] [F.txt "Load"]
+  ; F.button ~a:[F.a_onclick (load failure)] [F.txt "Load with an error"]
+  ; result
+  ]
+```
+The spinner needs `ot_spinner.css` and `ot_icons.css`.
 
 ```ocaml
 val with_spinner : 
@@ -9943,6 +11508,80 @@ The element follows the finger, then goes to its final position with an animatio
 
 **Nested elements.** If several nested elements can move along the axis of the swipe, the innermost one moves first. When it reaches its limit, the next one takes the rest of the move, and gives it back if the finger comes back.
 
+#### Example
+
+In this list, a line goes away if you swipe it far enough to the left, or fast, and comes back otherwise. By default the element only follows a finger. Here the mouse can move it too, with `~mouse:true`.
+
+[Live demo of Ot.Swipe](../../../demo/index.html#swipe)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#swipe), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/swipe.css).
+
+```ocaml
+open Js_of_ocaml
+open Eliom.Content.Html
+open Lwt.Syntax
+
+(* A line that goes away when you swipe it far enough to the left, or fast *)
+let line name =
+  let line = D.div ~a:[D.a_class ["demo-line"]] [D.txt name] in
+  let width () = float (To_dom.of_element line)##.offsetWidth in
+  let compute_final_pos ~velocity pos =
+    (* Where the line would be 0.2 seconds later at this speed *)
+    let target = pos +. (0.2 *. velocity) in
+    if target < -.width () /. 3. then -.width () else 0.
+  in
+  (* The user can still catch the line while it goes away *)
+  let leaving = ref false in
+  let onstart _ = leaving := false in
+  let onend final_pos =
+    leaving := final_pos < 0.;
+    if !leaving
+    then
+      Lwt.async (fun () ->
+          let+ () = Js_of_ocaml_lwt.Lwt_js.sleep 0.3 in
+          if !leaving then Manip.removeSelf line
+      )
+  in
+  let _move_to =
+    Ot.Swipe.bind ~mouse:true ~transition_duration:0.3
+      ~min:(fun () -> -.width ())
+      ~max:(fun () -> 0.)
+      ~compute_final_pos ~onstart ~onend line
+  in
+  line
+
+let demo () =
+  let list = D.div ~a:[D.a_class ["demo-lines"]] [] in
+  let fill _ =
+    Manip.replaceChildren list (List.map line ["Flour"; "Eggs"; "Milk"; "Salt"])
+  in
+  fill ();
+  [list; F.button ~a:[F.a_onclick fill] [F.txt "Fill the list again"]]
+```
+The toolkit has no style sheet for this module.
+
+#### In a client-server application
+
+The element can also be created in shared code. For example, this card can be swiped to the left to show what is behind it:
+
+```ocaml
+  let%shared card content =
+    let card = D.div ~a:[D.a_class ["card"]] content in
+    let _move_to =
+      Ot.Swipe.bind
+        ~min:[%client fun () -> -100.]
+        ~max:[%client fun () -> 0.]
+        ~compute_final_pos:
+          [%client
+            fun ~velocity x ->
+              if x +. (0.2 *. velocity) < -50. then -100. else 0.]
+        card
+    in
+    card
+```
+
+### Moving an element
+
 ```ocaml
 type axis = [ 
   | `X
@@ -9979,6 +11618,33 @@ The element has class `ot-swiping` from the beginning of the swipe to the end of
 
 ### Writing a widget
 
+If [`bind`](./#val-bind) is not enough, use the functions `create`, `gesture` and `move`. They exist only in the client API.
+
+For example, take a panel fixed at the bottom of the screen, such as a menu or a notification. The user closes it by swiping it down. If the finger goes down by more than half of the panel, or fast enough, the panel leaves the screen, and `on_close` is called, for example to remove it from the page. Otherwise it comes back to its place:
+
+```ocaml
+  let%client close_with_swipe panel on_close =
+    let panel = To_dom.of_element panel in
+    let swipe =
+      Ot.Swipe.create panel ~transform:(Ot.Swipe.translate `Y)
+    in
+    let closed = ref false in
+    Ot.Swipe.gesture ~axis:`Y
+      ~enabled:(fun () -> not !closed)
+      ~range:(fun () -> 0., infinity) (* only down *)
+      ~onend:(fun ~velocity y ->
+        let height = float panel##.offsetHeight in
+        (* Where it would be 0.2 seconds later at this speed *)
+        if y +. (0.2 *. velocity) > height /. 2.
+        then (
+          closed := true;
+          Ot.Swipe.move ~velocity ~by:height ~onend:on_close swipe
+            (fun () ->
+              (* Its new place is below the screen *)
+              panel##.style##.transform :=
+                Js.string (Ot.Swipe.translate `Y height))))
+      panel swipe
+```
 ```ocaml
 type t
 ```
@@ -9995,7 +11661,31 @@ The functions below exist on the client only.
 
 # Module `Ot.Time_picker`
 
-This module implements a clock-style time picker.
+### Time picker
+
+A clock to choose the hours, then the minutes.
+
+[Live demo of Ot.Time_picker](../../../demo/index.html#time-picker)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#time-picker)
+
+```ocaml
+open Eliom.Content.Html
+
+let string_of_time (hours, minutes) = Printf.sprintf "%02d:%02d" hours minutes
+
+let demo () =
+  let clock, time, back_to_hours =
+    Ot.Time_picker.make ~init:(10, 30) ~round_5:true ()
+  in
+  [ clock
+  ; F.button
+      ~a:[F.a_onclick (fun _ -> back_to_hours ())]
+      [F.txt "Change the hour"]
+  ; F.p [F.txt "See you at "; R.txt (React.S.map string_of_time time); F.txt "."]
+  ]
+```
+The style of the clock is in `ot_datetime.css`, with the calendar and the toggle.
 
 ```ocaml
 val make : 
@@ -10042,12 +11732,62 @@ Alias of `make`. Deprecated.
 
 # Module `Ot.Tip`
 
+### Tip widget
+
+A small box next to an element, above or below it, where there is enough space. It closes with a click anywhere, or when the page scrolls. This module exists only in the browser.
+
+[Live demo of Ot.Tip](../../../demo/index.html#tip)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#tip), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/tip.css).
+
+```ocaml
+open Js_of_ocaml
+open Eliom.Content.Html
+
+let show_tip origin =
+  ignore
+    (Ot.Tip.display
+       ~container_a:[F.a_class ["ot-tip-menu"; "demo-tip"]]
+       ~origin
+       ~content:(fun _close -> [F.div [F.txt "Click anywhere to close me."]])
+       ()
+    )
+
+let demo () =
+  let help =
+    F.button
+      ~a:
+        [ F.a_aria "label" ["Help"]
+        ; F.a_onclick (fun ev -> Js.Opt.iter ev##.currentTarget show_tip)
+        ]
+      [F.txt "?"]
+  in
+  [F.p [F.txt "Do you need some help? "; help]]
+```
+`ot_tip.css` is required. It has no colors: the demo adds them, and the arrow. Keep the class `ot-tip-menu`: it places the box.
+
 
 ---
 
 # Module `Ot.Toggle`
 
 ### Binary toggle widget
+
+A switch between two positions. [`make`](./#val-make) returns the element and its state, a React signal: the rest of the page can follow it. The switch does not work with the keyboard.
+
+[Live demo of Ot.Toggle](../../../demo/index.html#toggle)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#toggle), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/toggle.css).
+
+```ocaml
+open Eliom.Content.Html
+
+let demo () =
+  let toggle, on = Ot.Toggle.make ~up_txt:"On" ~down_txt:"Off" () in
+  let state = React.S.map (fun on -> if on then "on" else "off") on in
+  [toggle; F.p [F.txt "The light is "; R.txt state; F.txt "."]]
+```
+The style of the toggle is in `ot_datetime.css`, with the time picker. The text of the inactive position is white, for a dark background. On a light one, choose another color, as the demo does.
 
 ```ocaml
 val make : 
@@ -10064,6 +11804,39 @@ val make :
 ---
 
 # Module `Ot.Tongue`
+
+### Tongue
+
+A panel that comes from a side of the screen and stops at the positions that you choose. The user moves it with a finger on a touch screen, and the program with a React event.
+
+[Live demo of Ot.Tongue](../../../demo/index.html#tongue)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#tongue), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/tongue.css).
+
+Here the tongue has two positions: 70 pixels, or its whole content.
+
+```ocaml
+open Eliom.Content.Html
+
+let demo () =
+  let update, move = React.E.create () in
+  let tongue =
+    Ot.Tongue.tongue ~side:`Bottom
+      ~stops:[`Px 70; `Full_content]
+      ~init:(`Px 70) ~update
+      [ F.div
+          ~a:[F.a_class ["demo-tongue"]]
+          [ F.p [F.txt "Drag me up and down with your finger,"]
+          ; F.p [F.txt "or use the buttons."]
+          ]
+      ]
+  in
+  [ F.button ~a:[F.a_onclick (fun _ -> move `Full_content)] [F.txt "Open"]
+  ; F.button ~a:[F.a_onclick (fun _ -> move (`Px 70))] [F.txt "Close"]
+  ; (tongue.Ot.Tongue.elt :> Html_types.div_content elt)
+  ]
+```
+`ot_tongue.css` is required. The demo adds the colors.
 
 ```ocaml
 type simple_stop = [ 
@@ -10136,16 +11909,12 @@ module Buttons : sig ... end
 ```ocaml
 module Calendar : sig ... end
 ```
-Calendar widget
-
 ```ocaml
 module Carousel : sig ... end
 ```
 ```ocaml
 module Color_picker : sig ... end
 ```
-This module implements a color picker.
-
 ```ocaml
 module Drawer : sig ... end
 ```
@@ -10175,18 +11944,12 @@ module Picture_uploader : sig ... end
 ```ocaml
 module Popup : sig ... end
 ```
-Popup widget
-
 ```ocaml
 module Pulltorefresh : sig ... end
 ```
-Pull to refresh This widget can handle any element that needs to be refreshed after being pulled down.
-
 ```ocaml
 module Range : sig ... end
 ```
-Range selection widget
-
 ```ocaml
 module Size : sig ... end
 ```
@@ -10207,8 +11970,6 @@ Elements moved with a finger.
 ```ocaml
 module Time_picker : sig ... end
 ```
-This module implements a clock-style time picker.
-
 ```ocaml
 module Tip : sig ... end
 ```

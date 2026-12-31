@@ -2,6 +2,22 @@
 
 ### Binary toggle widget
 
+A switch between two positions. [`make`](./#val-make) returns the element and its state, a React signal: the rest of the page can follow it. The switch does not work with the keyboard.
+
+[Live demo of Ot.Toggle](../../../demo/index.html#toggle)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#toggle), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/toggle.css).
+
+```ocaml
+open Eliom.Content.Html
+
+let demo () =
+  let toggle, on = Ot.Toggle.make ~up_txt:"On" ~down_txt:"Off" () in
+  let state = React.S.map (fun on -> if on then "on" else "off") on in
+  [toggle; F.p [F.txt "The light is "; R.txt state; F.txt "."]]
+```
+The style of the toggle is in `ot_datetime.css`, with the time picker. The text of the inactive position is white, for a dark background. On a light one, choose another color, as the demo does.
+
 ```ocaml
 val make : 
   ?init_up:bool ->

@@ -95,7 +95,7 @@
 </div>
 <div class="page-toc">
   <h3>On this page</h3>
-  
+  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#button-with-a-menu">Button with a menu</a></li></ul></nav>
 </div>
 <nav class="api-nav manual-nav">
 <h3>Ocsigen Toolkit</h3>
@@ -163,7 +163,7 @@
 </div>
 <div class="page-toc">
   <h3>On this page</h3>
-  
+  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#button-with-a-menu">Button with a menu</a></li></ul></nav>
 </div>
 <nav class="api-nav manual-nav">
 <h3>Ocsigen Toolkit</h3>
@@ -217,11 +217,23 @@
 <p><a href="../../../ocsigen-toolkit.server/Ot/Buttons/index.html">See this page in the Server API</a>.</p>
 </div>
 <header class="odoc-preamble"><h1>Module <code><span>Ot.Buttons</span></code></h1></header>
-        <div class="odoc-content"><div class="odoc-spec"><div class="spec value anchored" id="val-dropdown"><code><span><span class="keyword">val</span> dropdown : 
+        <div class="odoc-content"><h3 id="button-with-a-menu">Button with a menu</h3><p>The menu opens when the mouse is over the button, or with a tap on a touch screen. It uses only CSS: there is no way to open it with the keyboard.</p><iframe src="../../../demo/index.html#buttons" title="Live demo of Ot.Buttons" width="375" height="230" loading="lazy"></iframe><p><a href="https://ocsigen.org/ocsigen-toolkit/dev/demo/#buttons">Open the demo in its own page</a>, or see <a href="https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/buttons.css">its style sheet</a>.</p><pre class="language-ocaml"><code>open Eliom.Content.Html
+
+let demo () =
+  let choice, choose = React.S.create &quot;nothing yet&quot; in
+  let item name =
+    F.button ~a:[F.a_onclick (fun _ -&gt; choose name)] [F.txt name]
+  in
+  [ F.p [F.txt &quot;You chose: &quot;; R.txt choice; F.txt &quot;.&quot;]
+  ; Ot.Buttons.dropdown
+      ~a:[F.a_class [&quot;demo-menu&quot;]]
+      ~menu:[item &quot;Open&quot;; item &quot;Rename&quot;; item &quot;Delete&quot;]
+      [F.txt &quot;File&quot;]
+  ]</code></pre><p><code>ot_buttons.css</code> places the menu, and opens and closes it. The demo adds the borders and the colors.</p><div class="odoc-spec"><div class="spec value anchored" id="val-dropdown"><code><span><span class="keyword">val</span> dropdown : 
   <span><span class="optlabel">?a</span>:<span><span><a href="../../../../../tyxml/dev/tyxml/Html_types/index.html#type-div_attrib">Html_types.div_attrib</a> <a href="../../../../../eliom/dev/eliom.client/Eliom/Content/Html/index.html#type-attrib">Eliom.Content.Html.attrib</a></span> list</span> <span class="arrow">&#45;&gt;</span></span>
   <span><span class="label">menu</span>:<span><span><a href="../../../../../tyxml/dev/tyxml/Html_types/index.html#type-div_content">Html_types.div_content</a> <a href="../../../../../eliom/dev/eliom.client/Eliom/Content/Html/index.html#type-elt">Eliom.Content.Html.elt</a></span> list</span> <span class="arrow">&#45;&gt;</span></span>
   <span><span><span><a href="../../../../../tyxml/dev/tyxml/Html_types/index.html#type-div_content">Html_types.div_content</a> <a href="../../../../../eliom/dev/eliom.client/Eliom/Content/Html/index.html#type-elt">Eliom.Content.Html.elt</a></span> list</span> <span class="arrow">&#45;&gt;</span></span>
-  <span><a href="../../../../../tyxml/dev/tyxml/Html_types/index.html#type-div_content">Html_types.div_content</a> <a href="../../../../../eliom/dev/eliom.client/Eliom/Content/Html/index.html#type-elt">Eliom.Content.Html.elt</a></span></span></code></div></div></div>
+  <span><a href="../../../../../tyxml/dev/tyxml/Html_types/index.html#type-div_content">Html_types.div_content</a> <a href="../../../../../eliom/dev/eliom.client/Eliom/Content/Html/index.html#type-elt">Eliom.Content.Html.elt</a></span></span></code></div><div class="spec-doc"><p><code>dropdown ~menu content</code> creates a dropdown button with <code>content</code> as the button's content and <code>menu</code> as the menu's content.</p></div></div></div>
       </article>
     </div>
   </div>

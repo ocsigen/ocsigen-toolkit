@@ -1,5 +1,29 @@
 # Module `Ot.Calendar`
 
+### Calendar widget
+
+[`make_date_picker`](./#val-make_date_picker) returns a calendar and the date that the user chooses, a React signal: the rest of the page can follow it.
+
+[Live demo of Ot.Calendar](../../../demo/index.html#calendar)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#calendar)
+
+```ocaml
+open Eliom.Content.Html
+
+let string_of_date (year, month, day) =
+  Printf.sprintf "%04d-%02d-%02d" year month day
+
+let demo () =
+  let calendar, date = Ot.Calendar.make_date_picker () in
+  [ calendar
+  ; F.p [F.txt "You chose "; R.txt (React.S.map string_of_date date); F.txt "."]
+  ]
+```
+[`make`](./#val-make) has more options: highlight some days, or call a function after each click. With `make`, only the highlighted days are clickable, unless you give `~click_non_highlighted:true`. Both functions can allow only the dates of a period. `~intl` translates the names of the days and of the months, and `~names` the names of the arrows and of the lists, for screen readers.
+
+The style of the calendar is in `ot_datetime.css`, with the time picker and the toggle. The calendar takes the width of its container, from 280 to 320 pixels. Its colors are CSS variables, to set on `.ot-c-table`, for example `--ot-c-accent`: the style sheet lists them, with the classes of the elements.
+
 ```ocaml
 type intl = {
   i_days : string list;

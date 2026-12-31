@@ -95,7 +95,7 @@
 </div>
 <div class="page-toc">
   <h3>On this page</h3>
-  
+  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#color-picker">Color picker</a></li></ul></nav>
 </div>
 <nav class="api-nav manual-nav">
 <h3>Ocsigen Toolkit</h3>
@@ -163,7 +163,7 @@
 </div>
 <div class="page-toc">
   <h3>On this page</h3>
-  
+  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#color-picker">Color picker</a></li></ul></nav>
 </div>
 <nav class="api-nav manual-nav">
 <h3>Ocsigen Toolkit</h3>
@@ -216,8 +216,27 @@
 <p>You are reading the <strong>Client API</strong> documentation. This code runs in the browser, compiled to JavaScript or WebAssembly.</p>
 <p><a href="../../../ocsigen-toolkit.server/Ot/Color_picker/index.html">See this page in the Server API</a>.</p>
 </div>
-<header class="odoc-preamble"><h1>Module <code><span>Ot.Color_picker</span></code></h1><p>This module implements a color picker.</p></header>
-        <div class="odoc-content"><div class="odoc-spec"><div class="spec value anchored" id="val-hsv_to_rgb"><code><span><span class="keyword">val</span> hsv_to_rgb : <span>int <span class="arrow">&#45;&gt;</span></span> <span>float <span class="arrow">&#45;&gt;</span></span> <span>float <span class="arrow">&#45;&gt;</span></span> float * float * float</span></code></div><div class="spec-doc"><p><code>hsv_to_rgb h s v</code> converts HS(V/L) colors to RGB.</p></div></div><div class="odoc-spec"><div class="spec value anchored" id="val-make"><code><span><span class="keyword">val</span> make : 
+<header class="odoc-preamble"><h1>Module <code><span>Ot.Color_picker</span></code></h1></header>
+        <div class="odoc-content"><h3 id="color-picker">Color picker</h3><p><a href="#val-make"><code>make</code></a> returns the color picker and the color that the user chooses, a React signal. The color is given by its hue, its saturation and its value, and <a href="#val-hsv_to_rgb"><code>hsv_to_rgb</code></a> converts it. The widget does not work with the keyboard.</p><iframe src="../../../demo/index.html#color-picker" title="Live demo of Ot.Color_picker" width="375" height="275" loading="lazy"></iframe><p><a href="https://ocsigen.org/ocsigen-toolkit/dev/demo/#color-picker">Open the demo in its own page</a>, or see <a href="https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/color_picker.css">its style sheet</a>.</p><pre class="language-ocaml"><code>open Eliom.Content.Html
+
+let css_color (hue, saturation, value) =
+  let red, green, blue = Ot.Color_picker.hsv_to_rgb hue saturation value in
+  Printf.sprintf &quot;rgb(%.0f, %.0f, %.0f)&quot; red green blue
+
+let demo () =
+  let picker, color = Ot.Color_picker.make ~hsv:(210, 0.8, 0.8) () in
+  let color = React.S.map css_color color in
+  [ picker
+  ; F.p
+      [ F.span
+          ~a:
+            [ F.a_class [&quot;demo-color&quot;]
+            ; R.a_style (React.S.map (( ^ ) &quot;background-color: &quot;) color)
+            ]
+          []
+      ; R.txt color
+      ]
+  ]</code></pre><p><code>ot_color_picker.css</code> is required. The demo adds the style of the rectangle that shows the color.</p><div class="odoc-spec"><div class="spec value anchored" id="val-hsv_to_rgb"><code><span><span class="keyword">val</span> hsv_to_rgb : <span>int <span class="arrow">&#45;&gt;</span></span> <span>float <span class="arrow">&#45;&gt;</span></span> <span>float <span class="arrow">&#45;&gt;</span></span> float * float * float</span></code></div><div class="spec-doc"><p><code>hsv_to_rgb h s v</code> converts HS(V/L) colors to RGB.</p></div></div><div class="odoc-spec"><div class="spec value anchored" id="val-make"><code><span><span class="keyword">val</span> make : 
   <span><span class="optlabel">?a</span>:<span><span><span>[&lt; <a href="../../../../../tyxml/dev/tyxml/Html_types/index.html#type-div_attrib">Html_types.div_attrib</a> Class ]</span> <a href="../../../../../eliom/dev/eliom.client/Eliom/Content/Html/index.html#type-attrib">Eliom.Content.Html.attrib</a></span> list</span> <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?hsv</span>:<span>(int * float * float)</span> <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?update</span>:<span><span><span>(int * float * float)</span> <a href="https://ocaml.org/p/react/1.2.2/doc/React/E/index.html#type-t">React.E.t</a></span> <a href="../../../../../eliom/dev/eliom.client/Eliom/Client_value/index.html#type-t">Eliom.Client_value.t</a></span> <span class="arrow">&#45;&gt;</span></span>

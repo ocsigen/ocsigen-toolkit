@@ -197,7 +197,12 @@
 <p><a href="../../../ocsigen-toolkit.client/Ot/Toggle/index.html">See this page in the Client API</a>.</p>
 </div>
 <header class="odoc-preamble"><h1>Module <code><span>Ot.Toggle</span></code></h1></header>
-        <div class="odoc-content"><h3 id="binary-toggle-widget">Binary toggle widget</h3><div class="odoc-spec"><div class="spec value anchored" id="val-make"><code><span><span class="keyword">val</span> make : 
+        <div class="odoc-content"><h3 id="binary-toggle-widget">Binary toggle widget</h3><p>A switch between two positions. <a href="#val-make"><code>make</code></a> returns the element and its state, a React signal: the rest of the page can follow it. The switch does not work with the keyboard.</p><iframe src="../../../demo/index.html#toggle" title="Live demo of Ot.Toggle" width="375" height="110" loading="lazy"></iframe><p><a href="https://ocsigen.org/ocsigen-toolkit/dev/demo/#toggle">Open the demo in its own page</a>, or see <a href="https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/toggle.css">its style sheet</a>.</p><pre class="language-ocaml"><code>open Eliom.Content.Html
+
+let demo () =
+  let toggle, on = Ot.Toggle.make ~up_txt:&quot;On&quot; ~down_txt:&quot;Off&quot; () in
+  let state = React.S.map (fun on -&gt; if on then &quot;on&quot; else &quot;off&quot;) on in
+  [toggle; F.p [F.txt &quot;The light is &quot;; R.txt state; F.txt &quot;.&quot;]]</code></pre><p>The style of the toggle is in <code>ot_datetime.css</code>, with the time picker. The text of the inactive position is white, for a dark background. On a light one, choose another color, as the demo does.</p><div class="odoc-spec"><div class="spec value anchored" id="val-make"><code><span><span class="keyword">val</span> make : 
   <span><span class="optlabel">?init_up</span>:bool <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?up_txt</span>:string <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?down_txt</span>:string <span class="arrow">&#45;&gt;</span></span>

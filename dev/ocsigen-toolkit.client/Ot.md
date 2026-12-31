@@ -15,8 +15,6 @@ module Carousel : sig ... end
 ```ocaml
 module Color_picker : sig ... end
 ```
-This module implements a color picker.
-
 ```ocaml
 module Drawer : sig ... end
 ```
@@ -44,18 +42,12 @@ module Picture_uploader : sig ... end
 ```ocaml
 module Popup : sig ... end
 ```
-Popup widget
-
 ```ocaml
 module Pulltorefresh : sig ... end
 ```
-Pull to refresh This widget can handle any element that needs to be refreshed after being pulled down.
-
 ```ocaml
 module Range : sig ... end
 ```
-Range selection widget
-
 ```ocaml
 module Size : sig ... end
 ```
@@ -78,8 +70,6 @@ Elements moved with a finger.
 ```ocaml
 module Time_picker : sig ... end
 ```
-This module implements a clock-style time picker.
-
 ```ocaml
 module Tip : sig ... end
 ```

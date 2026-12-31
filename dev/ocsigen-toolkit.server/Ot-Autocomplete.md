@@ -6,7 +6,47 @@ A text input that suggests values while the user is typing.
 
 #### Example
 
-The suggestions are computed by `search_cities`, a function that can be called from the client (for example an RPC) and returns the cities whose name contains a given text:
+Choose a suggestion with the mouse, or with the arrow keys and Enter. You can also type its whole text, with the same capital letters. Another text is refused when you leave the field.
+
+[Live demo of Ot.Autocomplete](../../../demo/index.html#autocomplete)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#autocomplete)
+
+```ocaml
+open Eliom.Content.Html
+open Lwt.Syntax
+
+let cities =
+  String.split_on_char ' '
+    "Amsterdam Athens Barcelona Berlin Bordeaux Bristol Brussels Budapest \
+     Cambridge Copenhagen Dublin Florence Geneva Hamburg Helsinki Lisbon \
+     London Lyon Madrid Marseille Milan Munich Naples Oslo Paris Porto Prague \
+     Rome Stockholm Toulouse Vienna Warsaw"
+
+(* In a real application, this is often a request to a server *)
+let search text =
+  let+ () = Js_of_ocaml_lwt.Lwt_js.sleep 0.3 in
+  let prefix = String.lowercase_ascii text in
+  List.filter
+    (fun city -> String.starts_with ~prefix (String.lowercase_ascii city))
+    cities
+
+let demo () =
+  let field, _, (city, _) =
+    Ot.Autocomplete.make
+      ~a_inp:[F.a_placeholder "City"; F.a_aria "label" ["City"]]
+      ~to_string:Fun.id search
+  in
+  let message = function
+    | None -> "Where do you live? Try the letter B."
+    | Some city -> "You live in " ^ city ^ "."
+  in
+  [field; F.p [R.txt (React.S.map message city)]]
+```
+
+#### In a client-server application
+
+The widget can also be created in shared code. The suggestions are computed by `search_cities`, a function that can be called from the client (for example an RPC) and returns the cities whose name contains a given text:
 
 ```ocaml
   let%shared city_input () =
@@ -19,6 +59,31 @@ The suggestions are computed by `search_cities`, a function that can be called f
     ...
 ```
 `city` is a signal of type `city option`, and `set_city` changes its value.
+
+#### Several values
+
+[`make_multiple`](./#val-make_multiple) displays the chosen values before the input. Each one has a button to remove it, and Backspace in the empty input removes the last one. With `max`, the input is read-only once there are enough values. This demo uses the search function of the first one.
+
+[Live demo of Ot.Autocomplete, several values](../../../demo/index.html#autocomplete-multiple)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#autocomplete-multiple)
+
+```ocaml
+open Eliom.Content.Html
+
+let max = 4
+
+let demo () =
+  let field, _, (cities, _) =
+    Ot.Autocomplete.make_multiple
+      ~a_inp:[F.a_placeholder "Add a city"; F.a_aria "label" ["Add a city"]]
+      ~max ~value:["Paris"; "Rome"] ~to_string:Fun.id Autocomplete.search
+  in
+  let message cities =
+    Printf.sprintf "%d of %d cities chosen." (List.length cities) max
+  in
+  [field; F.p [R.txt (React.S.map message cities)]]
+```
 
 #### Value
 
@@ -45,7 +110,7 @@ With `~min_length:0`, suggestions are also displayed when the user enters the em
 
 #### Style
 
-Use the CSS file `ot_autocomplete.css`. The returned element has class `ot-autocomplete`, and also:
+Use the CSS file `ot_autocomplete.css`: the demos need nothing else. The returned element has class `ot-autocomplete`, and also:
 
 - `ot-autocomplete-open` when suggestions are displayed,
 - `ot-autocomplete-loading` while the search function is running, but not during `delay`,

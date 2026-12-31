@@ -1,0 +1,1715 @@
+/* DOM structure:
+     div.ot-autocomplete
+       input.ot-autocomplete-input
+       ul.ot-autocomplete-list
+         li.ot-autocomplete-item
+*/
+
+.ot-autocomplete {
+    position: relative;
+    display: flex;
+}
+
+.ot-autocomplete-input {
+    flex: 1;
+    min-width: 0;
+}
+
+.ot-autocomplete-list {
+    display: none;
+    position: absolute;
+    z-index: 1;
+    top: 100%;
+    left: 0;
+    right: 0;
+    max-height: 20em;
+    overflow: auto;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid #ccc;
+    background-color: white;
+    color: black;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+.ot-autocomplete-open > .ot-autocomplete-list {
+    display: block;
+}
+
+.ot-autocomplete-item {
+    padding: 0.4em 0.6em;
+    cursor: pointer;
+}
+
+.ot-autocomplete-item:hover {
+    background-color: #e8e8e8;
+}
+
+.ot-autocomplete-item.ot-autocomplete-highlighted {
+    background-color: #2b6cb0;
+    color: white;
+}
+
+.ot-autocomplete-error > .ot-autocomplete-input {
+    outline: 1px solid #c00;
+}
+
+.ot-autocomplete-loading::after {
+    content: "";
+    position: absolute;
+    inset-inline-end: 0.6em;
+    bottom: calc(50% - 0.5em);
+    box-sizing: border-box;
+    width: 1em;
+    height: 1em;
+    border: 2px solid #ccc;
+    border-top-color: #555;
+    border-radius: 50%;
+    pointer-events: none;
+    animation: ot-autocomplete-loading 1s linear infinite;
+}
+
+@keyframes ot-autocomplete-loading {
+    100% { transform: rotate(360deg); }
+}
+
+/* Several values. The list of values is before the input:
+     ul.ot-autocomplete-values
+       li.ot-autocomplete-value
+         button.ot-autocomplete-remove
+*/
+
+.ot-autocomplete-multiple {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3em;
+}
+
+/* The values and the input are on the same lines. */
+.ot-autocomplete-values {
+    display: contents;
+    list-style: none;
+}
+
+.ot-autocomplete-value {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 0.2em;
+    padding-inline-start: 0.6em;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    background-color: #f5f5f5;
+    color: black;
+}
+
+.ot-autocomplete-remove {
+    padding: 0 0.4em;
+    border: none;
+    background: none;
+    color: inherit;
+    font-size: inherit;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.ot-autocomplete-remove:hover {
+    color: #c00;
+}
+
+.ot-autocomplete-multiple > .ot-autocomplete-input {
+    min-width: 6em;
+}
+.ot-dropdown:hover {
+    background-color: gray;
+}
+
+.ot-dropdown {
+    position: relative;
+    transition: background-color .3s;
+}
+
+.ot-dropdown-background {
+    position: fixed;
+    background-color: black;
+    opacity: 0;
+    left: 0; right: 0; top: 0; bottom: 0;
+    visibility: hidden;
+    transition: opacity .1s, visibility .1s;
+    z-index: 1
+}
+
+.ot-dropdown-button {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    z-index: 5;
+}
+
+.ot-dropdown-menu {
+    position: absolute ;
+    top: 100% ;
+    right: 0 ;
+    min-width: max-content ;
+    overflow: hidden ;
+    z-index: 10 ;
+    box-shadow: 0px 0px 5px 0px rgba(0,0,0,0.15) ;
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity .2s, visibility .2s;
+}
+
+.ot-dropdown:hover > .ot-dropdown-background {
+    visibility: visible;
+    opacity: 0.2;
+}
+
+.ot-dropdown > .ot-dropdown-background:hover {
+    visibility: hidden;
+    opacity: 0;
+}
+
+.ot-dropdown:hover > .ot-dropdown-menu {
+    visibility: visible;
+    opacity: 1;
+}
+
+// not strictly necessary, but without this the menu will disappear a little
+// after once the background is completely gone (even without a transition)
+.ot-dropdown-background:hover ~ .ot-dropdown-menu {
+    visibility: hidden;
+    opacity: 0;
+}
+/* Ocsigen widget: carousel */
+
+.ot-carousel {
+
+    overflow: hidden ;
+    width: 200px; /* default size. Override this in your own stylesheet */
+    height: 150px; /* default size. Override this in your own stylesheet */
+
+}
+
+.ot-carousel > .ot-car2 {
+    display: flex ;
+    flex-wrap: nowrap ;
+
+    height: 100%;
+    width: 100%;
+}
+
+.ot-carousel > .ot-car2 .ot-carpage {
+        width: 100% ;
+        height: 100% ;
+        margin-left: 0 ;
+        margin-right: 0 ;
+        flex-shrink: 0 ;
+        flex-grow: 0 ;
+}
+
+.ot-carousel.ot-horizontal {
+    touch-action: pan-y;
+}
+
+.ot-carousel.ot-horizontal > .ot-car2 {
+    flex-direction: row ;
+}
+
+.ot-carousel.ot-vertical {
+    touch-action: pan-x;
+}
+
+.ot-carousel.ot-vertical > .ot-car2 {
+    flex-direction: column ;
+}
+
+.ot-bullet-nav {
+    list-style-type: none ;
+    display: flex ;
+    flex-direction: row ;
+    justify-content: center ;
+}
+
+.ot-bullet-nav-item {
+
+    flex: 1 1 0 ;
+    cursor: pointer;
+    border: 1px solid rgba(255, 255, 255, 0.8);;
+    border-radius: 50%;
+    width: 8px;
+    height: 8px;
+    margin: 4px;
+
+}
+
+.ot-bullet-nav-item.ot-active { background-color: rgba(255, 255, 255, 0.8); }
+
+.ot-car-ribbon {
+    position: relative;
+    user-select: none;
+    cursor: pointer;
+    touch-action: pan-y;
+}
+
+.ot-car-ribbon::after {
+    z-index: 1;
+    content: '';
+    position: absolute;
+    width: 100%;
+    bottom: -6px;
+    height: 6px;
+    background-image:
+    linear-gradient(to bottom, rgba(100,100,100, .3), rgba(100,100,100,0));
+}
+
+.ot-car-ribbon-list {
+    position: relative;
+    width: 100% ;
+    display: flex ;
+    width: 100% ;
+
+    white-space: nowrap;
+    padding: 20px 0;
+    margin: 0;
+}
+
+.ot-car-ribbon-list-item {
+
+    display: inline-block;
+    cursor: pointer;
+    padding: 0 1rem;
+    flex-grow: 1;
+    flex-shrink: 0;
+    text-align: center;
+
+}
+
+
+.ot-car-prev, .ot-car-next {
+    background-color: transparent;
+}
+.ot-car-next.ot-blurred::before,
+.ot-car-prev.ot-blurred::before {
+    visibility: hidden;
+}
+.ot-car-prev::before {
+    content: '❬';
+}
+.ot-car-next::before {
+    content: '❭';
+}
+
+.ot-car-cursor {
+    box-sizing: border-box;
+    position: absolute;
+    height: 3px;
+    bottom: 0;
+    background-color: #66aaff;
+    transition-property: transform, width;
+    will-change: transform, width;
+}
+
+.ot-carousel.ot-full-height > .ot-car2:not(.ot-swiping)
+                                          > .ot-carpage:not(.ot-active) {
+    max-height: 100vh; /* We limit the size of non visible columns to avoid
+                          scrolling too much in small columns
+                          But NOT during swipe, as swiping might change the
+                          scroll position in page. */
+}
+
+.ot-carousel.ot-wheel {
+    height: 25px;
+    width: 200px;
+    overflow: visible;
+    margin: 100px auto;
+    perspective: 500px;
+}
+.ot-carousel.ot-wheel > .ot-car2 {
+    position: absolute;
+    transform-style: preserve-3d;
+}
+.ot-carousel.ot-wheel > .ot-car2 > .ot-carpage {
+    backface-visibility: hidden;
+    position: absolute;
+    height: 25px;
+    line-height: 25px;
+    vertical-align: middle;
+}
+.ot-carousel.ot-wheel .ot-carpage.ot-hidden-wheel-face {
+    visibility: hidden;
+}
+.ot-color-picker-selected-cell {
+  z-index: 2;
+  border: 2px solid black;
+  margin: -2px -2px -2px -2px;
+  box-shadow: 0 0 15px white;
+}
+
+.ot-color-picker-hue-picker {
+  display: flex;
+  width: 100%;
+  flex-direction: row;
+  margin-bottom: 10px;
+  flex: 1;
+}
+
+.ot-color-picker-hue-picker-cell {
+  flex: 1;
+  height: 100%;
+}
+
+.ot-color-picker-sl-picker {
+  display: flex;
+  flex-direction: column;
+  flex: 9;
+  margin: 1px;
+}
+
+.ot-color-picker-sl-picker-row {
+  display: flex;
+  flex-direction: row;
+  flex: 1;
+}
+
+.ot-color-picker-sl-picker-cell {
+  flex: 1;
+  height: 100%;
+}
+
+.ot-color-picker {
+  display: flex;
+  flex-direction: column;
+  height: 200px;
+}
+div.ot-toggle {
+    display: inline;
+    padding: 5px 1px 5px 1px;
+    border-radius: 5px
+}
+
+div.ot-inactive {
+    color: white;
+    display: inline;
+    padding: 3px;
+    border: solid 1px transparent;
+    cursor: pointer;
+}
+
+div.ot-active.ot-up {
+    color: green;
+    display: inline;
+    padding: 3px;
+    border: solid 1px green;
+    border-radius: 5px;
+}
+
+div.ot-active.ot-down {
+    color: red;
+    display: inline;
+    padding: 3px;
+    border: solid 1px red;
+    border-radius: 5px;
+}
+
+svg.ot-tp-clock {
+    width: 120px;
+    background-color: #eee;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+svg.ot-tp-clock.ot-tp-clock-24h {
+    width: 160px;
+    border-radius: 80px;
+}
+
+svg.ot-tp-clock text {
+    font-size: 11px;
+}
+
+svg.ot-tp-clock.ot-tp-clock-24h text {
+    font-size: 9px;
+}
+
+svg.ot-tp-clock path {
+    stroke: #333333;
+    stroke-width: 2px;
+}
+
+svg.ot-tp-clock path.ot-tp-hand {
+    stroke: #990000;
+    stroke-width: 1px;
+}
+
+svg.ot-tp-clock circle.ot-tp-hand-circle {
+    stroke: #ff5d55;
+    stroke-width: 1px;
+    fill: #ff5d55;
+    fill-opacity: 1;
+}
+
+svg.ot-tp-clock.ot-tp-click-anywhere {
+    cursor: pointer;
+}
+
+div.ot-tp-container {
+    padding: 16px;
+    display: block;
+    text-align: center;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    -khtml-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.ot-tp-text {
+    cursor: pointer;
+}
+
+div.ot-tp-container div.ot-toggle {
+    display: inline;
+    padding: 5px 1px 5px 1px;
+    margin: 4px 0px 0px 0px;
+    border: solid 1px #333333;
+    border-radius: 5px
+}
+
+div.ot-tp-container div.ot-inactive {
+    color: black;
+    display: inline;
+    padding: 3px;
+    border: solid 1px transparent;
+    cursor: pointer;
+}
+
+div.ot-tp-container div.ot-active {
+    color: black;
+    background-color: #fafafa;
+    display: inline;
+    padding: 3px;
+    border: solid 1px #333333;
+    border-radius: 5px;
+}
+
+div.ot-tp-container div.ot-toggle {
+    display: inline-block;
+    padding: 5px 1px 5px 1px;
+    background-color: white;
+    border: 1px solid #333333;
+}
+
+div.ot-tp-container div.ot-tp-display {
+    display: block;
+    margin-left: 4px;
+    padding: 6px;
+    font-size: 22px;
+}
+
+@keyframes shake-animation {
+    0%   {transform: translateX(0)}
+    25%  {transform: translateX(-5px)}
+    75%  {transform: translateX(5px)}
+    100% {transform: translateX(0)}
+}
+
+.ot-tp-clock-min {
+    animation-name: shake-animation;
+    animation-duration: .1s;
+}
+
+/* Calendar. The table fills its container, from 280px to 320px. An application
+   can change the colors: they are variables, to set on .ot-c-table.
+
+   DOM structure:
+     table.ot-c-table
+       thead
+         tr
+           th.ot-c-header
+             div.ot-c-bar
+               div.ot-c-pv-button
+                 button.ot-c-prev-year-button
+                 button.ot-c-prev-button
+               div.ot-c-select
+                 select.ot-c-select-month
+                 select.ot-c-select-year
+               div.ot-c-nx-button
+                 button.ot-c-next-button
+                 button.ot-c-next-year-button
+         tr
+           th                          (name of the day)
+       tbody
+         tr
+           td                          (empty: day of another month)
+             div                       (number of the day)
+
+   Classes of the days: one of ot-c-past, ot-c-today, ot-c-future and
+   ot-c-out-period, and also ot-c-clickable, ot-c-highlight, and ot-c-current
+   for the chosen day. The buttons with the default labels have ot-c-icon. */
+
+.ot-c-table {
+    --ot-c-accent: #d63b33;
+    --ot-c-on-accent: white;
+    --ot-c-highlight: #fbe4e2;
+    --ot-c-background: white;
+    --ot-c-text: #1f2937;
+    --ot-c-muted: #6b7280;
+    --ot-c-disabled: #c4c8ce;
+    --ot-c-border: #d1d5db;
+    --ot-c-hover: #f3f4f6;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 280px;
+    max-width: 320px;
+    padding: 12px;
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 0 2px;
+    border: 1px solid var(--ot-c-border);
+    border-radius: 12px;
+    background-color: var(--ot-c-background);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 4px 12px rgba(0, 0, 0, 0.06);
+    color: var(--ot-c-text);
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+}
+
+.ot-c-table th,
+.ot-c-table td {
+    padding: 0;
+    text-align: center;
+    vertical-align: middle;
+}
+
+/* Header */
+
+.ot-c-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 8px;
+}
+
+.ot-c-pv-button,
+.ot-c-nx-button {
+    display: flex;
+}
+
+.ot-c-pv-button > button,
+.ot-c-nx-button > button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 32px;
+    margin: 0;
+    padding: 0 4px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--ot-c-muted);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.ot-c-pv-button > button:hover,
+.ot-c-nx-button > button:hover {
+    background-color: var(--ot-c-hover);
+    color: var(--ot-c-text);
+}
+
+.ot-c-pv-button > button[aria-disabled="true"],
+.ot-c-nx-button > button[aria-disabled="true"] {
+    background: none;
+    color: var(--ot-c-disabled);
+    cursor: default;
+}
+
+/* The default labels are replaced by one or two chevrons */
+
+.ot-c-pv-button > .ot-c-icon,
+.ot-c-nx-button > .ot-c-icon {
+    width: 26px;
+    padding: 0;
+    font-size: 0;
+}
+
+.ot-c-icon::before,
+.ot-c-prev-year-button.ot-c-icon::after,
+.ot-c-next-year-button.ot-c-icon::after {
+    content: "";
+    box-sizing: border-box;
+    width: 8px;
+    height: 8px;
+    border: solid currentColor;
+    border-width: 2px 0 0 2px;
+}
+
+.ot-c-pv-button > .ot-c-icon::before,
+.ot-c-pv-button > .ot-c-icon::after {
+    margin-right: -4px;
+    transform: rotate(-45deg);
+}
+
+.ot-c-nx-button > .ot-c-icon::before,
+.ot-c-nx-button > .ot-c-icon::after {
+    margin-left: -4px;
+    transform: rotate(135deg);
+}
+
+.ot-c-prev-year-button.ot-c-icon::before {
+    margin-right: -1px;
+}
+
+.ot-c-next-year-button.ot-c-icon::after {
+    margin-left: -1px;
+}
+
+/* In a right-to-left page, the header is reversed: the chevrons too */
+
+.ot-c-icon {
+    direction: ltr;
+}
+
+[dir="rtl"] .ot-c-icon {
+    transform: scaleX(-1);
+}
+
+/* Lists of months and years. If there is not enough room, only the names of
+   the months are cut: the minimum is for a name of three letters. */
+
+.ot-c-select {
+    display: flex;
+    min-width: 146px;
+}
+
+.ot-c-select-year {
+    flex-shrink: 0;
+}
+
+.ot-c-select-month,
+.ot-c-select-year {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    width: auto;
+    min-width: 0;
+    height: 32px;
+    margin: 0 3px;
+    padding: 0 24px 0 10px;
+    border: 1px solid var(--ot-c-border);
+    border-radius: 6px;
+    background: var(--ot-c-background) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") no-repeat right 6px center / 14px;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    text-transform: capitalize;
+    cursor: pointer;
+}
+
+[dir="rtl"] .ot-c-select-month,
+[dir="rtl"] .ot-c-select-year {
+    padding: 0 10px 0 24px;
+    background-position: left 6px center;
+}
+
+.ot-c-select-month:hover,
+.ot-c-select-year:hover {
+    border-color: var(--ot-c-muted);
+}
+
+.ot-c-table button:focus-visible,
+.ot-c-table select:focus-visible,
+.ot-c-table td > div:focus-visible {
+    outline: 2px solid var(--ot-c-accent);
+    outline-offset: 1px;
+}
+
+/* Days */
+
+.ot-c-table th:not(.ot-c-header) {
+    height: 28px;
+    color: var(--ot-c-muted);
+    font-size: 12px;
+    font-weight: 500;
+    text-transform: uppercase;
+}
+
+.ot-c-table td {
+    height: 36px;
+}
+
+.ot-c-table td > div {
+    box-sizing: border-box;
+    max-width: 36px;
+    margin: 0 auto;
+    border: 1px solid transparent;
+    border-radius: 18px;
+    line-height: 34px;
+}
+
+.ot-c-table .ot-c-out-period {
+    color: var(--ot-c-disabled);
+    pointer-events: none;
+}
+
+.ot-c-table .ot-c-clickable {
+    cursor: pointer;
+}
+
+.ot-c-table .ot-c-clickable:hover > div {
+    background-color: var(--ot-c-hover);
+}
+
+.ot-c-table .ot-c-highlight > div {
+    background-color: var(--ot-c-highlight);
+    font-weight: 600;
+}
+
+.ot-c-table .ot-c-highlight.ot-c-clickable:hover > div {
+    border-color: var(--ot-c-accent);
+    background-color: var(--ot-c-highlight);
+}
+
+.ot-c-table .ot-c-today > div {
+    border-color: var(--ot-c-accent);
+}
+
+.ot-c-table .ot-c-today > div {
+    color: var(--ot-c-accent);
+    font-weight: 600;
+}
+
+.ot-c-table .ot-c-current > div,
+.ot-c-table .ot-c-current.ot-c-clickable:hover > div {
+    background-color: var(--ot-c-accent);
+    color: var(--ot-c-on-accent);
+    font-weight: 600;
+}
+/* Generic drawer stylesheet. */
+
+html.ot-drawer-open, html.ot-drawer-open > body {
+    overflow: hidden;
+    position: fixed ; /* To prevent scroll on mobile devices.
+                         One must also set top property manually
+                         to prevent scrolling page to top. */
+}
+
+/* .ot-dr-container.open .ot-dr-toggle-button { */
+/*     display: none; */
+/* } */
+
+/* @include media-screen-m-l { */
+/*     .ot-dr-toggle-button { */
+/*         top: 1rem; */
+/*     } */
+/* }  */
+
+/* .ot-dr-toggle-button::before { */
+/*     font-family: 'FontAwesome'; */
+/*     content: '\f0c9'; */
+/*     padding: 1rem; */
+/* } */
+
+/* .ot-dr-toggle-button.login::before { */
+/*     font-family: 'Ubuntu'; */
+/*     content: 'login'; */
+/* } */
+
+
+.ot-drawer-bckgrnd {
+    background-color: rgba(0,0,0,0);
+    transition: background-color .2s;
+}
+
+.ot-drawer-bckgrnd.ot-dr-closing,
+.ot-drawer-bckgrnd.ot-dr-opening,
+.ot-drawer-bckgrnd.ot-dr-open {
+    position: fixed;
+    width: 100vw;
+    height: 100vh;
+    top: 0;
+    left: 0;
+    z-index: 1;
+}
+
+.ot-drawer-bckgrnd.ot-dr-open {
+    background-color: rgba(0,0,0,0.5);
+}
+
+.ot-drawer {
+
+    position: fixed;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+
+    /* [ overflow: visible ; ] is needed for the button
+     * to be displayed
+     * if the drawer needs to be scrollable, you probably will want
+     * to wrap the content into a wrapper
+     * with overflow-y: auto ; touch-action: pan-y; */
+    overflow: visible ;
+
+    /* We set up drawer so that the default transform is the identity */
+
+    background-color: white;
+}
+
+@media (min-width: 720px) {
+    .ot-drawer.ot-dr-left, .ot-drawer.ot-dr-right {
+        width: 300px;
+    }
+
+    .ot-drawer.ot-dr-top, .ot-drawer.ot-dr-bottom {
+        height: 300px;
+    }
+}
+
+@media (max-width: 720px) {
+    .ot-drawer.ot-dr-left, .ot-drawer.ot-dr-right {
+        width: calc(100% - 50px);
+    }
+
+    .ot-drawer.ot-dr-top, .ot-drawer.ot-dr-bottom {
+        height: calc(100% - 50px);
+    }
+}
+
+.ot-drawer.ot-dr-top { bottom: 100% ; }
+.ot-drawer.ot-dr-right { left: 100% ; top: 0 }
+.ot-drawer.ot-dr-bottom { top: 100% ; }
+.ot-drawer.ot-dr-left { right: 100% ; top: 0 }
+
+.ot-dr-toggle-button::before { content: "≡"; }
+
+.ot-drawer-bckgrnd.ot-dr-open .ot-dr-top .ot-dr-toggle-button::before {
+    content: "︿" ;
+}
+
+.ot-drawer-bckgrnd.ot-dr-open .ot-dr-right .ot-dr-toggle-button::before {
+    content: "⟩" ;
+}
+
+.ot-drawer-bckgrnd.ot-dr-open .ot-dr-bottom .ot-dr-toggle-button::before {
+    content: "﹀" ;
+}
+
+.ot-drawer-bckgrnd.ot-dr-open .ot-dr-left .ot-dr-toggle-button::before {
+    content: "⟨" ;
+}
+
+.ot-drawer-bckgrnd.ot-dr-open .ot-dr-toggle-button {
+    background-color: #445;
+}
+
+.ot-drawer > .ot-dr-toggle-button {
+    position: absolute ;
+    cursor: pointer ;
+    height: 50px;
+    width: 50px;
+    padding: 0;
+    background-color: transparent;
+    border: none;
+    font-size: 30px;
+    outline: none;
+}
+
+.ot-drawer.ot-dr-top > .ot-dr-toggle-button {
+    top: 100% ;
+    right: calc(50% - 25px) ;
+}
+
+.ot-drawer.ot-dr-right > .ot-dr-toggle-button,
+.ot-drawer.ot-dr-left > .ot-dr-toggle-button {
+    top: 0 ;
+}
+
+.ot-drawer.ot-dr-bottom > .ot-dr-toggle-button {
+    bottom: 100% ;
+    left: calc(50% - 25px) ;
+}
+
+.ot-drawer.ot-dr-left > .ot-dr-toggle-button { left: 100% ; }
+.ot-drawer.ot-dr-right > .ot-dr-toggle-button { right: 100% ; }
+
+
+.ot-drawer-bckgrnd.ot-dr-open .ot-drawer.ot-dr-left  {
+    -webkit-transform: translateX(100%);
+    transform: translateX(100%);
+}
+
+.ot-drawer-bckgrnd.ot-dr-open .ot-drawer.ot-dr-right {
+    -webkit-transform: translateX(-100%);
+    transform: translateX(-100%);
+}
+
+.ot-drawer-bckgrnd.ot-dr-open .ot-drawer.ot-dr-top  {
+    -webkit-transform: translateY(100%);
+    transform: translateY(100%);
+}
+
+.ot-drawer-bckgrnd.ot-dr-open .ot-drawer.ot-dr-bottom {
+    -webkit-transform: translateY(-100%);
+    transform: translateY(-100%);
+}
+/* ================================================================ */
+/* Toggle button                                                    */
+/* ================================================================ */
+
+.ot-toggle-button {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.4em 1em;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.ot-toggle-off {
+    background-color: #4a90d9;
+    border-color: #4a90d9;
+    color: white;
+}
+
+.ot-toggle-off:hover {
+    background-color: #3a7bc8;
+    border-color: #3a7bc8;
+}
+
+.ot-toggle-on {
+    background-color: #3570a8;
+    border-color: #2d6090;
+    color: white;
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+.ot-toggle-on:hover {
+    background-color: #2d6090;
+    border-color: #265580;
+}
+
+/* ================================================================ */
+/* Password input                                                   */
+/* ================================================================ */
+
+.ot-password-container {
+    display: flex;
+    align-items: center;
+}
+
+.ot-password-container > .ot-password-input,
+.ot-password-container > input {
+    flex: 1;
+}
+
+.ot-password-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.4em 0.6em;
+    border: 1px solid #ccc;
+    border-left: none;
+    background: #f5f5f5;
+    cursor: pointer;
+    line-height: 1;
+}
+
+.ot-password-toggle:hover {
+    background: #e8e8e8;
+}
+
+/* Pressed look when password is visible (toggle shows the "hide" icon) */
+.ot-password-toggle:has(.ot-password-toggle-hide) {
+    background: #e0e0e0;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+/* The toggle contains a span that gets class ot-password-toggle-show
+   or ot-password-toggle-hide via R.a_class. We use background-image
+   SVGs so the icon is visible even though the span has no text. */
+.ot-password-toggle-show,
+.ot-password-toggle-hide {
+    display: inline-block;
+    width: 1.4em;
+    height: 1.4em;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+
+/* Eye open (Feather icon) */
+.ot-password-toggle-show {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23555' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E");
+}
+
+/* Eye off / barred (Feather icon) */
+.ot-password-toggle-hide {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23555' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24'/%3E%3Cline x1='1' y1='1' x2='23' y2='23'/%3E%3C/svg%3E");
+}
+
+/* ================================================================ */
+/* Checkbox                                                         */
+/* ================================================================ */
+
+/* The label element has both a desktop and a mobile style class,
+   e.g. ot-checkbox-box-desktop + ot-checkbox-toggle-mobile.
+   We only style desktop classes here; apps should add media queries
+   to switch to mobile styles at their chosen breakpoint.
+
+   DOM structure:
+     label.ot-checkbox.ot-checkbox-{style}-desktop
+       input.ot-checkbox-input[type=checkbox]  (hidden)
+       span.ot-checkbox-label
+         span.ot-checkbox-decoration
+           span.ot-checkbox-sub-decoration
+         span  (text content)
+*/
+
+.ot-checkbox {
+    display: inline-flex;
+    align-items: center;
+    cursor: pointer;
+    gap: 0.5em;
+}
+
+.ot-checkbox-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+}
+
+.ot-checkbox > .ot-checkbox-input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+/* --- Box style -------------------------------------------------- */
+
+.ot-checkbox-box-desktop .ot-checkbox-decoration {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.2em;
+    height: 1.2em;
+    border: 2px solid #888;
+    border-radius: 3px;
+    background: white;
+    transition: background-color 0.15s, border-color 0.15s;
+}
+
+.ot-checkbox-box-desktop .ot-checkbox-sub-decoration {
+    width: 0.35em;
+    height: 0.65em;
+    border: solid transparent;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+    margin-bottom: 0.1em;
+}
+
+.ot-checkbox-box-desktop > .ot-checkbox-input:checked + .ot-checkbox-label .ot-checkbox-decoration {
+    background-color: #4a90d9;
+    border-color: #4a90d9;
+}
+
+.ot-checkbox-box-desktop > .ot-checkbox-input:checked + .ot-checkbox-label .ot-checkbox-sub-decoration {
+    border-color: white;
+}
+
+/* --- Toggle style ----------------------------------------------- */
+
+.ot-checkbox-toggle-desktop .ot-checkbox-decoration {
+    display: inline-block;
+    width: 2.4em;
+    height: 1.3em;
+    border-radius: 0.65em;
+    background-color: #ccc;
+    position: relative;
+    transition: background-color 0.2s;
+}
+
+.ot-checkbox-toggle-desktop .ot-checkbox-sub-decoration {
+    display: block;
+    position: absolute;
+    width: 1.05em;
+    height: 1.05em;
+    border-radius: 50%;
+    background: white;
+    top: 0.125em;
+    left: 0.125em;
+    transition: transform 0.2s;
+}
+
+.ot-checkbox-toggle-desktop > .ot-checkbox-input:checked + .ot-checkbox-label .ot-checkbox-decoration {
+    background-color: #4a90d9;
+}
+
+.ot-checkbox-toggle-desktop > .ot-checkbox-input:checked + .ot-checkbox-label .ot-checkbox-sub-decoration {
+    transform: translateX(1.1em);
+}
+
+/* --- Bullet style ----------------------------------------------- */
+
+.ot-checkbox-bullet-desktop .ot-checkbox-decoration {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.2em;
+    height: 1.2em;
+    border: 2px solid #888;
+    border-radius: 50%;
+    background: white;
+    transition: border-color 0.15s;
+}
+
+.ot-checkbox-bullet-desktop .ot-checkbox-sub-decoration {
+    width: 0.6em;
+    height: 0.6em;
+    border-radius: 50%;
+    background-color: transparent;
+    transition: background-color 0.15s;
+}
+
+.ot-checkbox-bullet-desktop > .ot-checkbox-input:checked + .ot-checkbox-label .ot-checkbox-decoration {
+    border-color: #4a90d9;
+}
+
+.ot-checkbox-bullet-desktop > .ot-checkbox-input:checked + .ot-checkbox-label .ot-checkbox-sub-decoration {
+    background-color: #4a90d9;
+}
+@keyframes ot-icon-animation-spinning {
+    0% { transform: rotate(0deg) ; }
+    100% { transform: rotate(360deg) ; }
+}
+
+@keyframes ot-icon-animation-shake {
+  10%, 90% { transform: translate3d(-.05em, 0, 0); }
+  20%, 80% { transform: translate3d(.1em, 0, 0); }
+  30%, 50%, 70% { transform: translate3d(-.2em, 0, 0); }
+  40%, 60% { transform: translate3d(.2em, 0, 0); }
+}
+
+.ot-icon-animation-shaking {
+  animation: ot-icon-animation-shake 1s cubic-bezier(.36,.07,.19,.97) both ;
+}
+
+.ot-icon-animation-once { animation-iteration-count: 1 ; }
+
+.ot-icon {
+    display: inline-block ;
+    width: 1em ;
+    height: 1em ;
+    overflow: hidden ;
+    position: relative ;
+}
+
+.ot-icon,
+.ot-icon::before,
+.ot-icon::after {
+    box-sizing: border-box ;
+    display: inline-block ;
+}
+
+.ot-icon::before,
+.ot-icon::after {
+    content: '' ;
+}
+
+.ot-icon-user {
+    text-align: center ;
+}
+.ot-icon-user::before, .ot-icon-user::after {
+    display: block ;
+    margin: auto ;
+}
+.ot-icon-user::before {
+    width: .5em ;
+    height: .5em ;
+    margin-bottom: .05em ;
+    border-radius: 50% ;
+    background-color: black ;
+}
+.ot-icon-user::after {
+    box-sizing: border-box;
+    width: 1em;
+    height: 1em;
+    border-radius: 50% 50% 0% 0%;
+    background-color: black ;
+}
+
+.ot-icon-error::before,
+.ot-icon-question::before {
+    content: '?' ;
+    display: block ;
+    font-weight: bold ;
+    width: 1em ;
+    height: 1em ;
+    line-height: 1em ;
+    border-radius: 50% ;
+    background-color: rgb(0, 0, 0) ;
+    color: rgb(255, 255, 255) ;
+    text-align: center ;
+}
+
+.ot-icon-plus::before {
+    position: absolute ;
+    left: .15em ;
+    right: .15em ;
+    top: .4em ;
+    bottom: .4em ;
+    background-color: #000 ;
+}
+.ot-icon-plus::after {
+    position: absolute ;
+    top: .15em ;
+    bottom: .15em ;
+    left: .4em ;
+    right: .4em ;
+    background-color: #000 ;
+}
+
+.ot-icon-power {
+  text-align: center ;
+}
+.ot-icon-power::before {
+    display: block ;
+    position: absolute ;
+    bottom: 0 ;
+    top: .1em ;
+    left: .05em ;
+    right: .05em ;
+    border: .1em solid #000 ;
+    border-top: .1em solid transparent ;
+    border-radius: 50% ;
+}
+.ot-icon-power::after {
+    position: absolute ;
+    top: 0 ;
+    bottom: .5em ;
+    left: .45em ;
+    right: .45em ;
+    background-color: #000 ;
+}
+
+.ot-icon-sign-in::after,
+.ot-icon-sign-out::after {
+    position: absolute;
+    width: .5em;
+    height: .5em;
+    top: .25em;
+    border: .1em solid #000;
+    border-bottom: none;
+    border-left: none;
+    transform: rotate(45deg);
+    border-radius: 0 .1rem 0 0;
+}
+.ot-icon-sign-in::after { left: -.075em ; }
+.ot-icon-sign-out::after { right: .15em ; }
+
+.ot-icon-sign-in::before,
+.ot-icon-sign-out::before {
+    width: .75em;
+    margin-left: .125em ;
+    height: 1em;
+    border: .1em solid #000;
+}
+
+.ot-icon-sign-in::before { border-left: none ; }
+.ot-icon-sign-out::before { border-right: none ; }
+
+.ot-icon-gear::before {
+    width: 1em ;
+    height: 1em ;
+    border-radius: 50% ;
+    border: .2em dotted #000 ;
+}
+
+.ot-icon-gear::after {
+    position:absolute ;
+    width: .8em ;
+    height: .8em ;
+    left: .2rem ;
+    top: .2rem ;
+    border: .5rem solid #000 ;
+    border-radius: 50% ;
+}
+
+.ot-icon-close::before {
+    position: absolute ;
+    left: .4em ;
+    width: .2em ;
+    height: 1em ;
+    background: #000 ;
+    transform: rotate(-45deg);
+}
+.ot-icon-close::after {
+    position: absolute ;
+    width: .2em ;
+    height: 1em ;
+    left: .4em ;
+    background: #000 ;
+    transform: rotate(45deg) ;
+}
+.ot-page-transition-wrapper {
+    position: fixed;
+    overflow: hidden;
+    z-index: 1000;
+    top: 0;
+    height: 100vh;
+    width: 100vw;
+    background-color: white;
+}
+
+.ot-page-transition-wrapper-backward {
+    left: 0;
+}
+
+.ot-page-transition-wrapper-forward {
+    right: 100vw;
+}
+
+.ot-page-transition-ss-container {
+    width: 100vw;
+    height: 100vh;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-color: lightgrey;
+}
+
+.ot-page-transition-wrapper-post-backward {
+    transform: translateX(100vw);
+}
+
+.ot-page-transition-body-pre-forward {
+    transform: translateX(100vw);
+    height: 100vh;
+}
+
+.ot-page-transition-screenshot-post-forward {
+    transform: translateX(100vw);
+}
+.ot-pup-ctrls {
+    position: absolute ;
+    overflow: visible ;
+    top: 0px ;
+    left: 0px ;
+    right: 0px ;
+    bottom: 0px ;
+    cursor: move ;
+    will-change: bottom, left, right, top ;
+    border: 1px solid black;
+}
+
+.ot-no-file .ot-pup-ctrls {
+    border: none;
+}
+
+.ot-pup-ctrl { position: absolute ; }
+
+.ot-pup-ctrl-t {
+    top: 0px ;
+    left: 10px ;
+    right: 10px ;
+    height: 10px ;
+    cursor: n-resize ;
+}
+.ot-pup-ctrl-tr {
+    right: 0px ;
+    top: 0px ;
+    width: 10px ;
+    height: 10px ;
+    cursor: ne-resize ;
+}
+.ot-pup-ctrl-r {
+    right: 0px ;
+    top: 10px ;
+    bottom: 10px ;
+    width: 10px ;
+    cursor: e-resize ;
+}
+.ot-pup-ctrl-br {
+    right: 0px ;
+    bottom: 0px ;
+    width: 10px ;
+    height: 10px ;
+    cursor: se-resize ;
+}
+.ot-pup-ctrl-b {
+    bottom: 0px ;
+    left: 10px ;
+    right: 10px ;
+    height: 10px ;
+    cursor: s-resize ;
+}
+.ot-pup-ctrl-bl {
+    left: 0px ;
+    bottom: 0px ;
+    width: 10px ;
+    height: 10px ;
+    cursor: sw-resize ;
+}
+.ot-pup-ctrl-l {
+    left: 0px ;
+    top: 10px ;
+    bottom: 10px ;
+    width: 10px ;
+    cursor: w-resize ;
+}
+.ot-pup-ctrl-tl {
+    left: 0px ;
+    top: 0px ;
+    width: 10px ;
+    height: 10px ;
+    cursor: nw-resize ;
+}
+
+.ot-pup-fltr {
+    background-color: rgba(255, 255, 255, .5) ;
+    position: absolute ;
+    will-change: top,bottom,right,left,width,height ;
+}
+.ot-pup-fltr-t { top: 0px ; cursor: n-resize ; }
+.ot-pup-fltr-tr { top: 0px ; right: 0px ; cursor: ne-resize ; }
+.ot-pup-fltr-tl { top: 0px ; left: 0px ; cursor: nw-resize ; }
+.ot-pup-fltr-b { bottom: 0px ; cursor: s-resize ; }
+.ot-pup-fltr-br { bottom: 0px ; right: 0px ; cursor: se-resize ; }
+.ot-pup-fltr-bl { bottom: 0px ; left: 0px ; cursor: sw-resize ; }
+.ot-pup-fltr-l { left: 0px ; cursor: w-resize ; }
+.ot-pup-fltr-r { right: 0px ; cursor: e-resize ; }
+
+.ot-pup-crop-container {
+    position: absolute ;
+    top:0px ;
+    left:0px ;
+    right:0px ;
+    bottom:0px ;
+}
+
+.ot-pup-preview {
+    width: 100% ;
+    display: block ;
+}
+
+.ot-pup-container {
+    position: relative ;
+    width: 100% ;
+}
+html.ot-with-popup,
+html.ot-with-popup>body {
+    overflow: hidden;
+    position: fixed;
+    /* To prevent scroll on mobile devices.
+                         One must also set top property manually
+                         to prevent scrolling page to top. */
+    width: 100%;
+}
+
+.ot-popup-background {
+    position: fixed;
+    right: 0;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 1;
+    background-color: rgba(0, 0, 0, 0.6);
+    display: flex;
+}
+
+.ot-popup {
+    position: relative;
+    margin: auto;
+    z-index: 2;
+    display: flex;
+    max-height: 100%;
+    min-height: 2em;
+    /* .ot-popup-close button */
+    overflow: auto;
+    background-color: #FFFFFF;
+    padding: .5em;
+    border-radius: 2px;
+}
+
+.ot-popup-close {
+    position: absolute;
+    top: 0;
+    right: 0;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    z-index: 2;
+    padding: 5px;
+}
+
+.ot-popup-content {
+    width: 100%;
+    flex: 1 1 auto;
+    overflow: auto;
+    display: flex;
+}
+
+.ot-hcf {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    overflow: auto;
+}
+
+.ot-hcf-header,
+.ot-hcf-footer {
+    flex-shrink: 0;
+}
+
+.ot-hcf-header:empty,
+.ot-hcf-footer:empty {
+    display: none;
+}
+
+.ot-hcf-content {
+    flex-grow: 1;
+    overflow: auto;
+}.ot-pull-refresh-wrapper{
+    overflow: hidden ;
+}
+
+.ot-pull-refresh-head-container {
+    margin-top: -85px;
+    height: 85px;
+    padding: 15px;
+  }
+
+.ot-pull-refresh-container .ot-pull-refresh-display-none {
+    display: none ;
+}
+.ot-spn-error,
+.ot-spn-spinning {
+    display: flex ;
+    justify-content: center ;
+    align-items: center ;
+}
+
+.ot-icon-animation-spinning {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+}
+
+.ot-icon-animation-spinning::before {
+    content: "";
+    margin: 1rem;
+    padding: 10px ;
+    background-position: center ;
+    background-repeat: no-repeat ;
+    background-size:contain;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns:xlink='http://www.w3.org/1999/xlink' xmlns='http://www.w3.org/2000/svg' viewBox='-256 -256 512 512'%3E%3Cg fill='%23ccc'%3E%3Crect id='r' ry='19' height='143' width='52' transform='translate(-26,108)'/%3E%3Cuse xlink:href='%23r' transform='rotate(30)'/%3E%3Cuse xlink:href='%23r' transform='rotate(-30)'/%3E%3Cuse xlink:href='%23r' transform='rotate(60)'/%3E%3Cuse xlink:href='%23r' transform='rotate(-60)'/%3E%3Cuse xlink:href='%23r' transform='rotate(-90)'/%3E%3Cuse xlink:href='%23r' transform='rotate(-120)'/%3E%3Cuse xlink:href='%23r' transform='rotate(-150)'/%3E%3C/g%3E%3Cuse xlink:href='%23r' transform='rotate(90)' fill='%23c5c5c5'/%3E%3Cuse xlink:href='%23r' transform='rotate(120)' fill='%23999'/%3E%3Cuse xlink:href='%23r' transform='rotate(150)' fill='%23878787'/%3E%3Cuse xlink:href='%23r' transform='rotate(180)' fill='%23626262'/%3E%3C/svg%3E");
+    animation: ot-icon-animation-spinning 1s steps(12) infinite;
+}
+.ot-icon-animation-spinning::after { content: normal !important; }
+.ot-sticky-fixed {
+    position: fixed;
+}
+.ot-sticky-fixed:not(.ot-stuck) {
+    visibility: hidden;
+}
+
+.ot-sticky-inline.ot-stuck {
+    visibility: hidden;
+}
+/* Ocsigen widget: tip */
+
+.ot-tip-bottom > .ot-tip-src { top: 100% ; }
+.ot-tip-top > .ot-tip-src { bottom: 100% ; }
+.ot-tip-left > .ot-tip-src { left: 0 ; }
+.ot-tip-right > .ot-tip-src { right: 0 ; }
+.ot-tip-center > .ot-tip-src { left: auto ; right: calc(50% - 14px) ; }
+.ot-tip-src { position: absolute ; }
+
+.ot-tip-filter {
+    position: fixed ;
+    top: 0 ;
+    left: 0 ;
+    bottom: 0 ;
+    right: 0 ;
+}
+
+.ot-tip-menu {
+    position: absolute ;
+    min-width: max-content ;
+}
+.ot-tongue {
+  position: fixed;
+  will-change: transform;
+  z-index: 1;
+  background-color: white;
+  box-shadow: 0 2px 9px 0 rgba(173, 173, 173, 0.5);
+  overflow: hidden;
+}
+.ot-tongue::after {
+  content: "";
+  position: absolute;
+  background-color: #eee;
+  border-radius: 2px;
+  z-index: 1;
+}
+.ot-tongue-left {
+  height: 100%;
+  padding-right: 70px;
+  border-radius: 0 5px 5px 0;
+  top: 0;
+  right: 100%;
+}
+.ot-tongue-left::after {
+  right: 4px;
+  width: 4px;
+  top: calc(50% - 10px);
+  height: 20px;
+}
+.ot-tongue-right {
+  height: 100%;
+  padding-left: 70px;
+  border-radius: 5px 0 0 5px;
+  top: 0;
+  left: 100%;
+}
+.ot-tongue-right::after {
+  left: 4px;
+  width: 4px;
+  top: calc(50% - 10px);
+  height: 20px;
+}
+.ot-tongue-top {
+  width: 100%;
+  padding-bottom: 70px;
+  border-radius: 0 0 5px 5px;
+  bottom: 100%;
+  left: 0;
+}
+.ot-tongue-top::after {
+  bottom: 4px;
+  height: 4px;
+  left: calc(50% - 10px);
+  width: 20px;
+}
+.ot-tongue-bottom {
+  width: 100%;
+  padding-top: 70px;
+  border-radius: 5px 5px 0 0;
+  top: 0;
+  transform: translateY(100vh);
+  left: 0;
+}
+.ot-tongue-bottom::after {
+  top: 4px;
+  height: 4px;
+  left: calc(50% - 10px);
+  width: 20px;
+}

@@ -1,6 +1,30 @@
 # Module `Ot.Time_picker`
 
-This module implements a clock-style time picker.
+### Time picker
+
+A clock to choose the hours, then the minutes.
+
+[Live demo of Ot.Time_picker](../../../demo/index.html#time-picker)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#time-picker)
+
+```ocaml
+open Eliom.Content.Html
+
+let string_of_time (hours, minutes) = Printf.sprintf "%02d:%02d" hours minutes
+
+let demo () =
+  let clock, time, back_to_hours =
+    Ot.Time_picker.make ~init:(10, 30) ~round_5:true ()
+  in
+  [ clock
+  ; F.button
+      ~a:[F.a_onclick (fun _ -> back_to_hours ())]
+      [F.txt "Change the hour"]
+  ; F.p [F.txt "See you at "; R.txt (React.S.map string_of_time time); F.txt "."]
+  ]
+```
+The style of the clock is in `ot_datetime.css`, with the calendar and the toggle.
 
 ```ocaml
 val make : 

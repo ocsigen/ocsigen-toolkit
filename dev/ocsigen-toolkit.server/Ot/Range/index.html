@@ -95,7 +95,7 @@
 </div>
 <div class="page-toc">
   <h3>On this page</h3>
-  
+  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#range-selection-widget">Range selection widget</a></li></ul></nav>
 </div>
 <nav class="api-nav manual-nav">
 <h3>Ocsigen Toolkit</h3>
@@ -153,7 +153,7 @@
 </div>
 <div class="page-toc">
   <h3>On this page</h3>
-  
+  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#range-selection-widget">Range selection widget</a></li></ul></nav>
 </div>
 <nav class="api-nav manual-nav">
 <h3>Ocsigen Toolkit</h3>
@@ -196,8 +196,28 @@
 <p>You are reading the <strong>Server API</strong> documentation. This code runs on the server.</p>
 <p><a href="../../../ocsigen-toolkit.client/Ot/Range/index.html">See this page in the Client API</a>.</p>
 </div>
-<header class="odoc-preamble"><h1>Module <code><span>Ot.Range</span></code></h1><p>Range selection widget</p></header>
-        <div class="odoc-content"><div class="odoc-spec"><div class="spec value anchored" id="val-make"><code><span><span class="keyword">val</span> make : 
+<header class="odoc-preamble"><h1>Module <code><span>Ot.Range</span></code></h1></header>
+        <div class="odoc-content"><h3 id="range-selection-widget">Range selection widget</h3><p>The user chooses a value in a list, with two buttons. After the last value, the widget goes back to the first one. The buttons do not work with the keyboard.</p><iframe src="../../../demo/index.html#range" title="Live demo of Ot.Range" width="375" height="177" loading="lazy"></iframe><p><a href="https://ocsigen.org/ocsigen-toolkit/dev/demo/#range">Open the demo in its own page</a>, or see <a href="https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/range.css">its style sheet</a>.</p><pre class="language-ocaml"><code>open Eliom.Content.Html
+
+let days =
+  [| &quot;Monday&quot;
+   ; &quot;Tuesday&quot;
+   ; &quot;Wednesday&quot;
+   ; &quot;Thursday&quot;
+   ; &quot;Friday&quot;
+   ; &quot;Saturday&quot;
+   ; &quot;Sunday&quot;
+  |]
+
+let demo () =
+  let range, day =
+    Ot.Range.make ~txt_up:&quot;▲&quot; ~txt_down:&quot;▼&quot; ~f:(Array.get days)
+      (Array.length days)
+  in
+  [ range
+  ; F.p
+      [F.txt &quot;See you on &quot;; R.txt (React.S.map (Array.get days) day); F.txt &quot;.&quot;]
+  ]</code></pre><p>The toolkit has no style sheet for this widget: start from the one of the demo.</p><div class="odoc-spec"><div class="spec value anchored" id="val-make"><code><span><span class="keyword">val</span> make : 
   <span><span class="optlabel">?txt_up</span>:string <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?txt_down</span>:string <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?f</span>:<span>(<span>int <span class="arrow">&#45;&gt;</span></span> string)</span> <span class="arrow">&#45;&gt;</span></span>

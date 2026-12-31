@@ -197,7 +197,41 @@
 <p><a href="../../../ocsigen-toolkit.client/Ot/Picture_uploader/index.html">See this page in the Client API</a>.</p>
 </div>
 <header class="odoc-preamble"><h1>Module <code><span>Ot.Picture_uploader</span></code></h1></header>
-        <div class="odoc-content"><h3 id="picture-uploader-widget">Picture uploader widget</h3><p><code>Picture_uploader</code> allows the user to see a picture he wants to send to the before sending it server. Also, controllers can be added to allow the user to specify a cropping area. No cropping is actually done on the client side, it MUST be handled on server side.</p><div class="odoc-spec"><div class="spec type anchored" id="type-cropping"><code><span><span class="keyword">type</span> cropping</span><span> = <span><span>(float * float * float * float)</span> <a href="https://ocaml.org/p/react/1.2.2/doc/React/S/index.html#type-t">React.S.t</a></span></span></code></div></div><div class="odoc-spec"><div class="spec type anchored" id="type-upload"><code><span><span class="keyword">type</span> <span>'a upload</span></span><span> =
+        <div class="odoc-content"><h3 id="picture-uploader-widget">Picture uploader widget</h3><p><code>Picture_uploader</code> allows the user to see a picture before sending it to the server. Also, controllers can be added to allow the user to specify a cropping area, with a mouse or a finger. No cropping is actually done on the client side, it MUST be handled on server side: the function that sends the file receives the whole file, and the part to remove on each side, in percent.</p><iframe src="../../../demo/index.html#picture-uploader" title="Live demo of Ot.Picture_uploader" width="375" height="340" loading="lazy"></iframe><p><a href="https://ocsigen.org/ocsigen-toolkit/dev/demo/#picture-uploader">Open the demo in its own page</a>, or see <a href="https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/picture_uploader.css">its style sheet</a>.</p><p>This demo uses <a href="#val-mk_form"><code>mk_form</code></a>. It does not send anything: it shows what an application would send. To send the file to an Eliom service, use the functions <code>mk_service</code> and <code>ocaml_service_upload</code>. <code>~crop:(Some 1.)</code> asks for a square.</p><pre class="language-ocaml"><code>open Js_of_ocaml
+open Eliom.Content.Html
+open Lwt.Syntax
+
+(* An application would send to its server the file and the part to remove on each
+   side, in percent *)
+let upload result ?progress:_ ?cropping file =
+  let top, right, bottom, left =
+    match cropping with
+    | Some cropping -&gt; React.S.value cropping
+    | None -&gt; 0., 0., 0., 0.
+  in
+  Manip.replaceChildren result
+    [ F.txt
+        (Printf.sprintf
+           &quot;%s: %d bytes. Remove %.0f%% (top), %.0f%% (right), %.0f%% \
+            (bottom), %.0f%% (left).&quot;
+           (Js.to_string file##.name)
+           file##.size top right bottom left
+        )
+    ];
+  Lwt.return_unit
+
+let demo () =
+  let result = D.p [D.txt &quot;The picture stays in your browser.&quot;] in
+  let form =
+    let* form =
+      Ot.Picture_uploader.mk_form ~crop:(Some 1.)
+        ~input:([], [F.txt &quot;Choose a picture&quot;])
+        ~submit:([], [F.txt &quot;Send&quot;])
+        (upload result)
+    in
+    Lwt.return [form]
+  in
+  [Ot.Spinner.with_spinner_no_lwt ~a:[F.a_class [&quot;demo-picture&quot;]] form; result]</code></pre><p><code>ot_picture_uploader.css</code> is required. The demo changes the size of the picture and the look of the first button.</p><div class="odoc-spec"><div class="spec type anchored" id="type-cropping"><code><span><span class="keyword">type</span> cropping</span><span> = <span><span>(float * float * float * float)</span> <a href="https://ocaml.org/p/react/1.2.2/doc/React/S/index.html#type-t">React.S.t</a></span></span></code></div></div><div class="odoc-spec"><div class="spec type anchored" id="type-upload"><code><span><span class="keyword">type</span> <span>'a upload</span></span><span> =
   <span><span class="optlabel">?progress</span>:<span>(<span>int <span class="arrow">&#45;&gt;</span></span> <span>int <span class="arrow">&#45;&gt;</span></span> unit)</span> <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?cropping</span>:<a href="#type-cropping">cropping</a> <span class="arrow">&#45;&gt;</span></span>
   <span><span><a href="../../../../../js_of_ocaml/dev/js_of_ocaml/Js_of_ocaml/File/class-type-file/index.html">Js_of_ocaml.File.file</a> <a href="../../../../../js_of_ocaml/dev/js_of_ocaml/Js_of_ocaml/Js/index.html#type-t">Js_of_ocaml.Js.t</a></span> <span class="arrow">&#45;&gt;</span></span>

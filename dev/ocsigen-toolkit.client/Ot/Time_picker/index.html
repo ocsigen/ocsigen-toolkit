@@ -95,7 +95,7 @@
 </div>
 <div class="page-toc">
   <h3>On this page</h3>
-  
+  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#time-picker">Time picker</a></li></ul></nav>
 </div>
 <nav class="api-nav manual-nav">
 <h3>Ocsigen Toolkit</h3>
@@ -163,7 +163,7 @@
 </div>
 <div class="page-toc">
   <h3>On this page</h3>
-  
+  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#time-picker">Time picker</a></li></ul></nav>
 </div>
 <nav class="api-nav manual-nav">
 <h3>Ocsigen Toolkit</h3>
@@ -216,8 +216,21 @@
 <p>You are reading the <strong>Client API</strong> documentation. This code runs in the browser, compiled to JavaScript or WebAssembly.</p>
 <p><a href="../../../ocsigen-toolkit.server/Ot/Time_picker/index.html">See this page in the Server API</a>.</p>
 </div>
-<header class="odoc-preamble"><h1>Module <code><span>Ot.Time_picker</span></code></h1><p>This module implements a clock-style time picker.</p></header>
-        <div class="odoc-content"><div class="odoc-spec"><div class="spec value anchored" id="val-make"><code><span><span class="keyword">val</span> make : 
+<header class="odoc-preamble"><h1>Module <code><span>Ot.Time_picker</span></code></h1></header>
+        <div class="odoc-content"><h3 id="time-picker">Time picker</h3><p>A clock to choose the hours, then the minutes.</p><iframe src="../../../demo/index.html#time-picker" title="Live demo of Ot.Time_picker" width="375" height="520" loading="lazy"></iframe><p><a href="https://ocsigen.org/ocsigen-toolkit/dev/demo/#time-picker">Open the demo in its own page</a></p><pre class="language-ocaml"><code>open Eliom.Content.Html
+
+let string_of_time (hours, minutes) = Printf.sprintf &quot;%02d:%02d&quot; hours minutes
+
+let demo () =
+  let clock, time, back_to_hours =
+    Ot.Time_picker.make ~init:(10, 30) ~round_5:true ()
+  in
+  [ clock
+  ; F.button
+      ~a:[F.a_onclick (fun _ -&gt; back_to_hours ())]
+      [F.txt &quot;Change the hour&quot;]
+  ; F.p [F.txt &quot;See you at &quot;; R.txt (React.S.map string_of_time time); F.txt &quot;.&quot;]
+  ]</code></pre><p>The style of the clock is in <code>ot_datetime.css</code>, with the calendar and the toggle.</p><div class="odoc-spec"><div class="spec value anchored" id="val-make"><code><span><span class="keyword">val</span> make : 
   <span><span class="optlabel">?action</span>:<span><span>(<span><span>(int * int)</span> <span class="arrow">&#45;&gt;</span></span> <span>unit <a href="../../../../../lwt/dev/lwt/Lwt/index.html#type-t">Lwt.t</a></span>)</span> <a href="../../../../../eliom/dev/eliom.client/Eliom/Client_value/index.html#type-t">Eliom.Client_value.t</a></span> <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?init</span>:<span>(int * int)</span> <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?update</span>:<span><span><span>(int * int)</span> <a href="https://ocaml.org/p/react/1.2.2/doc/React/E/index.html#type-t">React.E.t</a></span> <a href="../../../../../eliom/dev/eliom.client/Eliom/Client_value/index.html#type-t">Eliom.Client_value.t</a></span> <span class="arrow">&#45;&gt;</span></span>

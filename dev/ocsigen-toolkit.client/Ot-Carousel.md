@@ -12,7 +12,150 @@ This module also defines two other widgets related to the carousel:
 
 - bullets displays the current position in the carousel (as a set of bullets),
 - ribbon: display a swipeable horizontal menu to navigate the carousel.
-You can use all these widgets in client or server OCaml side programs.
+You can use all these widgets in client or server OCaml side programs. They need the style sheet `ot_carousel.css`, loaded before yours.
+
+Here are three examples.
+
+#### Buttons and bullets
+
+The buttons and the bullets are separate widgets, to place where you want. They follow the position of the carousel, the signal `pos`, and move it through a React event. The arrow keys move it too: click in the demo first.
+
+[Live demo of Ot.Carousel with buttons and bullets](../../../demo/index.html#carousel)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#carousel), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/carousel.css).
+
+```ocaml
+open Eliom.Content.Html
+
+let page color =
+  F.div ~a:[F.a_style ("background-color: " ^ color)] [F.txt color]
+
+let demo () =
+  let pages = List.map page ["firebrick"; "darkgreen"; "steelblue"; "indigo"] in
+  let length = List.length pages in
+  (* [change] moves the carousel, through the event [update] *)
+  let update, change = React.E.create () in
+  let {Ot.Carousel.elt; pos; vis_elts; _} =
+    Ot.Carousel.make ~a:[F.a_class ["demo-carousel"]] ~update pages
+  in
+  let box =
+    D.div
+      ~a:[D.a_role ["group"]; D.a_aria "label" ["Colors"]; D.a_tabindex 0]
+      [ elt
+      ; F.div
+          ~a:[F.a_class ["demo-carousel-controls"]]
+          [ Ot.Carousel.previous
+              ~a:[F.a_aria "label" ["Previous"]]
+              ~change ~pos []
+          ; Ot.Carousel.bullets ~change ~pos ~length ~size:vis_elts ()
+          ; Ot.Carousel.next
+              ~a:[F.a_aria "label" ["Next"]]
+              ~change ~pos ~vis_elts ~length []
+          ]
+      ]
+  in
+  (* The arrow keys work when the focus is in the box *)
+  Lwt.async (fun () -> Ot.Carousel.bind_arrow_keys ~change (To_dom.of_div box));
+  [box]
+```
+By default a carousel is 200 pixels wide and 150 pixels high. The style sheet of the demo changes this size, lays out the controls, and draws the arrows. The bullets are white: they need a dark background.
+
+#### Tabs
+
+[`ribbon`](./#val-ribbon) displays the titles of the pages, with a cursor that follows the finger during a swipe. With the parameter `full_height`, and `height: auto` in the style sheet, the pages have no scroll bar of their own: the window scrolls, and each tab keeps its position. The arrow keys work here too.
+
+[Live demo of Ot.Carousel with tabs](../../../demo/index.html#carousel-tabs)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#carousel-tabs), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/carousel_tabs.css).
+
+```ocaml
+open Eliom.Content.Html
+
+let tabs =
+  [ ( "Ingredients"
+    , [ "250 g of flour"
+      ; "4 eggs"
+      ; "50 cl of milk"
+      ; "50 g of melted butter"
+      ; "A pinch of salt"
+      ] )
+  ; ( "Recipe"
+    , [ "Mix the flour and the salt, and make a well in the middle."
+      ; "Break the eggs into the well, and mix from the middle."
+      ; "Pour the milk little by little while mixing, to avoid lumps."
+      ; "Add the melted butter, and let the batter rest for one hour."
+      ; "Pour a small ladle of batter in a hot pan, and spread it."
+      ; "Turn the crêpe over when its edge is golden."
+      ] )
+  ; "Advice", ["The first crêpe is always a failure. Eat it anyway."]
+  ]
+
+let page lines = F.div (List.map (fun line -> F.p [F.txt line]) lines)
+
+let demo () =
+  let titles = List.map (fun (title, _) -> [F.txt title]) tabs in
+  let pages = List.map (fun (_, lines) -> page lines) tabs in
+  let update, change = React.E.create () in
+  let header = D.div ~a:[D.a_class ["demo-tabs-header"]] [] in
+  let header_bottom () =
+    int_of_float (Ot.Size.client_bottom (To_dom.of_div header))
+  in
+  (* The window scrolls, not the pages: each tab keeps its own position *)
+  let {Ot.Carousel.elt; pos; swipe_pos; _} =
+    Ot.Carousel.make ~update ~full_height:(`Header header_bottom) pages
+  in
+  Manip.appendChild header
+    (Ot.Carousel.ribbon ~change ~pos ~cursor:swipe_pos titles);
+  let box =
+    D.div
+      ~a:
+        [ D.a_class ["demo-tabs"]
+        ; D.a_role ["group"]
+        ; D.a_aria "label" ["Pancakes"]
+        ; D.a_tabindex 0
+        ]
+      [header; elt]
+  in
+  Lwt.async (fun () -> Ot.Carousel.bind_arrow_keys ~change (To_dom.of_div box));
+  [box]
+```
+
+#### Wheel
+
+[`wheel`](./#val-wheel) puts the blocks on a cylinder, for example to choose a date or a time. Turn it with the buttons, or with a finger on a touch screen. With `~loop:true`, the first block comes after the last one: here, midnight comes after 23:00. Give it to the buttons too, otherwise their arrows disappear at the two ends of the list.
+
+[Live demo of Ot.Carousel, wheel](../../../demo/index.html#carousel-wheel)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#carousel-wheel), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/carousel_wheel.css).
+
+```ocaml
+open Eliom.Content.Html
+
+let hours = List.init 24 (Printf.sprintf "%02d:00")
+
+let demo () =
+  let faces = List.map (fun hour -> F.div [F.txt hour]) hours in
+  let update, change = React.E.create () in
+  let wheel, pos, _ = Ot.Carousel.wheel ~loop:true ~update ~position:10 faces in
+  let hour = React.S.map (List.nth hours) pos in
+  [ F.div
+      ~a:[F.a_class ["demo-wheel"]]
+      [ wheel
+      ; F.div
+          [ Ot.Carousel.previous
+              ~a:[F.a_aria "label" ["Earlier"]]
+              ~loop:true ~change ~pos []
+          ; Ot.Carousel.next
+              ~a:[F.a_aria "label" ["Later"]]
+              ~loop:true ~change ~pos ~vis_elts:(React.S.const 1)
+              ~length:(List.length hours) []
+          ]
+      ]
+  ; F.p [F.txt "See you at "; R.txt hour; F.txt "."]
+  ]
+```
+
+### Reference
 
 ```ocaml
 type 'a t = {
@@ -189,6 +332,10 @@ val bind_arrow_keys :
   Js_of_ocaml.Dom_html.eventTarget Js_of_ocaml.Js.t ->
   unit Lwt.t
 ```
+Make the arrow keys pressed in the element call `change`: left (``Prev`) and right (``Next`), or up and down if `vertical` is `true` (default: `false`). The default action and the propagation of the event are then stopped. Nothing happens if the target of the event is an `<input>`, a `<textarea>` or has attribute `contenteditable`, or if Alt, Ctrl or Meta is pressed: Alt+Left still goes back in the history of the browser.
+
+Returns a thread that never stops until you call `Lwt.cancel` on it.
+
 ```ocaml
 val set_default_fail : 
   (exn -> [< Html_types.div_content ] Eliom.Content.Html.elt) ->

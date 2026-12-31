@@ -1,6 +1,38 @@
 # Module `Ot.Pulltorefresh`
 
-Pull to refresh This widget can handle any element that needs to be refreshed after being pulled down.
+### Pull to refresh
+
+This widget can handle any element that needs to be refreshed after being pulled down with a finger, from the top of the page.
+
+It needs a touch screen. On a computer, in this demo only, the mouse acts as the finger.
+
+[Live demo of Ot.Pulltorefresh](../../../demo/index.html#pulltorefresh)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#pulltorefresh), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/pulltorefresh.css).
+
+The function given to the widget refreshes the content, and returns whether it worked. By default the gesture is active only in a mobile application: `~app_only:false` adds it to the Web page too. `~scale:8.` makes the gesture shorter: about 100 pixels, instead of 256 by default.
+
+```ocaml
+open Eliom.Content.Html
+open Lwt.Syntax
+
+let demo () =
+  let list = D.ul [D.li [D.txt "Message 1"]] in
+  let count = ref 1 in
+  (* The result tells whether the refresh succeeded *)
+  let refresh () =
+    let* () = Js_of_ocaml_lwt.Lwt_js.sleep 1. in
+    incr count;
+    Manip.insertFirstChild list
+      (F.li [F.txt (Printf.sprintf "Message %d" !count)]);
+    Lwt.return_true
+  in
+  let content =
+    F.div ~a:[F.a_class ["demo-pull"]] [F.p [F.txt "Pull me down"]; list]
+  in
+  [Ot.Pulltorefresh.make ~app_only:false ~scale:8. ~content refresh]
+```
+`ot_pull_to_refresh.css` is required, with `ot_icons.css` and `ot_spinner.css` for the default spinner. It expects `box-sizing: border-box` on the elements with class `ot-pull-refresh-head-container`: the demo adds it.
 
 ```ocaml
 type state = 

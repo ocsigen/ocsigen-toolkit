@@ -95,7 +95,7 @@
 </div>
 <div class="page-toc">
   <h3>On this page</h3>
-  
+  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#pull-to-refresh">Pull to refresh</a></li></ul></nav>
 </div>
 <nav class="api-nav manual-nav">
 <h3>Ocsigen Toolkit</h3>
@@ -163,7 +163,7 @@
 </div>
 <div class="page-toc">
   <h3>On this page</h3>
-  
+  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#pull-to-refresh">Pull to refresh</a></li></ul></nav>
 </div>
 <nav class="api-nav manual-nav">
 <h3>Ocsigen Toolkit</h3>
@@ -216,8 +216,25 @@
 <p>You are reading the <strong>Client API</strong> documentation. This code runs in the browser, compiled to JavaScript or WebAssembly.</p>
 <p><a href="../../../ocsigen-toolkit.server/Ot/Pulltorefresh/index.html">See this page in the Server API</a>.</p>
 </div>
-<header class="odoc-preamble"><h1>Module <code><span>Ot.Pulltorefresh</span></code></h1><p>Pull to refresh This widget can handle any element that needs to be refreshed after being pulled down.</p></header>
-        <div class="odoc-content"><div class="odoc-spec"><div class="spec type anchored" id="type-state"><code><span><span class="keyword">type</span> state</span><span> = </span></code><ol><li id="type-state.Pulling" class="def variant constructor anchored"><code><span>| </span><span><span class="constructor">Pulling</span></span></code></li><li id="type-state.Ready" class="def variant constructor anchored"><code><span>| </span><span><span class="constructor">Ready</span></span></code></li><li id="type-state.Loading" class="def variant constructor anchored"><code><span>| </span><span><span class="constructor">Loading</span></span></code></li><li id="type-state.Succeeded" class="def variant constructor anchored"><code><span>| </span><span><span class="constructor">Succeeded</span></span></code></li><li id="type-state.Failed" class="def variant constructor anchored"><code><span>| </span><span><span class="constructor">Failed</span></span></code></li></ol></div><div class="spec-doc"><p>Represents the state of the gesture behavior. `Pulling` happens while the motion hasn't reached the threshold. `Ready` happens while releasing the fingers will trigger the event. `Succeeded` happens for a short time after a sucessfull event. `Failed` happens for a short time after a failed event.</p></div></div><div class="odoc-spec"><div class="spec value anchored" id="val-make"><code><span><span class="keyword">val</span> make : 
+<header class="odoc-preamble"><h1>Module <code><span>Ot.Pulltorefresh</span></code></h1></header>
+        <div class="odoc-content"><h3 id="pull-to-refresh">Pull to refresh</h3><p>This widget can handle any element that needs to be refreshed after being pulled down with a finger, from the top of the page.</p><p>It needs a touch screen. On a computer, in this demo only, the mouse acts as the finger.</p><iframe src="../../../demo/index.html#pulltorefresh" title="Live demo of Ot.Pulltorefresh" width="375" height="280" loading="lazy"></iframe><p><a href="https://ocsigen.org/ocsigen-toolkit/dev/demo/#pulltorefresh">Open the demo in its own page</a>, or see <a href="https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/pulltorefresh.css">its style sheet</a>.</p><p>The function given to the widget refreshes the content, and returns whether it worked. By default the gesture is active only in a mobile application: <code>~app_only:false</code> adds it to the Web page too. <code>~scale:8.</code> makes the gesture shorter: about 100 pixels, instead of 256 by default.</p><pre class="language-ocaml"><code>open Eliom.Content.Html
+open Lwt.Syntax
+
+let demo () =
+  let list = D.ul [D.li [D.txt &quot;Message 1&quot;]] in
+  let count = ref 1 in
+  (* The result tells whether the refresh succeeded *)
+  let refresh () =
+    let* () = Js_of_ocaml_lwt.Lwt_js.sleep 1. in
+    incr count;
+    Manip.insertFirstChild list
+      (F.li [F.txt (Printf.sprintf &quot;Message %d&quot; !count)]);
+    Lwt.return_true
+  in
+  let content =
+    F.div ~a:[F.a_class [&quot;demo-pull&quot;]] [F.p [F.txt &quot;Pull me down&quot;]; list]
+  in
+  [Ot.Pulltorefresh.make ~app_only:false ~scale:8. ~content refresh]</code></pre><p><code>ot_pull_to_refresh.css</code> is required, with <code>ot_icons.css</code> and <code>ot_spinner.css</code> for the default spinner. It expects <code>box-sizing: border-box</code> on the elements with class <code>ot-pull-refresh-head-container</code>: the demo adds it.</p><div class="odoc-spec"><div class="spec type anchored" id="type-state"><code><span><span class="keyword">type</span> state</span><span> = </span></code><ol><li id="type-state.Pulling" class="def variant constructor anchored"><code><span>| </span><span><span class="constructor">Pulling</span></span></code></li><li id="type-state.Ready" class="def variant constructor anchored"><code><span>| </span><span><span class="constructor">Ready</span></span></code></li><li id="type-state.Loading" class="def variant constructor anchored"><code><span>| </span><span><span class="constructor">Loading</span></span></code></li><li id="type-state.Succeeded" class="def variant constructor anchored"><code><span>| </span><span><span class="constructor">Succeeded</span></span></code></li><li id="type-state.Failed" class="def variant constructor anchored"><code><span>| </span><span><span class="constructor">Failed</span></span></code></li></ol></div><div class="spec-doc"><p>Represents the state of the gesture behavior. `Pulling` happens while the motion hasn't reached the threshold. `Ready` happens while releasing the fingers will trigger the event. `Succeeded` happens for a short time after a sucessfull event. `Failed` happens for a short time after a failed event.</p></div></div><div class="odoc-spec"><div class="spec value anchored" id="val-make"><code><span><span class="keyword">val</span> make : 
   <span><span class="optlabel">?a</span>:<span><span><span>[&lt; <a href="../../../../../tyxml/dev/tyxml/Html_types/index.html#type-div_attrib">Html_types.div_attrib</a> Class ]</span> <a href="../../../../../eliom/dev/eliom.client/Eliom/Content/Html/index.html#type-attrib">Eliom.Content.Html.attrib</a></span> list</span> <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?app_only</span>:bool <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?scale</span>:float <span class="arrow">&#45;&gt;</span></span>

@@ -1,0 +1,348 @@
+.demo-menu {
+    display: inline-block;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.demo-menu:hover {
+    background-color: #eee;
+}
+
+.demo-menu > .ot-dropdown-button {
+    box-sizing: border-box;
+    padding: 0.5rem 1rem;
+}
+
+.demo-menu > .ot-dropdown-menu {
+    left: 0;
+    right: auto;
+    background-color: white;
+}
+
+.demo-menu > .ot-dropdown-menu button {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 0.5rem 1rem;
+    border: none;
+    background: none;
+    text-align: left;
+    cursor: pointer;
+}
+
+.demo-menu > .ot-dropdown-menu button:hover {
+    background-color: #eee;
+}
+.demo-carousel {
+    width: 100%;
+    height: 180px;
+}
+
+.demo-carousel .ot-carpage > div {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: white;
+}
+
+/* The bullets are white: they need a dark background */
+.demo-carousel-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background-color: #333;
+}
+
+.demo-carousel-controls button {
+    width: 50px;
+    height: 50px;
+    margin: 0;
+    border: none;
+    color: white;
+    cursor: pointer;
+}
+
+/* The default arrows are characters: their position depends on the font.
+   These ones are drawn, so they are always centered. */
+.demo-carousel-controls button::before {
+    content: "";
+    display: block;
+    width: 12px;
+    height: 12px;
+    margin: auto;
+    border: solid;
+    border-width: 3px 3px 0 0;
+    transform: rotate(45deg);
+}
+
+.demo-carousel-controls .ot-car-prev::before {
+    transform: rotate(-135deg);
+}
+
+.demo-carousel-controls .ot-bullet-nav {
+    margin: 0;
+    padding: 0;
+}
+.demo-tabs .ot-carousel {
+    width: 100%;
+    height: auto; /* full_height needs it: the default height is fixed */
+}
+
+/* The tabs stay visible when the window scrolls */
+.demo-tabs-header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background-color: white;
+}
+
+.demo-tabs-header .ot-active {
+    color: #0b62c4;
+}
+.demo-wheel {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.demo-wheel .ot-wheel {
+    width: 5rem;
+    margin: 90px 0;
+    text-align: center;
+}
+
+.demo-wheel button {
+    display: block;
+    width: 50px;
+    height: 50px;
+    margin: 0;
+    border: none;
+    cursor: pointer;
+}
+
+/* Arrows up and down, instead of the default ones */
+.demo-wheel button::before {
+    content: "";
+    display: block;
+    width: 12px;
+    height: 12px;
+    margin: auto;
+    border: solid;
+    border-width: 3px 3px 0 0;
+    transform: rotate(-45deg);
+}
+
+.demo-wheel .ot-car-next::before {
+    transform: rotate(135deg);
+}
+
+.demo-wheel .ot-active {
+    font-weight: bold;
+}
+.demo-color {
+    display: inline-block;
+    width: 3rem;
+    height: 1.5rem;
+    margin-right: 0.5rem;
+    vertical-align: middle;
+}
+/* The page of the live demos. The style of each widget is in its own file, on
+   top of the style sheets of the toolkit. */
+
+body {
+    margin: 1rem;
+    font-family: system-ui, sans-serif;
+    color: #333;
+}
+
+button,
+input {
+    font: inherit;
+}
+
+button + button {
+    margin-left: 0.5rem;
+}
+.demo-drawer-menu {
+    margin: 0;
+    padding: 1rem;
+    list-style: none;
+}
+
+.demo-drawer-menu button {
+    width: 100%;
+    padding: 0.75rem;
+    border: none;
+    background: none;
+    text-align: left;
+    cursor: pointer;
+}
+
+/* Some space for the button of the drawer, on the top left corner */
+.demo-drawer-page {
+    margin-top: 50px;
+}
+.demo-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 2.5rem;
+}
+
+.demo-row > :first-child {
+    width: 3.5rem;
+}
+
+.demo-row > :last-child {
+    margin-left: auto;
+    color: #0b62c4;
+}
+
+.demo-row > input {
+    min-width: 0;
+}
+.demo-form {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+}
+
+.demo-form > input,
+.demo-form > .ot-password-container {
+    box-sizing: border-box;
+    width: 100%;
+}
+/* Most icons have the size of the text */
+.demo-icons .ot-icon {
+    font-size: 2rem;
+}
+
+.demo-icons {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+    text-align: center;
+}
+
+.demo-icons > div {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+.demo-picture .ot-pup-container {
+    max-width: 200px;
+    margin: 0.5rem 0;
+}
+
+/* The label is the button: the input is there, but not visible */
+.demo-picture .ot-pup-input {
+    position: absolute;
+    width: 1px;
+    opacity: 0;
+}
+
+.demo-picture .ot-pup-input-label {
+    display: inline-block;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid #767676;
+    border-radius: 3px;
+    cursor: pointer;
+}
+
+.demo-picture .ot-pup-input-label:focus-within {
+    outline: 2px solid #0b62c4;
+}
+.ot-popup {
+    max-width: 16rem;
+    padding: 1rem;
+}
+/* The style sheet of the widget expects this value */
+.ot-pull-refresh-head-container {
+    box-sizing: border-box;
+}
+
+/* The widget hides what goes out of it: here it is as large as the page */
+.ot-pull-refresh-wrapper {
+    margin: -1rem;
+}
+
+.ot-pull-refresh-container {
+    display: flow-root;
+    min-height: 100vh;
+}
+
+.demo-pull {
+    padding: 1px 1rem;
+}
+.ot-range {
+    width: 8rem;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    text-align: center;
+}
+
+.ot-r-up,
+.ot-r-down {
+    padding: 0.5rem;
+    cursor: pointer;
+    user-select: none;
+}
+
+.ot-r-up:hover,
+.ot-r-down:hover {
+    background-color: #eee;
+}
+.demo-lines {
+    min-height: 12rem;
+    margin-bottom: 0.5rem;
+    overflow: hidden;
+}
+
+.demo-line {
+    box-sizing: border-box;
+    height: 3rem;
+    padding: 0.75rem;
+    border-bottom: 1px solid #ccc;
+    background-color: #f4f4f4;
+    cursor: grab;
+    /* A long press must not select the text */
+    -webkit-user-select: none;
+    user-select: none;
+}
+.demo-tip {
+    margin: 14px 0;
+    padding: 0.75rem;
+    border-radius: 4px;
+    background-color: #333;
+    color: white;
+}
+
+/* The arrow: a square of 28 pixels, with only one side visible */
+.demo-tip > .ot-tip-src {
+    border: 14px solid transparent;
+}
+
+.demo-tip.ot-tip-top > .ot-tip-src {
+    border-bottom-color: #333;
+}
+
+.demo-tip.ot-tip-bottom > .ot-tip-src {
+    border-top-color: #333;
+}
+.ot-toggle .ot-inactive {
+    color: #666;
+}
+.ot-tongue {
+    background-color: #e6eefa;
+}
+
+.ot-tongue::after {
+    background-color: #888;
+}
+
+.demo-tongue {
+    padding: 0 1rem 1rem;
+}

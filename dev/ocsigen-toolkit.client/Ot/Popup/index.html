@@ -95,7 +95,7 @@
 </div>
 <div class="page-toc">
   <h3>On this page</h3>
-  
+  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#popup-widget">Popup widget</a></li></ul></nav>
 </div>
 <nav class="api-nav manual-nav">
 <h3>Ocsigen Toolkit</h3>
@@ -163,7 +163,7 @@
 </div>
 <div class="page-toc">
   <h3>On this page</h3>
-  
+  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#popup-widget">Popup widget</a></li></ul></nav>
 </div>
 <nav class="api-nav manual-nav">
 <h3>Ocsigen Toolkit</h3>
@@ -216,8 +216,45 @@
 <p>You are reading the <strong>Client API</strong> documentation. This code runs in the browser, compiled to JavaScript or WebAssembly.</p>
 <p><a href="../../../ocsigen-toolkit.server/Ot/Popup/index.html">See this page in the Server API</a>.</p>
 </div>
-<header class="odoc-preamble"><h1>Module <code><span>Ot.Popup</span></code></h1><p>Popup widget</p></header>
-        <div class="odoc-content"><div class="odoc-spec"><div class="spec value anchored" id="val-hcf"><code><span><span class="keyword">val</span> hcf : 
+<header class="odoc-preamble"><h1>Module <code><span>Ot.Popup</span></code></h1></header>
+        <div class="odoc-content"><h3 id="popup-widget">Popup widget</h3><p>A window over the page, with an optional button to close it. The page behind does not scroll in the meantime. A popup can also ask a question: the answer is a promise, so the code that needs it is written in sequence.</p><iframe src="../../../demo/index.html#popup" title="Live demo of Ot.Popup" width="375" height="280" loading="lazy"></iframe><p><a href="https://ocsigen.org/ocsigen-toolkit/dev/demo/#popup">Open the demo in its own page</a>, or see <a href="https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/popup.css">its style sheet</a>.</p><pre class="language-ocaml"><code>open Eliom.Content.Html
+open Lwt.Syntax
+
+let open_popup () =
+  let* _ =
+    Ot.Popup.popup
+      ~close_button:[F.txt &quot;×&quot;]
+      ~close_on_background_click:true
+      (fun close -&gt;
+        Lwt.return
+          (F.div
+             [ F.p [F.txt &quot;Click outside or press Escape to close me.&quot;]
+             ; F.button ~a:[F.a_onclick (fun _ -&gt; Lwt.async close)] [F.txt &quot;OK&quot;]
+             ]
+          )
+      )
+  in
+  Lwt.return_unit
+
+let demo () =
+  let answer, set_answer = React.S.create &quot;&quot; in
+  let ask () =
+    let* tea =
+      Ot.Popup.confirm
+        [F.p [F.txt &quot;Would you like some tea?&quot;]]
+        [F.txt &quot;Yes&quot;]
+        [F.txt &quot;No&quot;]
+    in
+    set_answer (if tea then &quot;Tea it is.&quot; else &quot;No tea, then.&quot;);
+    Lwt.return_unit
+  in
+  let button action label =
+    F.button ~a:[F.a_onclick (fun _ -&gt; Lwt.async action)] [F.txt label]
+  in
+  [ button open_popup &quot;Open a popup&quot;
+  ; button ask &quot;Ask a question&quot;
+  ; F.p [R.txt answer]
+  ]</code></pre><p><code>ot_popup.css</code> places the popup and the background. Give the class <code>ot-popup</code> the size and the padding that you want, as the demo does.</p><div class="odoc-spec"><div class="spec value anchored" id="val-hcf"><code><span><span class="keyword">val</span> hcf : 
   <span><span class="optlabel">?a</span>:<span><span><span>[&lt; <a href="../../../../../tyxml/dev/tyxml/Html_types/index.html#type-div_attrib">Html_types.div_attrib</a> ]</span> <a href="../../../../../eliom/dev/eliom.client/Eliom/Content/Html/index.html#type-attrib">Eliom.Content.Html.attrib</a></span> list</span> <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?header</span>:<span><span><span>[&lt; <a href="../../../../../tyxml/dev/tyxml/Html_types/index.html#type-header_content_fun">Html_types.header_content_fun</a> ]</span> <a href="../../../../../eliom/dev/eliom.client/Eliom/Content/Html/index.html#type-elt">Eliom.Content.Html.elt</a></span> list</span> <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?footer</span>:<span><span><span>[&lt; <a href="../../../../../tyxml/dev/tyxml/Html_types/index.html#type-footer_content_fun">Html_types.footer_content_fun</a> ]</span> <a href="../../../../../eliom/dev/eliom.client/Eliom/Content/Html/index.html#type-elt">Eliom.Content.Html.elt</a></span> list</span> <span class="arrow">&#45;&gt;</span></span>

@@ -197,7 +197,26 @@
 <p><a href="../../../ocsigen-toolkit.client/Ot/Drawer/index.html">See this page in the Client API</a>.</p>
 </div>
 <header class="odoc-preamble"><h1>Module <code><span>Ot.Drawer</span></code></h1></header>
-        <div class="odoc-content"><h3 id="drawer-menu-for-mobile-and-web-applications">Drawer menu for mobile and Web applications</h3><div class="odoc-spec"><div class="spec value anchored" id="val-drawer"><code><span><span class="keyword">val</span> drawer : 
+        <div class="odoc-content"><h3 id="drawer-menu-for-mobile-and-web-applications">Drawer menu for mobile and Web applications</h3><p>A panel, usually a menu, that comes from a side of the screen: the left one by default. It has its own button. It closes with a click outside, or when the user pushes it back with a finger on a touch screen. The program can also open and close it.</p><iframe src="../../../demo/index.html#drawer" title="Live demo of Ot.Drawer" width="375" height="280" loading="lazy"></iframe><p><a href="https://ocsigen.org/ocsigen-toolkit/dev/demo/#drawer">Open the demo in its own page</a>, or see <a href="https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/drawer.css">its style sheet</a>.</p><p><a href="#val-drawer"><code>drawer</code></a> returns the element, a function to open it, and a function to close it. Here the items of the menu close the drawer, so they are added after its creation.</p><pre class="language-ocaml"><code>open Eliom.Content.Html
+
+let demo () =
+  let page, go_to = React.S.create &quot;Home&quot; in
+  let menu = D.ul ~a:[D.a_class [&quot;demo-drawer-menu&quot;]] [] in
+  let drawer, open_drawer, close_drawer = Ot.Drawer.drawer [menu] in
+  let item name =
+    let choose _ = go_to name; close_drawer () in
+    F.li [F.button ~a:[F.a_onclick choose] [F.txt name]]
+  in
+  Manip.appendChildren menu [item &quot;Home&quot;; item &quot;Messages&quot;; item &quot;Settings&quot;];
+  [ drawer
+  ; F.div
+      ~a:[F.a_class [&quot;demo-drawer-page&quot;]]
+      [ F.p [F.txt &quot;Page: &quot;; R.txt page]
+      ; F.button
+          ~a:[F.a_onclick (fun _ -&gt; open_drawer ())]
+          [F.txt &quot;Open the menu&quot;]
+      ]
+  ]</code></pre><p><code>ot_drawer.css</code> is required. The demo adds the style of the menu.</p><div class="odoc-spec"><div class="spec value anchored" id="val-drawer"><code><span><span class="keyword">val</span> drawer : 
   <span><span class="optlabel">?a</span>:<span><span><span>[&lt; <a href="../../../../../tyxml/dev/tyxml/Html_types/index.html#type-div_attrib">Html_types.div_attrib</a> ]</span> <a href="../../../../../eliom/dev/eliom.server/Eliom/Content/Html/index.html#type-attrib">Eliom.Content.Html.attrib</a></span> list</span> <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?position</span>:<span>[ `Top <span>| `Right</span> <span>| `Bottom</span> <span>| `Left</span> ]</span> <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?opened</span>:bool <span class="arrow">&#45;&gt;</span></span>

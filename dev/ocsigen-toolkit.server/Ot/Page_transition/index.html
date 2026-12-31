@@ -95,7 +95,7 @@
 </div>
 <div class="page-toc">
   <h3>On this page</h3>
-  
+  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#page-transition">Page transition</a></li></ul></nav>
 </div>
 <nav class="api-nav manual-nav">
 <h3>Ocsigen Toolkit</h3>
@@ -153,7 +153,7 @@
 </div>
 <div class="page-toc">
   <h3>On this page</h3>
-  
+  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#page-transition">Page transition</a></li></ul></nav>
 </div>
 <nav class="api-nav manual-nav">
 <h3>Ocsigen Toolkit</h3>
@@ -197,7 +197,43 @@
 <p><a href="../../../ocsigen-toolkit.client/Ot/Page_transition/index.html">See this page in the Client API</a>.</p>
 </div>
 <header class="odoc-preamble"><h1>Module <code><span>Ot.Page_transition</span></code></h1></header>
-        <div class="odoc-content"></div>
+        <div class="odoc-content"><h3 id="page-transition">Page transition</h3><p>This widget helps realize page transition with screenshots. It animates the change of page of an Eliom application, as in a mobile application: the new page slides over a picture of the old one, and goes back the other way when the user goes back in the history.</p><p>The program gives the picture. In a mobile application, a plugin can take a screenshot. In this example, it is a copy of the elements of the page. If the plugin returns the address of an image, use the function <code>install_global_handler_withURI</code>: it needs no functor. This module exists only in the browser.</p><pre class="language-ocaml"><code>open Js_of_ocaml
+open Eliom.Content.Html
+
+module Transition = Ot.Page_transition.Make (struct
+  type screenshot = Dom_html.element Js.t
+
+  let screenshot_container screenshot =
+    D.div
+      ~a:[D.a_class [&quot;ot-page-transition-ss-container&quot;]]
+      (List.map Of_dom.of_element (Option.to_list screenshot))
+end)
+
+(* The &quot;screenshot&quot; is a copy of the elements of the page, at the position where the
+   page is scrolled, on the background of the page (white here) *)
+let take_screenshot callback =
+  let copy = Dom_html.createDiv Dom_html.document in
+  let style = copy##.style in
+  let _, scroll = Dom_html.getDocumentScroll () in
+  style##.position := Js.string &quot;absolute&quot;;
+  style##.width := Js.string &quot;100%&quot;;
+  style##.minHeight := Js.string &quot;100%&quot;;
+  style##.top := Js.string (Printf.sprintf &quot;%.0fpx&quot; (-.scroll));
+  style##.backgroundColor := Js.string &quot;white&quot;;
+  List.iter
+    (fun node -&gt; Dom.appendChild copy (node##cloneNode Js._true))
+    (Dom.list_of_nodeList Dom_html.document##.body##.childNodes);
+  callback (copy :&gt; Dom_html.element Js.t)
+
+(* Backward when the user comes back to a page of the history *)
+let animation_type {Eliom.Client.target_id; origin_id; _} =
+  match target_id with
+  | Some id when id &lt; origin_id -&gt; Ot.Page_transition.Backward
+  | _ -&gt; Ot.Page_transition.Forward
+
+(* To call once, when the client-side program starts *)
+let install () =
+  Transition.install_global_handler ~take_screenshot ~animation_type ()</code></pre><p><code>ot_page_transition.css</code> is required.</p><p>There is no live demo, because the demos of this documentation are programs with only one page.</p></div>
       </article>
     </div>
   </div>

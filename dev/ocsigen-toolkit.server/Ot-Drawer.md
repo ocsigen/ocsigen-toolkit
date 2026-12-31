@@ -2,6 +2,38 @@
 
 ### Drawer menu for mobile and Web applications
 
+A panel, usually a menu, that comes from a side of the screen: the left one by default. It has its own button. It closes with a click outside, or when the user pushes it back with a finger on a touch screen. The program can also open and close it.
+
+[Live demo of Ot.Drawer](../../../demo/index.html#drawer)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#drawer), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/drawer.css).
+
+[`drawer`](./#val-drawer) returns the element, a function to open it, and a function to close it. Here the items of the menu close the drawer, so they are added after its creation.
+
+```ocaml
+open Eliom.Content.Html
+
+let demo () =
+  let page, go_to = React.S.create "Home" in
+  let menu = D.ul ~a:[D.a_class ["demo-drawer-menu"]] [] in
+  let drawer, open_drawer, close_drawer = Ot.Drawer.drawer [menu] in
+  let item name =
+    let choose _ = go_to name; close_drawer () in
+    F.li [F.button ~a:[F.a_onclick choose] [F.txt name]]
+  in
+  Manip.appendChildren menu [item "Home"; item "Messages"; item "Settings"];
+  [ drawer
+  ; F.div
+      ~a:[F.a_class ["demo-drawer-page"]]
+      [ F.p [F.txt "Page: "; R.txt page]
+      ; F.button
+          ~a:[F.a_onclick (fun _ -> open_drawer ())]
+          [F.txt "Open the menu"]
+      ]
+  ]
+```
+`ot_drawer.css` is required. The demo adds the style of the menu.
+
 ```ocaml
 val drawer : 
   ?a:[< Html_types.div_attrib ] Eliom.Content.Html.attrib list ->

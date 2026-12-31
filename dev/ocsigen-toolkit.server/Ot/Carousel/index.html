@@ -95,7 +95,7 @@
 </div>
 <div class="page-toc">
   <h3>On this page</h3>
-  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#carousel">Carousel</a></li></ul></nav>
+  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#carousel">Carousel</a><ul><li><a href="#buttons-and-bullets">Buttons and bullets</a></li><li><a href="#tabs">Tabs</a></li><li><a href="#wheel">Wheel</a></li></ul></li><li><a href="#reference">Reference</a></li></ul></nav>
 </div>
 <nav class="api-nav manual-nav">
 <h3>Ocsigen Toolkit</h3>
@@ -153,7 +153,7 @@
 </div>
 <div class="page-toc">
   <h3>On this page</h3>
-  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#carousel">Carousel</a></li></ul></nav>
+  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#carousel">Carousel</a><ul><li><a href="#buttons-and-bullets">Buttons and bullets</a></li><li><a href="#tabs">Tabs</a></li><li><a href="#wheel">Wheel</a></li></ul></li><li><a href="#reference">Reference</a></li></ul></nav>
 </div>
 <nav class="api-nav manual-nav">
 <h3>Ocsigen Toolkit</h3>
@@ -197,7 +197,109 @@
 <p><a href="../../../ocsigen-toolkit.client/Ot/Carousel/index.html">See this page in the Client API</a>.</p>
 </div>
 <header class="odoc-preamble"><h1>Module <code><span>Ot.Carousel</span></code></h1></header>
-        <div class="odoc-content"><h3 id="carousel">Carousel</h3><p>This is a widget containing blocks. One or several blocks are displayed at a time, depending on the size of the carousel. User can display the next/previous items by pressing buttons, by swiping on touch screens, or by pressing arrow keys.</p><p>It is possible to put a carousel inside another carousel.</p><p>A carousel can be horizontal or vertical.</p><p>This module also defines two other widgets related to the carousel:</p><ul><li>bullets displays the current position in the carousel (as a set of bullets),</li></ul><ul><li>ribbon: display a swipeable horizontal menu to navigate the carousel.</li></ul><p>You can use all these widgets in client or server OCaml side programs.</p><div class="odoc-spec"><div class="spec type anchored" id="type-t"><code><span><span class="keyword">type</span> <span>'a t</span></span><span> = </span><span>{</span></code><ol><li id="type-t.elt" class="def record field anchored"><code><span>elt : <span><span class="type-var">'a</span> <a href="../../../../../eliom/dev/eliom.server/Eliom/Content/Html/index.html#type-elt">Eliom.Content.Html.elt</a></span>;</span></code></li><li id="type-t.pos" class="def record field anchored"><code><span>pos : <span>int <a href="../../../../../eliom/dev/eliom.server/Eliom/Shared/React/S/index.html#type-t">Eliom.Shared.React.S.t</a></span>;</span></code></li><li id="type-t.pos_post" class="def record field anchored"><code><span>pos_post : <span>int <a href="../../../../../eliom/dev/eliom.server/Eliom/Shared/React/S/index.html#type-t">Eliom.Shared.React.S.t</a></span>;</span></code></li><li id="type-t.vis_elts" class="def record field anchored"><code><span>vis_elts : <span>int <a href="../../../../../eliom/dev/eliom.server/Eliom/Shared/React/S/index.html#type-t">Eliom.Shared.React.S.t</a></span>;</span></code></li><li id="type-t.swipe_pos" class="def record field anchored"><code><span>swipe_pos : <span><span>float <a href="https://ocaml.org/p/react/1.2.2/doc/React/S/index.html#type-t">React.S.t</a></span> <a href="../../../../../eliom/dev/eliom.server/Eliom/Client_value/index.html#type-t">Eliom.Client_value.t</a></span>;</span></code></li></ol><code><span>}</span></code></div><div class="spec-doc"><p>see <code>make</code></p></div></div><div class="odoc-spec"><div class="spec value anchored" id="val-make"><code><span><span class="keyword">val</span> make : 
+        <div class="odoc-content"><h3 id="carousel">Carousel</h3><p>This is a widget containing blocks. One or several blocks are displayed at a time, depending on the size of the carousel. User can display the next/previous items by pressing buttons, by swiping on touch screens, or by pressing arrow keys.</p><p>It is possible to put a carousel inside another carousel.</p><p>A carousel can be horizontal or vertical.</p><p>This module also defines two other widgets related to the carousel:</p><ul><li>bullets displays the current position in the carousel (as a set of bullets),</li></ul><ul><li>ribbon: display a swipeable horizontal menu to navigate the carousel.</li></ul><p>You can use all these widgets in client or server OCaml side programs. They need the style sheet <code>ot_carousel.css</code>, loaded before yours.</p><p>Here are three examples.</p><h4 id="buttons-and-bullets">Buttons and bullets</h4><p>The buttons and the bullets are separate widgets, to place where you want. They follow the position of the carousel, the signal <code>pos</code>, and move it through a React event. The arrow keys move it too: click in the demo first.</p><iframe src="../../../demo/index.html#carousel" title="Live demo of Ot.Carousel with buttons and bullets" width="375" height="264" loading="lazy"></iframe><p><a href="https://ocsigen.org/ocsigen-toolkit/dev/demo/#carousel">Open the demo in its own page</a>, or see <a href="https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/carousel.css">its style sheet</a>.</p><pre class="language-ocaml"><code>open Eliom.Content.Html
+
+let page color =
+  F.div ~a:[F.a_style (&quot;background-color: &quot; ^ color)] [F.txt color]
+
+let demo () =
+  let pages = List.map page [&quot;firebrick&quot;; &quot;darkgreen&quot;; &quot;steelblue&quot;; &quot;indigo&quot;] in
+  let length = List.length pages in
+  (* [change] moves the carousel, through the event [update] *)
+  let update, change = React.E.create () in
+  let {Ot.Carousel.elt; pos; vis_elts; _} =
+    Ot.Carousel.make ~a:[F.a_class [&quot;demo-carousel&quot;]] ~update pages
+  in
+  let box =
+    D.div
+      ~a:[D.a_role [&quot;group&quot;]; D.a_aria &quot;label&quot; [&quot;Colors&quot;]; D.a_tabindex 0]
+      [ elt
+      ; F.div
+          ~a:[F.a_class [&quot;demo-carousel-controls&quot;]]
+          [ Ot.Carousel.previous
+              ~a:[F.a_aria &quot;label&quot; [&quot;Previous&quot;]]
+              ~change ~pos []
+          ; Ot.Carousel.bullets ~change ~pos ~length ~size:vis_elts ()
+          ; Ot.Carousel.next
+              ~a:[F.a_aria &quot;label&quot; [&quot;Next&quot;]]
+              ~change ~pos ~vis_elts ~length []
+          ]
+      ]
+  in
+  (* The arrow keys work when the focus is in the box *)
+  Lwt.async (fun () -&gt; Ot.Carousel.bind_arrow_keys ~change (To_dom.of_div box));
+  [box]</code></pre><p>By default a carousel is 200 pixels wide and 150 pixels high. The style sheet of the demo changes this size, lays out the controls, and draws the arrows. The bullets are white: they need a dark background.</p><h4 id="tabs">Tabs</h4><p><a href="#val-ribbon"><code>ribbon</code></a> displays the titles of the pages, with a cursor that follows the finger during a swipe. With the parameter <code>full_height</code>, and <code>height: auto</code> in the style sheet, the pages have no scroll bar of their own: the window scrolls, and each tab keeps its position. The arrow keys work here too.</p><iframe src="../../../demo/index.html#carousel-tabs" title="Live demo of Ot.Carousel with tabs" width="375" height="300" loading="lazy"></iframe><p><a href="https://ocsigen.org/ocsigen-toolkit/dev/demo/#carousel-tabs">Open the demo in its own page</a>, or see <a href="https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/carousel_tabs.css">its style sheet</a>.</p><pre class="language-ocaml"><code>open Eliom.Content.Html
+
+let tabs =
+  [ ( &quot;Ingredients&quot;
+    , [ &quot;250 g of flour&quot;
+      ; &quot;4 eggs&quot;
+      ; &quot;50 cl of milk&quot;
+      ; &quot;50 g of melted butter&quot;
+      ; &quot;A pinch of salt&quot;
+      ] )
+  ; ( &quot;Recipe&quot;
+    , [ &quot;Mix the flour and the salt, and make a well in the middle.&quot;
+      ; &quot;Break the eggs into the well, and mix from the middle.&quot;
+      ; &quot;Pour the milk little by little while mixing, to avoid lumps.&quot;
+      ; &quot;Add the melted butter, and let the batter rest for one hour.&quot;
+      ; &quot;Pour a small ladle of batter in a hot pan, and spread it.&quot;
+      ; &quot;Turn the crêpe over when its edge is golden.&quot;
+      ] )
+  ; &quot;Advice&quot;, [&quot;The first crêpe is always a failure. Eat it anyway.&quot;]
+  ]
+
+let page lines = F.div (List.map (fun line -&gt; F.p [F.txt line]) lines)
+
+let demo () =
+  let titles = List.map (fun (title, _) -&gt; [F.txt title]) tabs in
+  let pages = List.map (fun (_, lines) -&gt; page lines) tabs in
+  let update, change = React.E.create () in
+  let header = D.div ~a:[D.a_class [&quot;demo-tabs-header&quot;]] [] in
+  let header_bottom () =
+    int_of_float (Ot.Size.client_bottom (To_dom.of_div header))
+  in
+  (* The window scrolls, not the pages: each tab keeps its own position *)
+  let {Ot.Carousel.elt; pos; swipe_pos; _} =
+    Ot.Carousel.make ~update ~full_height:(`Header header_bottom) pages
+  in
+  Manip.appendChild header
+    (Ot.Carousel.ribbon ~change ~pos ~cursor:swipe_pos titles);
+  let box =
+    D.div
+      ~a:
+        [ D.a_class [&quot;demo-tabs&quot;]
+        ; D.a_role [&quot;group&quot;]
+        ; D.a_aria &quot;label&quot; [&quot;Pancakes&quot;]
+        ; D.a_tabindex 0
+        ]
+      [header; elt]
+  in
+  Lwt.async (fun () -&gt; Ot.Carousel.bind_arrow_keys ~change (To_dom.of_div box));
+  [box]</code></pre><h4 id="wheel">Wheel</h4><p><a href="#val-wheel"><code>wheel</code></a> puts the blocks on a cylinder, for example to choose a date or a time. Turn it with the buttons, or with a finger on a touch screen. With <code>~loop:true</code>, the first block comes after the last one: here, midnight comes after 23:00. Give it to the buttons too, otherwise their arrows disappear at the two ends of the list.</p><iframe src="../../../demo/index.html#carousel-wheel" title="Live demo of Ot.Carousel, wheel" width="375" height="292" loading="lazy"></iframe><p><a href="https://ocsigen.org/ocsigen-toolkit/dev/demo/#carousel-wheel">Open the demo in its own page</a>, or see <a href="https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/carousel_wheel.css">its style sheet</a>.</p><pre class="language-ocaml"><code>open Eliom.Content.Html
+
+let hours = List.init 24 (Printf.sprintf &quot;%02d:00&quot;)
+
+let demo () =
+  let faces = List.map (fun hour -&gt; F.div [F.txt hour]) hours in
+  let update, change = React.E.create () in
+  let wheel, pos, _ = Ot.Carousel.wheel ~loop:true ~update ~position:10 faces in
+  let hour = React.S.map (List.nth hours) pos in
+  [ F.div
+      ~a:[F.a_class [&quot;demo-wheel&quot;]]
+      [ wheel
+      ; F.div
+          [ Ot.Carousel.previous
+              ~a:[F.a_aria &quot;label&quot; [&quot;Earlier&quot;]]
+              ~loop:true ~change ~pos []
+          ; Ot.Carousel.next
+              ~a:[F.a_aria &quot;label&quot; [&quot;Later&quot;]]
+              ~loop:true ~change ~pos ~vis_elts:(React.S.const 1)
+              ~length:(List.length hours) []
+          ]
+      ]
+  ; F.p [F.txt &quot;See you at &quot;; R.txt hour; F.txt &quot;.&quot;]
+  ]</code></pre><h3 id="reference">Reference</h3><div class="odoc-spec"><div class="spec type anchored" id="type-t"><code><span><span class="keyword">type</span> <span>'a t</span></span><span> = </span><span>{</span></code><ol><li id="type-t.elt" class="def record field anchored"><code><span>elt : <span><span class="type-var">'a</span> <a href="../../../../../eliom/dev/eliom.server/Eliom/Content/Html/index.html#type-elt">Eliom.Content.Html.elt</a></span>;</span></code></li><li id="type-t.pos" class="def record field anchored"><code><span>pos : <span>int <a href="../../../../../eliom/dev/eliom.server/Eliom/Shared/React/S/index.html#type-t">Eliom.Shared.React.S.t</a></span>;</span></code></li><li id="type-t.pos_post" class="def record field anchored"><code><span>pos_post : <span>int <a href="../../../../../eliom/dev/eliom.server/Eliom/Shared/React/S/index.html#type-t">Eliom.Shared.React.S.t</a></span>;</span></code></li><li id="type-t.vis_elts" class="def record field anchored"><code><span>vis_elts : <span>int <a href="../../../../../eliom/dev/eliom.server/Eliom/Shared/React/S/index.html#type-t">Eliom.Shared.React.S.t</a></span>;</span></code></li><li id="type-t.swipe_pos" class="def record field anchored"><code><span>swipe_pos : <span><span>float <a href="https://ocaml.org/p/react/1.2.2/doc/React/S/index.html#type-t">React.S.t</a></span> <a href="../../../../../eliom/dev/eliom.server/Eliom/Client_value/index.html#type-t">Eliom.Client_value.t</a></span>;</span></code></li></ol><code><span>}</span></code></div><div class="spec-doc"><p>see <code>make</code></p></div></div><div class="odoc-spec"><div class="spec value anchored" id="val-make"><code><span><span class="keyword">val</span> make : 
   <span><span class="optlabel">?a</span>:<span><span><span>[&lt; <a href="../../../../../tyxml/dev/tyxml/Html_types/index.html#type-div_attrib">Html_types.div_attrib</a> ]</span> <a href="../../../../../eliom/dev/eliom.server/Eliom/Content/Html/index.html#type-attrib">Eliom.Content.Html.attrib</a></span> list</span> <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?vertical</span>:bool <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?position</span>:int <span class="arrow">&#45;&gt;</span></span>

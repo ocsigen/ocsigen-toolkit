@@ -95,7 +95,7 @@
 </div>
 <div class="page-toc">
   <h3>On this page</h3>
-  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#autocompletion">Autocompletion</a><ul><li><a href="#example">Example</a></li><li><a href="#value">Value</a></li><li><a href="#suggestions">Suggestions</a></li><li><a href="#style">Style</a></li></ul></li></ul></nav>
+  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#autocompletion">Autocompletion</a><ul><li><a href="#example">Example</a></li><li><a href="#in-a-client-server-application">In a client-server application</a></li><li><a href="#several-values">Several values</a></li><li><a href="#value">Value</a></li><li><a href="#suggestions">Suggestions</a></li><li><a href="#style">Style</a></li></ul></li></ul></nav>
 </div>
 <nav class="api-nav manual-nav">
 <h3>Ocsigen Toolkit</h3>
@@ -163,7 +163,7 @@
 </div>
 <div class="page-toc">
   <h3>On this page</h3>
-  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#autocompletion">Autocompletion</a><ul><li><a href="#example">Example</a></li><li><a href="#value">Value</a></li><li><a href="#suggestions">Suggestions</a></li><li><a href="#style">Style</a></li></ul></li></ul></nav>
+  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#autocompletion">Autocompletion</a><ul><li><a href="#example">Example</a></li><li><a href="#in-a-client-server-application">In a client-server application</a></li><li><a href="#several-values">Several values</a></li><li><a href="#value">Value</a></li><li><a href="#suggestions">Suggestions</a></li><li><a href="#style">Style</a></li></ul></li></ul></nav>
 </div>
 <nav class="api-nav manual-nav">
 <h3>Ocsigen Toolkit</h3>
@@ -217,14 +217,55 @@
 <p><a href="../../../ocsigen-toolkit.server/Ot/Autocomplete/index.html">See this page in the Server API</a>.</p>
 </div>
 <header class="odoc-preamble"><h1>Module <code><span>Ot.Autocomplete</span></code></h1></header>
-        <div class="odoc-content"><h3 id="autocompletion">Autocompletion</h3><p>A text input that suggests values while the user is typing.</p><h4 id="example">Example</h4><p>The suggestions are computed by <code>search_cities</code>, a function that can be called from the client (for example an RPC) and returns the cities whose name contains a given text:</p><pre class="language-ocaml"><code>  let%shared city_input () =
+        <div class="odoc-content"><h3 id="autocompletion">Autocompletion</h3><p>A text input that suggests values while the user is typing.</p><h4 id="example">Example</h4><p>Choose a suggestion with the mouse, or with the arrow keys and Enter. You can also type its whole text, with the same capital letters. Another text is refused when you leave the field.</p><iframe src="../../../demo/index.html#autocomplete" title="Live demo of Ot.Autocomplete" width="375" height="285" loading="lazy"></iframe><p><a href="https://ocsigen.org/ocsigen-toolkit/dev/demo/#autocomplete">Open the demo in its own page</a></p><pre class="language-ocaml"><code>open Eliom.Content.Html
+open Lwt.Syntax
+
+let cities =
+  String.split_on_char ' '
+    &quot;Amsterdam Athens Barcelona Berlin Bordeaux Bristol Brussels Budapest \
+     Cambridge Copenhagen Dublin Florence Geneva Hamburg Helsinki Lisbon \
+     London Lyon Madrid Marseille Milan Munich Naples Oslo Paris Porto Prague \
+     Rome Stockholm Toulouse Vienna Warsaw&quot;
+
+(* In a real application, this is often a request to a server *)
+let search text =
+  let+ () = Js_of_ocaml_lwt.Lwt_js.sleep 0.3 in
+  let prefix = String.lowercase_ascii text in
+  List.filter
+    (fun city -&gt; String.starts_with ~prefix (String.lowercase_ascii city))
+    cities
+
+let demo () =
+  let field, _, (city, _) =
+    Ot.Autocomplete.make
+      ~a_inp:[F.a_placeholder &quot;City&quot;; F.a_aria &quot;label&quot; [&quot;City&quot;]]
+      ~to_string:Fun.id search
+  in
+  let message = function
+    | None -&gt; &quot;Where do you live? Try the letter B.&quot;
+    | Some city -&gt; &quot;You live in &quot; ^ city ^ &quot;.&quot;
+  in
+  [field; F.p [R.txt (React.S.map message city)]]</code></pre><h4 id="in-a-client-server-application">In a client-server application</h4><p>The widget can also be created in shared code. The suggestions are computed by <code>search_cities</code>, a function that can be called from the client (for example an RPC) and returns the cities whose name contains a given text:</p><pre class="language-ocaml"><code>  let%shared city_input () =
     let field, input, (city, set_city) =
       Ot.Autocomplete.make
         ~a_inp:[Eliom.Content.Html.F.a_placeholder &quot;City&quot;]
         ~to_string:[%shared fun city -&gt; city.name]
         [%client search_cities]
     in
-    ...</code></pre><p><code>city</code> is a signal of type <code>city option</code>, and <code>set_city</code> changes its value.</p><h4 id="value">Value</h4><p>The value changes when the user chooses a suggestion, with the mouse or with the arrow keys and Enter (or Tab). It does not change while the user is typing. When the user leaves the field, or presses Enter without having highlighted a suggestion:</p><ul><li>an empty text removes the value,</li><li>the text of exactly one of the suggestions chooses it (with the same case and the same accents),</li><li>for another text, the value is the result of <code>of_string</code>.</li></ul><p>If <code>of_string</code> returns <code>None</code>, which is the default, the text is refused: when the user leaves the field, the text of the current value comes back. Use <code>of_string</code> to accept values that are not in the suggestions, for example an e-mail address.</p><p>If a search is running, or waiting for the end of <code>delay</code>, when the user leaves the field, it is done at once, and its result is used. So the value may change a short time after the user has left the field, for example by clicking on a button that uses this value. Enter only uses the suggestions displayed at this moment.</p><p>A text typed before the client program starts, or restored by the browser when the page is reloaded, is used in the same way: the value may change just after the page is loaded.</p><p>While the text differs from the text of the value, Enter does not submit the form.</p><h4 id="suggestions">Suggestions</h4><p>The search function is called when the text has at least <code>min_length</code> characters (1 by default), <code>delay</code> seconds after the last change (0.3 by default). The previous suggestions stay displayed during the search. If the text changes before the result, this result is ignored. If the search fails, the error is written in the console.</p><p>The arrow keys search at once if the list is closed. Escape closes the list, or stops the search: the suggestions are not used any more for the text.</p><p>With <code>~min_length:0</code>, suggestions are also displayed when the user enters the empty field.</p><h4 id="style">Style</h4><p>Use the CSS file <code>ot_autocomplete.css</code>. The returned element has class <code>ot-autocomplete</code>, and also:</p><ul><li><code>ot-autocomplete-open</code> when suggestions are displayed,</li><li><code>ot-autocomplete-loading</code> while the search function is running, but not during <code>delay</code>,</li><li><code>ot-autocomplete-error</code> when a search failed, until the text changes, the arrow keys start a new search, or the user leaves the field.</li></ul><p>It contains the input, with class <code>ot-autocomplete-input</code>, and the list of suggestions, with class <code>ot-autocomplete-list</code>. Each suggestion has class <code>ot-autocomplete-item</code>, and <code>ot-autocomplete-highlighted</code> for the one chosen with the arrow keys.</p><div class="odoc-spec"><div class="spec value anchored" id="val-make"><code><span><span class="keyword">val</span> make : 
+    ...</code></pre><p><code>city</code> is a signal of type <code>city option</code>, and <code>set_city</code> changes its value.</p><h4 id="several-values">Several values</h4><p><a href="#val-make_multiple"><code>make_multiple</code></a> displays the chosen values before the input. Each one has a button to remove it, and Backspace in the empty input removes the last one. With <code>max</code>, the input is read-only once there are enough values. This demo uses the search function of the first one.</p><iframe src="../../../demo/index.html#autocomplete-multiple" title="Live demo of Ot.Autocomplete, several values" width="375" height="320" loading="lazy"></iframe><p><a href="https://ocsigen.org/ocsigen-toolkit/dev/demo/#autocomplete-multiple">Open the demo in its own page</a></p><pre class="language-ocaml"><code>open Eliom.Content.Html
+
+let max = 4
+
+let demo () =
+  let field, _, (cities, _) =
+    Ot.Autocomplete.make_multiple
+      ~a_inp:[F.a_placeholder &quot;Add a city&quot;; F.a_aria &quot;label&quot; [&quot;Add a city&quot;]]
+      ~max ~value:[&quot;Paris&quot;; &quot;Rome&quot;] ~to_string:Fun.id Autocomplete.search
+  in
+  let message cities =
+    Printf.sprintf &quot;%d of %d cities chosen.&quot; (List.length cities) max
+  in
+  [field; F.p [R.txt (React.S.map message cities)]]</code></pre><h4 id="value">Value</h4><p>The value changes when the user chooses a suggestion, with the mouse or with the arrow keys and Enter (or Tab). It does not change while the user is typing. When the user leaves the field, or presses Enter without having highlighted a suggestion:</p><ul><li>an empty text removes the value,</li><li>the text of exactly one of the suggestions chooses it (with the same case and the same accents),</li><li>for another text, the value is the result of <code>of_string</code>.</li></ul><p>If <code>of_string</code> returns <code>None</code>, which is the default, the text is refused: when the user leaves the field, the text of the current value comes back. Use <code>of_string</code> to accept values that are not in the suggestions, for example an e-mail address.</p><p>If a search is running, or waiting for the end of <code>delay</code>, when the user leaves the field, it is done at once, and its result is used. So the value may change a short time after the user has left the field, for example by clicking on a button that uses this value. Enter only uses the suggestions displayed at this moment.</p><p>A text typed before the client program starts, or restored by the browser when the page is reloaded, is used in the same way: the value may change just after the page is loaded.</p><p>While the text differs from the text of the value, Enter does not submit the form.</p><h4 id="suggestions">Suggestions</h4><p>The search function is called when the text has at least <code>min_length</code> characters (1 by default), <code>delay</code> seconds after the last change (0.3 by default). The previous suggestions stay displayed during the search. If the text changes before the result, this result is ignored. If the search fails, the error is written in the console.</p><p>The arrow keys search at once if the list is closed. Escape closes the list, or stops the search: the suggestions are not used any more for the text.</p><p>With <code>~min_length:0</code>, suggestions are also displayed when the user enters the empty field.</p><h4 id="style">Style</h4><p>Use the CSS file <code>ot_autocomplete.css</code>: the demos need nothing else. The returned element has class <code>ot-autocomplete</code>, and also:</p><ul><li><code>ot-autocomplete-open</code> when suggestions are displayed,</li><li><code>ot-autocomplete-loading</code> while the search function is running, but not during <code>delay</code>,</li><li><code>ot-autocomplete-error</code> when a search failed, until the text changes, the arrow keys start a new search, or the user leaves the field.</li></ul><p>It contains the input, with class <code>ot-autocomplete-input</code>, and the list of suggestions, with class <code>ot-autocomplete-list</code>. Each suggestion has class <code>ot-autocomplete-item</code>, and <code>ot-autocomplete-highlighted</code> for the one chosen with the arrow keys.</p><div class="odoc-spec"><div class="spec value anchored" id="val-make"><code><span><span class="keyword">val</span> make : 
   <span><span class="optlabel">?a</span>:<span><span><span>[&lt; <a href="../../../../../tyxml/dev/tyxml/Html_types/index.html#type-div_attrib">Html_types.div_attrib</a> ]</span> <a href="../../../../../eliom/dev/eliom.client/Eliom/Content/Html/index.html#type-attrib">Eliom.Content.Html.attrib</a></span> list</span> <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?a_inp</span>:<span><span><span>[&lt; <a href="../../../../../tyxml/dev/tyxml/Html_types/index.html#type-input_attrib">Html_types.input_attrib</a> ]</span> <a href="../../../../../eliom/dev/eliom.client/Eliom/Content/Html/index.html#type-attrib">Eliom.Content.Html.attrib</a></span> list</span> <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?delay</span>:float <span class="arrow">&#45;&gt;</span></span>

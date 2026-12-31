@@ -15,7 +15,9 @@ Add `ocsigen-toolkit.server` and `ocsigen-toolkit.client` to the libraries of th
 
 You may want to use Ocsigen Toolkit in conjunction with `Ocsigen Start`, which provides an application template for quickly getting started with Ocsigen. The template provides various runnable examples of Ocsigen Toolkit widgets. See the `Ocsigen Start manual` for details.
 
-See the widgets in action in [Ocsigen Start's demo application](https://ocsigen.org/ocsigen-start/demo/) (also available for Android and iOS, or in your mobile browser).
+**Try the widgets**: the documentation of almost all of them has a live demo. Follow the links [below](./#overview), or see [the list of the demos](https://ocsigen.org/ocsigen-toolkit/dev/demo/).
+
+You can also see the widgets in action in [Ocsigen Start's demo application](https://ocsigen.org/ocsigen-start/demo/) (also available for Android and iOS, or in your mobile browser).
 
 ## Migrating from version 4
 
@@ -39,52 +41,20 @@ Ocsigen Start uses these files by default. If your application does not use Ocsi
 
 Of course, you are free to modify the style to suit the desired look.
 
-## Elements moved with a finger
+## Live demos
 
-The widgets that the user can move with a finger ([`Ot.Carousel`](./ocsigen-toolkit.server/Ot-Carousel.md), [`Ot.Drawer`](./ocsigen-toolkit.server/Ot-Drawer.md), [`Ot.Tongue`](./ocsigen-toolkit.server/Ot-Tongue.md)...) all use [`Ot.Swipe`](./ocsigen-toolkit.server/Ot-Swipe.md). You can use it for your own widgets: it handles the fingers, the nested elements, and the animation when the finger releases the element.
+The live demos in the documentation of the widgets are client-side programs: static files, without any OCaml server. In a client-server application, their code goes in client sections (`let%client`).
 
-[`Ot.Swipe.bind`](./ocsigen-toolkit.server/Ot-Swipe.md#val-bind) is enough for an element that moves between two positions. For example, this card can be swiped to the left to show what is behind it:
+Load the style sheets of the toolkit before yours, so that your rules win.
 
-```ocaml
-let%shared card content =
-  let card = D.div ~a:[a_class ["card"]] content in
-  ignore
-    (Ot.Swipe.bind
-       ~min:[%client fun () -> -100.]
-       ~max:[%client fun () -> 0.]
-       ~compute_final_pos:
-         [%client
-           fun ~velocity x ->
-             if x +. (0.2 *. velocity) < -50. then -100. else 0.]
-       card);
-  card
-```
-For more complex widgets, use the client functions [`create`, `gesture` and `move`](./ocsigen-toolkit.client/Ot-Swipe.md).
-
-For example, take a panel fixed at the bottom of the screen, such as a menu or a notification. The user closes it by swiping it down. If the finger goes down by more than half of the panel, or fast enough, the panel leaves the screen, and `on_close` is called, for example to remove it from the page. Otherwise it comes back to its place:
+Most widgets can also be created in shared code (`let%shared`), so that the server can send a page that already contains them. The functions that run in the browser are then client values. For example, this button opens the popup of the demo of [`Ot.Popup`](./ocsigen-toolkit.server/Ot-Popup.md), whether the server or the client created it:
 
 ```ocaml
-let%client close_with_swipe panel on_close =
-  let panel = To_dom.of_element panel in
-  let swipe =
-    Ot.Swipe.create panel ~transform:(Ot.Swipe.translate `Y)
-  in
-  let closed = ref false in
-  Ot.Swipe.gesture ~axis:`Y
-    ~enabled:(fun () -> not !closed)
-    ~range:(fun () -> 0., infinity) (* only down *)
-    ~onend:(fun ~velocity y ->
-      let height = float panel##.offsetHeight in
-      (* Where it would be 0.2 seconds later at this speed *)
-      if y +. (0.2 *. velocity) > height /. 2.
-      then (
-        closed := true;
-        Ot.Swipe.move ~velocity ~by:height ~onend:on_close swipe
-          (fun () ->
-            (* Its new place is below the screen *)
-            panel##.style##.transform :=
-              Js.string (Ot.Swipe.translate `Y height))))
-    panel swipe
+let%shared popup_button () =
+  Eliom.Content.Html.F.(
+    button
+      ~a:[a_onclick [%client fun _ -> Lwt.async open_popup]]
+      [txt "Open a popup"])
 ```
 
 ## Widgets overview
@@ -106,7 +76,7 @@ let%client close_with_swipe panel on_close =
 - [`Ot.Spinner`](./ocsigen-toolkit.server/Ot-Spinner.md): a spinner that appears while we wait for "slow" HTML content to be generated
 - [`Ot.Swipe`](./ocsigen-toolkit.server/Ot-Swipe.md): move elements with a finger, and write your own widgets doing it
 - [`Ot.Time_picker`](./ocsigen-toolkit.server/Ot-Time_picker.md): clock-like widget that allows the user to pick a time
-- [`Ot.Tip`](./ocsigen-toolkit.client/Ot-Tip.md) (client only): a box displayed over the page content, closed by a click outside it
+- [`Ot.Tip`](./ocsigen-toolkit.client/Ot-Tip.md) (client only): a box displayed over the page content, closed by a click anywhere
 - [`Ot.Toggle`](./ocsigen-toolkit.server/Ot-Toggle.md): binary toggle widget
 
 ### Non-widget utilities

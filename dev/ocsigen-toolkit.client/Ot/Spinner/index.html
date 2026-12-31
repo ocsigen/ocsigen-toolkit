@@ -217,7 +217,33 @@
 <p><a href="../../../ocsigen-toolkit.server/Ot/Spinner/index.html">See this page in the Server API</a>.</p>
 </div>
 <header class="odoc-preamble"><h1>Module <code><span>Ot.Spinner</span></code></h1></header>
-        <div class="odoc-content"><h3 id="spinner-widget">Spinner widget</h3><div class="odoc-spec"><div class="spec value anchored" id="val-with_spinner"><code><span><span class="keyword">val</span> with_spinner : 
+        <div class="odoc-content"><h3 id="spinner-widget">Spinner widget</h3><p>An animation, displayed while a promise computes some content, and then replaced with this content. If the promise fails, the widget shows an error.</p><iframe src="../../../demo/index.html#spinner" title="Live demo of Ot.Spinner" width="375" height="132" loading="lazy"></iframe><p><a href="https://ocsigen.org/ocsigen-toolkit/dev/demo/#spinner">Open the demo in its own page</a></p><p>This demo uses <code>with_spinner_no_lwt</code>, which returns the element immediately. It exists only in the browser. In shared code, use <a href="#val-with_spinner"><code>with_spinner</code></a>: on the server, it waits for the content, and the page has no spinner.</p><pre class="language-ocaml"><code>open Js_of_ocaml
+open Eliom.Content.Html
+open Lwt.Syntax
+
+let slow_content () =
+  let* () = Js_of_ocaml_lwt.Lwt_js.sleep 2. in
+  Lwt.return [F.p [F.txt &quot;Here is the content.&quot;]]
+
+let failure () =
+  let* () = Js_of_ocaml_lwt.Lwt_js.sleep 2. in
+  Lwt.fail_with &quot;no network&quot;
+
+(* The details are for the console, not for the user *)
+let show_error exn =
+  Console.console##error (Js.string (Printexc.to_string exn));
+  [F.p [F.txt &quot;It does not work. Try again later.&quot;]]
+
+let demo () =
+  let result = D.div [] in
+  let load content _ =
+    Manip.replaceChildren result
+      [Ot.Spinner.with_spinner_no_lwt ~fail:show_error (content ())]
+  in
+  [ F.button ~a:[F.a_onclick (load slow_content)] [F.txt &quot;Load&quot;]
+  ; F.button ~a:[F.a_onclick (load failure)] [F.txt &quot;Load with an error&quot;]
+  ; result
+  ]</code></pre><p>The spinner needs <code>ot_spinner.css</code> and <code>ot_icons.css</code>.</p><div class="odoc-spec"><div class="spec value anchored" id="val-with_spinner"><code><span><span class="keyword">val</span> with_spinner : 
   <span><span class="optlabel">?a</span>:<span><span><span>[&lt; <a href="../../../../../tyxml/dev/tyxml/Html_types/index.html#type-div_attrib">Html_types.div_attrib</a> ]</span> <a href="../../../../../eliom/dev/eliom.client/Eliom/Content/Html/index.html#type-attrib">Eliom.Content.Html.attrib</a></span> list</span> <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?spinner</span>:<span><span><span>[&lt; <a href="../../../../../tyxml/dev/tyxml/Html_types/index.html#type-div_content">Html_types.div_content</a> ]</span> <a href="../../../../../eliom/dev/eliom.client/Eliom/Content/Html/index.html#type-elt">Eliom.Content.Html.elt</a></span> list</span> <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?fail</span>:<span>(<span>exn <span class="arrow">&#45;&gt;</span></span> <span><span><span><span>[&lt; <a href="../../../../../tyxml/dev/tyxml/Html_types/index.html#type-div_content">Html_types.div_content</a> ]</span> <a href="../../../../../eliom/dev/eliom.client/Eliom/Content/Html/index.html#type-elt">Eliom.Content.Html.elt</a></span> list</span> <a href="../../../../../lwt/dev/lwt/Lwt/index.html#type-t">Lwt.t</a></span>)</span> <span class="arrow">&#45;&gt;</span></span>
