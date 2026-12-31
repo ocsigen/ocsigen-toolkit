@@ -617,8 +617,11 @@ val bind_arrow_keys :
 (** Make the arrow keys pressed in the element call [change]: left ([`Prev]) and
     right ([`Next]), or up and down if [vertical] is [true] (default: [false]).
     The default action and the propagation of the event are then stopped.
-    Nothing happens if the target of the event is an [<input>], a [<textarea>]
-    or has attribute [contenteditable], or if Alt, Ctrl or Meta is pressed:
+    Nothing happens if the target of the event is an [<input>], a [<textarea>],
+    a [<select>] or has attribute [contenteditable], or if the default action is
+    already prevented: a widget in the element, such as {!Ot.Calendar}, can use
+    the arrow keys. This last case needs [use_capture] to be [false] (default).
+    Nothing happens either if Alt, Ctrl or Meta is pressed:
     Alt+Left still goes back in the history of the browser.
 
     Returns a thread that never stops until you call [Lwt.cancel] on it. *)

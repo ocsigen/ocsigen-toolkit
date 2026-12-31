@@ -54,6 +54,9 @@
   at the same time, only the last one counts.
 * Ot.Carousel.bind_arrow_keys: a key pressed with Alt, Ctrl or Meta is ignored.
   It blocked the shortcuts of the browser, like Alt+Left (back in the history).
+* Ot.Carousel.bind_arrow_keys: the arrow keys of a <select> are ignored, and the
+  ones whose default action is already prevented, for example by Ot.Calendar.
+  They moved the carousel, and the <select> did not change.
 * Ot.Drawer: the drawer follows the finger during a swipe. A short swipe closes
   it if it is fast. For a top or bottom drawer, the distance needed depends on
   its height, not on its width.

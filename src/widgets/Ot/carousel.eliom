@@ -1539,10 +1539,13 @@ let%client bind_arrow_keys ?use_capture ?(vertical = false) ~change elt =
         Dom.preventDefault ev;
         change d
       in
-      let on_text_input =
+      let on_control =
         match Dom_html.opt_tagged ev##.target with
         | Some (Dom_html.Textarea _) -> true
         | Some (Dom_html.Input _) -> true
+        | Some (Dom_html.Select _) -> true
+        (* In the open list of a <select> with appearance: base-select *)
+        | Some (Dom_html.Option _) -> true
         | _ ->
             Js.Opt.case ev##.target
               (fun () -> false)
@@ -1556,7 +1559,7 @@ let%client bind_arrow_keys ?use_capture ?(vertical = false) ~change elt =
         || Js.to_bool ev##.metaKey
       in
       let key = ev##.keyCode in
-      if on_text_input || with_modifier
+      if on_control || with_modifier || Js.to_bool ev##.defaultPrevented
       then ()
       else if vertical
       then (

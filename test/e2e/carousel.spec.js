@@ -464,9 +464,9 @@ test("vertical carousel", async ({ page }) => {
   await expect(text(page, "pos")).toHaveText("1");
 });
 
-for (const [name, [prev, next], otherKeys] of [
-  ["arrow-keys", ["ArrowLeft", "ArrowRight"], ["ArrowUp", "ArrowDown"]],
-  ["arrow-keys-vertical", ["ArrowUp", "ArrowDown"], ["ArrowLeft", "ArrowRight"]],
+for (const [name, [prev, next], otherKeys, nextDay] of [
+  ["arrow-keys", ["ArrowLeft", "ArrowRight"], ["ArrowUp", "ArrowDown"], "21"],
+  ["arrow-keys-vertical", ["ArrowUp", "ArrowDown"], ["ArrowLeft", "ArrowRight"], "27"],
 ])
   test.describe(name, () => {
     // What happened to each arrow key
@@ -518,11 +518,36 @@ for (const [name, [prev, next], otherKeys] of [
       await expect(text(page, "changes")).toHaveText("0");
     });
 
-    test("the keys in an input do nothing", async ({ page }) => {
-      await page.locator("#input").focus();
+    for (const control of ["input", "select"])
+      test(`the keys in <${control}> do nothing`, async ({ page }) => {
+        await page.locator(`#${control}`).focus();
+        await page.keyboard.press(next);
+        expect(await keys(page)).toEqual([ignored]);
+        await expect(text(page, "changes")).toHaveText("0");
+      });
+
+    test("the keys in the list of a customizable select do nothing", async ({ page, browserName }) => {
+      test.skip(browserName !== "chromium", "needs appearance: base-select");
+      await page.addStyleTag({
+        content: "#select, #select::picker(select) { appearance: base-select }",
+      });
+      await page.locator("#select").focus();
+      await page.keyboard.press("Space");
+      await expect(page.locator("#select option").first()).toBeFocused();
       await page.keyboard.press(next);
       expect(await keys(page)).toEqual([ignored]);
       await expect(text(page, "changes")).toHaveText("0");
+    });
+
+    test("the keys in a calendar move only the calendar", async ({ page }) => {
+      const day = page.locator(".ot-c-table td > [tabindex='0']");
+      await expect(day).toHaveText("20");
+      await day.focus();
+      await page.keyboard.press(next);
+      await expect(day).toHaveText(nextDay);
+      await expect(day).toBeFocused();
+      await expect(text(page, "changes")).toHaveText("0");
+      expect(await keys(page)).toEqual([{ prevented: true, stopped: false }]);
     });
   });
 
