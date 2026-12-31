@@ -282,7 +282,8 @@ val%shared debounced_input :
     [delay] seconds (default 0.3) of inactivity. Returns
     [(input, (raw_signal, debounced_signal, setter))].
     [raw_signal] updates on every keystroke; [debounced_signal]
-    waits for the user to stop typing. *)
+    waits for the user to stop typing. [setter] changes the text and both
+    signals, without delay. *)
 
 (** {3 Enter key binding} *)
 

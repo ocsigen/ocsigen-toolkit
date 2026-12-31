@@ -49,3 +49,14 @@ test("a number has no upper bound by default", async ({ page }) => {
   await page.locator("#no-bound input").fill("2147483647");
   await expect(page.locator("#no-bound button").last()).toBeDisabled();
 });
+
+test("debounced_input: the program changes both signals", async ({ page }) => {
+  await open(page, "form");
+  await page.locator("#search input").fill("typed");
+  await expect(page.locator("#raw")).toHaveText("typed");
+  await expect(page.locator("#debounced")).toHaveText("");
+  await page.click("#set");
+  await expect(page.locator("#search input")).toHaveValue("from the program");
+  await expect(page.locator("#raw")).toHaveText("from the program");
+  await expect(page.locator("#debounced")).toHaveText("from the program", { timeout: 500 });
+});
