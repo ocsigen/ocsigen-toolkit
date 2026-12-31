@@ -193,3 +193,43 @@ test("a drawer caught while it opens", async ({ page }) => {
   await f.up();
   await expect(page.locator(background)).not.toHaveClass(/ot-dr-opening|ot-swiping/);
 });
+
+test("the content of a closed drawer does not take the focus", async ({ page }) => {
+  await open(page, "drawer-focus");
+  const toggle = page.locator(`${background} > .ot-drawer > .ot-dr-toggle-button`);
+  await page.locator("body").press("Tab");
+  await expect(toggle).toBeFocused();
+  expect(await toggle.evaluate((e) => getComputedStyle(e).outlineStyle)).not.toBe("none");
+  // Neither the first button of the drawer, nor the button of the inner one
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#open")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#first")).toBeFocused();
+  // The inner drawer is closed: only its button takes the focus
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#inner .ot-dr-toggle-button")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#open")).toBeFocused();
+});
+
+test("a style sheet can show an element of a closed drawer", async ({ page }) => {
+  await open(page, "drawer-focus");
+  await expect(page.locator("#first")).toBeHidden();
+  await page.addStyleTag({ content: ".first { visibility: visible; }" });
+  await expect(page.locator("#first")).toBeVisible();
+  await expect(page.locator("#background > .ot-drawer > p")).toBeHidden();
+});
+
+test("the content is visible until the end of the closing", async ({ page }) => {
+  await open(page, "drawer-slow");
+  const content = page.locator(".ot-drawer > p");
+  await expect(content).toBeHidden();
+  await page.click("#open");
+  await expect(content).toBeVisible();
+  await expect(page.locator(background)).not.toHaveClass(/ot-dr-opening/);
+  await page.locator(".ot-dr-toggle-button").click();
+  await expect(page.locator(background)).toHaveClass(/ot-dr-closing/);
+  await expect(content).toBeVisible();
+  await expect(page.locator(background)).not.toHaveClass(/ot-dr-closing/);
+  await expect(content).toBeHidden();
+});
