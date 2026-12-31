@@ -198,12 +198,12 @@ let page ?(content = []) ?(style = "height: 150px") i colour =
       ]
     content
 
-let carousel ?vertical ?position ?disabled ?page_size pages =
+let carousel
+    ?(a = []) ?vertical ?position ?disabled ?full_height ?page_size pages =
   let update, change = React.E.create () in
   let {Ot.Carousel.elt; pos; pos_post; swipe_pos; vis_elts} =
-    Ot.Carousel.make
-      ~a:[F.a_id "carousel"]
-      ?vertical ?position ?disabled ?page_size ~update pages
+    Ot.Carousel.make ~a:(F.a_id "carousel" :: a) ?vertical ?position ?disabled
+      ?full_height ?page_size ~update pages
   in
   ( elt
   , pos
@@ -857,6 +857,162 @@ let calendar_french_page () =
   in
   [calendar; show_date "date" date]
 
+(* The pages of Ot.Infinite_scroll contain the numbers from 1 to 100, 50px each.
+   [infinite_loader] returns the function that loads the [per_call] next ones, and
+   the number of its calls. The first [first] ones are already in the page. A call
+   fails if the previous one has not ended. *)
+let infinite_loader
+    ?(wait = fun () -> Js_of_ocaml_lwt.Lwt_js.sleep 0.05)
+    ?(per_call = 20)
+    ~first
+    () =
+  let calls, on_call = counter () in
+  let last = ref first and loading = ref false in
+  let next () =
+    let length = min per_call (100 - !last) in
+    let numbers = List.init length (fun i -> !last + i + 1) in
+    last := !last + length;
+    numbers
+  in
+  let load () =
+    on_call ();
+    if !loading then failwith "Called before the end of the previous call";
+    loading := true;
+    Lwt.map next
+      (Lwt.finalize wait (fun () ->
+           loading := false;
+           Lwt.return_unit
+       )
+      )
+  in
+  load, calls
+
+let first_numbers first = List.init first succ
+let number_attributes = [F.a_class ["number"]; F.a_style "height: 50px"]
+let number n = F.div ~a:number_attributes [F.txt (string_of_int n)]
+let number_li n = F.li ~a:number_attributes [F.txt (string_of_int n)]
+
+let infinite_make ?a ?spinner ?fail ?wait ?per_call ?(first = 30) () =
+  let load, calls = infinite_loader ?wait ?per_call ~first () in
+  ( Ot.Infinite_scroll.make ?a ?spinner ?fail
+      (List.map number (first_numbers first))
+      (fun () -> Lwt.map (List.map number) (load ()))
+  , calls )
+
+let infinite_bind ?distance ?(first = 30) () =
+  let load, calls = infinite_loader ~first () in
+  let container = D.div (List.map number (first_numbers first)) in
+  Ot.Infinite_scroll.bind ?distance ~container (fun () ->
+      Lwt.map (List.map number) (load ())
+  );
+  container, calls
+
+let infinite_page ?wait ?per_call ?first () =
+  let elt, calls = infinite_make ?wait ?per_call ?first () in
+  [show_int "calls" calls; elt]
+
+let infinite_manual_page () =
+  let wait, buttons = calls_ended_by_buttons () in
+  buttons @ infinite_page ~wait ()
+
+(* The spinner is higher than the screen. The function [retry] is called twice. *)
+let infinite_custom_page () =
+  let wait, buttons = calls_ended_by_buttons () in
+  let spinner () =
+    [F.div ~a:[F.a_id "spinner"; F.a_style "height: 700px"] [F.txt "wait"]]
+  in
+  let fail exn ~retry =
+    [ button "retry" (fun () -> retry (); retry ())
+    ; F.p ~a:[F.a_id "error"] [F.txt (Printexc.to_string exn)]
+    ]
+  in
+  let elt, calls = infinite_make ~a:[F.a_id "custom"] ~spinner ~fail ~wait () in
+  buttons @ [show_int "calls" calls; elt]
+
+(* [append] adds elements to [container] *)
+let infinite_raw_page container append =
+  let load, calls = infinite_loader ~first:30 () in
+  Ot.Infinite_scroll.bind_raw ~container (fun () ->
+      Lwt.map (fun numbers -> append numbers; numbers <> []) (load ())
+  );
+  [show_int "calls" calls; container]
+
+let infinite_ul_page () =
+  let ul = D.ul (List.map number_li (first_numbers 30)) in
+  infinite_raw_page ul (fun numbers ->
+      Manip.appendChildren ul (List.map number_li numbers)
+  )
+
+let infinite_reactive_page () =
+  let module RList = ReactiveData.RList in
+  let data, handle = RList.create (first_numbers 30) in
+  infinite_raw_page
+    (R.ul (RList.map number_li data))
+    (List.iter (fun n -> RList.snoc n handle))
+
+let infinite_scroller ~height content =
+  let style = Printf.sprintf "height: %dpx; overflow: auto" height in
+  F.div ~a:[F.a_id "scroller"; F.a_style style] [content]
+
+let infinite_scroller_page () =
+  let container, calls = infinite_bind ~distance:100 () in
+  [show_int "calls" calls; infinite_scroller ~height:300 container]
+
+let infinite_hidden_page () =
+  let elt, calls = infinite_make ~first:0 () in
+  [ show_int "calls" calls
+  ; F.div ~a:[F.a_id "hidden"; F.a_style "display: none"] [elt]
+  ]
+
+(* A list in the second page of a carousel. It scrolls with the window, or in the
+   page of the carousel if [scroller]. *)
+let infinite_carousel_page ~scroller () =
+  let elt, calls = infinite_make ~first:0 () in
+  let carousel, _, _, state =
+    if scroller
+    then carousel [page 0 "tomato"; infinite_scroller ~height:150 elt]
+    else
+      carousel
+        ~a:[F.a_class ["full"]]
+        ~full_height:`No_header
+        [page 0 "tomato"; elt]
+  in
+  (show_int "calls" calls :: state) @ [(carousel :> Html_types.div_content elt)]
+
+(* The content of the page leaves the document and comes back, as when Eliom keeps
+   the pages of the history *)
+let infinite_history_page () =
+  let wait, buttons = calls_ended_by_buttons () in
+  let content = D.div (infinite_page ~wait ()) in
+  let container = D.div [content] in
+  buttons
+  @ [ button "leave" (fun () -> Manip.removeSelf content)
+    ; button "back" (fun () -> Manip.appendChild container content)
+    ; container
+    ]
+
+(* The list is replaced by a new one, to start again from the beginning *)
+let infinite_restart_page () =
+  let wait, buttons = calls_ended_by_buttons () in
+  let elt, calls = infinite_make ~wait () in
+  let new_elt, _ = infinite_make ~first:0 () in
+  let list = D.div [elt] and new_list = D.div [new_elt] in
+  buttons
+  @ [ button "replace" (fun () -> Manip.replaceSelf list new_list)
+    ; show_int "calls" calls
+    ; list
+    ]
+
+(* Only the container is replaced, by the one of a complete list *)
+let infinite_replace_page () =
+  let container, calls = infinite_bind () in
+  let new_container, new_calls = infinite_bind ~first:100 () in
+  [ button "replace" (fun () -> Manip.replaceSelf container new_container)
+  ; show_int "calls" calls
+  ; show_int "new_calls" new_calls
+  ; F.div [container]
+  ]
+
 let show_page () =
   let content =
     match Js.to_string Dom_html.window##.location##.hash with
@@ -975,6 +1131,21 @@ let show_page () =
     | "#calendar-highlight" -> calendar_highlight_page ()
     | "#calendar-late" -> calendar_late_page ()
     | "#calendar-french" -> calendar_french_page ()
+    | "#infinite" -> infinite_page ()
+    | "#infinite-empty" -> infinite_page ~first:0 ~per_call:5 ()
+    | "#infinite-immediate" ->
+        infinite_page ~wait:Lwt.return ~first:0 ~per_call:5 ()
+    | "#infinite-manual" -> infinite_manual_page ()
+    | "#infinite-custom" -> infinite_custom_page ()
+    | "#infinite-ul" -> infinite_ul_page ()
+    | "#infinite-reactive" -> infinite_reactive_page ()
+    | "#infinite-scroller" -> infinite_scroller_page ()
+    | "#infinite-hidden" -> infinite_hidden_page ()
+    | "#infinite-carousel" -> infinite_carousel_page ~scroller:false ()
+    | "#infinite-carousel-scroller" -> infinite_carousel_page ~scroller:true ()
+    | "#infinite-history" -> infinite_history_page ()
+    | "#infinite-restart" -> infinite_restart_page ()
+    | "#infinite-replace" -> infinite_replace_page ()
     | hash -> failwith ("Unknown page " ^ hash)
   in
   Manip.appendChildren (Manip.Elt.body ()) content
