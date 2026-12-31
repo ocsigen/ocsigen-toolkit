@@ -1,5 +1,5 @@
 "use strict";
-const { test, expect, open, swipe, fast, flick, finger, drag, expectAt, box } = require("./helpers");
+const { test, expect, open, swipe, flick, finger, drag, expectAt, box } = require("./helpers");
 
 // Screen: 400x600; the drawer leaves 50px. For each position: where the drawer
 // is when it is open, and a swipe towards its side of the screen
@@ -56,8 +56,7 @@ for (const [position, { rest, from, to, short, off }] of Object.entries(position
       await expect(page.locator(background)).toHaveClass(/ot-dr-open/);
     });
 
-    test("a tiny slow flick does not close it", async ({ page, browserName }) => {
-      test.skip(browserName !== "chromium", "needs real touch events");
+    test("a tiny slow flick does not close it", async ({ page }) => {
       // 20px at 300 px/s
       const speed = from.map((c, i) => 0.3 * Math.sign(to[i] - c));
       await flick(page, from, speed, 4);
@@ -124,7 +123,8 @@ test.describe("left", () => {
 test("a short fast swipe closes the drawer", async ({ page }) => {
   await open(page, "drawer-left");
   await openDrawer(page);
-  await swipe(page, [250, 300], [150, 300], fast);
+  // 1000 px/s
+  await flick(page, [250, 300], [-1, 0], 6);
   await expectClosed(page);
 });
 

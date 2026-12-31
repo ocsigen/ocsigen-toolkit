@@ -1,5 +1,5 @@
 "use strict";
-const { test, expect, open, swipe, fast, timed, flick, finger, drag, expectAt, box } = require("./helpers");
+const { test, expect, open, swipe, timed, flick, finger, drag, expectAt, box } = require("./helpers");
 
 const text = (page, id) => page.locator(`#${id}`);
 
@@ -36,23 +36,17 @@ test.describe("horizontal", () => {
     await expect(text(page, "pos")).toHaveText("0");
   });
 
-  test("a short fast swipe goes to the next page", async ({ page }) => {
-    await swipe(page, [250, 75], [110, 75], fast);
-    await expectAt(page, "#page1", { x: 0 });
-  });
-
   for (const moves of [2, 3, 6])
-    test(`the speed after ${moves} moves`, async ({ page, browserName }) => {
-      test.skip(browserName !== "chromium", "needs real touch events");
+    test(`a short fast swipe goes to the next page, ${moves} moves`, async ({ page }) => {
       // 1000 px/s: about one page
       await flick(page, [280, 75], [-1, 0], moves);
+      await expectAt(page, "#page1", { x: 0 });
       await expect(text(page, "pos_post")).toHaveText("1");
       await expect(text(page, "pos")).toHaveText("1");
     });
 
   for (const pauseAfter of [1, 2])
-    test(`the speed after a pause, move ${pauseAfter}`, async ({ page, browserName }) => {
-      test.skip(browserName !== "chromium", "needs real touch events");
+    test(`the speed after a pause, move ${pauseAfter}`, async ({ page }) => {
       await flick(page, [280, 75], [-1, 0], 6, { pause: 800, pauseAfter });
       await expect(text(page, "pos_post")).toHaveText("1");
     });
@@ -817,8 +811,7 @@ test.describe("a carousel in another one", () => {
     await expect(inner(page)).toHaveText("0");
   });
 
-  test("a finger that comes back moves only the inner one", async ({ page, browserName }) => {
-    test.skip(browserName !== "chromium", "needs real touch events");
+  test("a finger that comes back moves only the inner one", async ({ page }) => {
     await swipe(page, [250, 75], [50, 75]);
     await expect(inner(page)).toHaveText("1");
     await expect(page.locator(".ot-swiping")).toHaveCount(0);
