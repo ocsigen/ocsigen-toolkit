@@ -64,7 +64,10 @@
   above its start point. It stayed shifted until the next pull.
 * Ot.Pulltorefresh: if the refresh function raises an exception, the refresh
   fails. The content stayed shifted, and blocked the next touches.
+* Ot.Pulltorefresh: a second refresh cannot start during a refresh any more.
 * Ot.Pulltorefresh: a touch cancelled by the browser does not refresh any more.
+* Ot.Pulltorefresh: a touch that first scrolls the page to its top does not pull
+  any more: the content jumped. The user has to touch again.
 * Ot.Pulltorefresh: an exception in the header function during a pull or a
   refresh is logged. The content stayed shifted, and there was no refresh.
 * Ot.Carousel.wheel: the wheel has one face for each element by default, not 20
