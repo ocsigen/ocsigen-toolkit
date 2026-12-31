@@ -547,6 +547,14 @@ let drawer_page ?transition_duration ?opened ?wrap_close position =
       ]
   ]
 
+(* The menu does not reach the bottom of the page *)
+let buttons_page () =
+  [ Ot.Buttons.dropdown
+      ~a:[F.a_id "dropdown"]
+      ~menu:[F.p [F.txt "Menu"]]
+      [F.txt "Open the menu"]
+  ]
+
 (* Buttons that open popups. "answers" shows the answers of the prompts. It is at
    the end: above the screen, a new line would move the scroll position. *)
 let popup_page () =
@@ -1117,6 +1125,7 @@ let show_page () =
     | "#drawer-opened" -> drawer_page ~opened:true `Left
     | "#drawer-locked" -> drawer_page ~wrap_close:(fun _ -> ignore) `Left
     | "#drawer-slow" -> drawer_page ~transition_duration:2. `Left
+    | "#buttons" -> buttons_page ()
     | "#popup" -> popup_page ()
     | "#tongue" -> tongue_page ()
     | "#tongue-top" -> tongue_page ~side:`Top ()

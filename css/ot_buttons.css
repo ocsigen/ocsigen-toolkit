@@ -52,8 +52,7 @@
     opacity: 1;
 }
 
-// not strictly necessary, but without this the menu will disappear a little
-// after once the background is completely gone (even without a transition)
+/* Without this, the menu stays open after a touch outside, until the next one */
 .ot-dropdown-background:hover ~ .ot-dropdown-menu {
     visibility: hidden;
     opacity: 0;

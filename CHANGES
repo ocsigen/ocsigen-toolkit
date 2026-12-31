@@ -148,6 +148,7 @@
 * Ot.Nodeready: with the next version of Eliom, nodeready returns right away if
   its page is already dead (the user has left it, for example). Before, it never
   returned.
+* Ot.Buttons.dropdown: one touch outside closes the menu. It needed two.
 
 ===== 5.0.0 (2026-11-26) =====
 * Module namespace modernization
