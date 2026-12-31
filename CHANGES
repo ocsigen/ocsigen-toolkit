@@ -51,6 +51,8 @@
 * Ot.Drawer: closing a closed drawer does nothing: the background stayed over
   the page. onclose is always called after a closing, unless the drawer is
   opened again before its end.
+* Ot.Drawer: when the drawer opens, the page does not take the width of its
+  content any more: it moved, if it was centered for example.
 * Ot.Tongue: the page does not scroll any more while the tongue follows the
   finger.
 * Ot.Tongue: the tongue always reaches a stop at the end of a swipe.
