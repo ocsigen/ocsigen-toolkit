@@ -14,6 +14,12 @@ let demos : (string * string * (unit -> Html_types.div_content elt list)) list =
   ; "buttons", "Ot.Buttons", Buttons.demo
   ; "calendar", "Ot.Calendar", Calendar.demo
   ; "carousel", "Ot.Carousel", Carousel.demo
+  ; ( "carousel-sizes"
+    , "Ot.Carousel: pages of different sizes"
+    , Carousel_sizes.demo )
+  ; ( "carousel-reactive"
+    , "Ot.Carousel: a list that changes"
+    , Carousel_reactive.demo )
   ; "carousel-tabs", "Ot.Carousel: tabs", Carousel_tabs.demo
   ; "carousel-wheel", "Ot.Carousel: wheel", Carousel_wheel.demo
   ; "color-picker", "Ot.Color_picker", Color_picker.demo
@@ -21,6 +27,7 @@ let demos : (string * string * (unit -> Html_types.div_content elt list)) list =
   ; "form-signup", "Ot.Form: sign-up", Form_signup.demo
   ; "form-inputs", "Ot.Form: inputs", Form_inputs.demo
   ; "icons", "Ot.Icons", Icons.demo
+  ; "infinite-scroll", "Ot.Infinite_scroll", Infinite_scroll.demo
   ; "picture-uploader", "Ot.Picture_uploader", Picture_uploader.demo
   ; "popup", "Ot.Popup", Popup.demo
   ; "pulltorefresh", "Ot.Pulltorefresh", Finger.of_mouse Pulltorefresh.demo

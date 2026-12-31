@@ -3,6 +3,12 @@
     height: 180px;
 }
 
+/* In a large window, some pages must stay hidden */
+.demo-carousel,
+.demo-carousel-controls {
+    max-width: 600px;
+}
+
 .demo-carousel .ot-carpage > div {
     display: flex;
     align-items: center;
