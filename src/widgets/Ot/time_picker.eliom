@@ -118,6 +118,12 @@ let label ~h24 step (h, m) =
 let on_number step (_, m) =
   match step with Hours -> true | Minutes -> m mod 5 = 0
 
+(* Two pickers of a page must not have the same identifiers, even if one comes
+   from the server. With Eliom 13.0, [make_cryptographic_safe_string] raises an
+   exception on the client. *)
+let%server new_id () = "ot-tp-" ^ Eliom.Lib.make_cryptographic_safe_string ()
+let%client new_id () = Lib.new_id "ot-tp"
+
 (* The dial of [step], hidden during the other step. Both are always in the
    page, and made of F nodes: Eliom does not send SVG elements as SVG if they are
    not in the page. There is no reactive text either: on the server, it
@@ -162,7 +168,7 @@ let dial_svg ~h24 step ~current ~shown =
     F.circle
       ~a:(F.a_r (length handle_radius) :: R.a_cx x :: R.a_cy y :: attributes)
       []
-  and handle_id = "ot-tp-" ^ Eliom.Lib.make_cryptographic_safe_string () in
+  and handle_id = new_id () in
   let hidden =
     (* On the server, ~%step is the variable step: do not hide it *)
     current
