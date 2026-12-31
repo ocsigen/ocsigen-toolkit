@@ -36,7 +36,7 @@
   (ocaml
    (>= "4.14"))
   (js_of_ocaml
-   (>= "6.4.1"))
+   (>= "6.5.0"))
   (eliom
    (and
     (>= "13.0.0")
@@ -47,7 +47,8 @@
   (ocsigen-dune-rules
    (= "1.0.0"))
   (ocsigen-ppx-rpc
-   (>= "2.0"))))
+   (>= "2.0"))
+  (ocsipersist-sqlite :with-test)))
 
 (package
  (name ocsigen-toolkit-compat)

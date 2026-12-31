@@ -46,6 +46,25 @@
   its height, not on its width.
 * Ot.Swipe, Ot.Carousel: a vertical move on an element already displaced, such
   as a ribbon, scrolls the page. It was taken for a swipe.
+* Ot.Time_picker: new look, inspired by the one of Android: larger clock, with the
+  same size for the hours and the minutes, more space, and the time in two large
+  buttons. The colors are CSS variables (--ot-tp-accent...).
+* Ot.Time_picker: fix the rounding. With round_5, 0 was chosen from half of its
+  sector only (55 got the rest). Without it, the minute was not the nearest one.
+  The hand always shows the chosen value.
+* Ot.Time_picker: with round_5, init and update are rounded to the nearest time:
+  10:58 becomes 11:00, and not 10:55.
+* Ot.Time_picker: the digits follow the finger or the mouse.
+* Ot.Time_picker: action is called once, when the minutes are chosen, and not
+  during the move.
+* Ot.Time_picker: a short vibration when the value changes under the finger (new
+  argument vibrate).
+* Ot.Time_picker: works with the keyboard (arrows and Enter) and screen readers
+  (new argument labels).
+* Ot.Time_picker: the digits and AM/PM are now <button> elements. If you have your
+  own style sheet, or a copy of ot_datetime.css, change it: otherwise the
+  selected half of AM/PM may not be visible.
+* js_of_ocaml >= 6.5.0.
 * Ot.Drawer: with ~opened:true, a swipe or a click outside closes the drawer, and
   the page does not scroll behind it. This needed a first call of the opening
   function.
