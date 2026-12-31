@@ -61,6 +61,8 @@
   stop_signal_after and px_signal_after are updated when the last move ends, also
   if the tongue was already at its target. They get no value for a move replaced
   by another one or interrupted by a swipe.
+* Ot.Icons: plus was invisible. The icons config, signout and ot-icon-sign-in are
+  drawn again: they were irregular or not centered.
 * Ot.Pulltorefresh: during the refresh, the container goes to the threshold.
   The position was invalid CSS (80.px) for round numbers. The page can be
   scrolled during the refresh.

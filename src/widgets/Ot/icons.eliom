@@ -53,7 +53,7 @@ module Make (A : Eliom.Content.Html.T) :
 
   (* Predefined icons. See ot-icons.css *)
   let user = icon ["ot-icon-user"]
-  let plus = icon ["ot-plus"]
+  let plus = icon ["ot-icon-plus"]
   let spinner = icon ["ot-icon-spinner"; "ot-icon-animation-spinning"]
   let shutdown = icon ["ot-icon-power"]
   let config = icon ["ot-icon-gear"]

@@ -112,47 +112,48 @@
     background-color: #000 ;
 }
 
+/* Sign in and sign out: a box open on one side, and an arrow through this side */
+.ot-icon-sign-in::before,
+.ot-icon-sign-out::before {
+    position: absolute;
+    top: .05em;
+    width: .55em;
+    height: .9em;
+    border: .1em solid #000;
+}
+.ot-icon-sign-in::before { right: .05em ; border-left: none ; }
+.ot-icon-sign-out::before { left: .05em ; border-right: none ; }
+
 .ot-icon-sign-in::after,
 .ot-icon-sign-out::after {
     position: absolute;
-    width: .5em;
-    height: .5em;
-    top: .25em;
-    border: .1em solid #000;
-    border-bottom: none;
-    border-left: none;
-    transform: rotate(45deg);
-    border-radius: 0 .1rem 0 0;
+    top: .22em;
+    width: .66em;
+    height: .56em;
+    border: 0 solid #000;
+    border-left-width: .66em;
+    clip-path: polygon(0% 40%, 55% 40%, 55% 0%, 100% 50%, 55% 100%, 55% 60%, 0% 60%);
 }
-.ot-icon-sign-in::after { left: -.075em ; }
-.ot-icon-sign-out::after { right: .15em ; }
+.ot-icon-sign-in::after { left: 0 ; }
+.ot-icon-sign-out::after { right: 0 ; }
 
-.ot-icon-sign-in::before,
-.ot-icon-sign-out::before {
-    width: .75em;
-    margin-left: .125em ;
-    height: 1em;
-    border: .1em solid #000;
-}
-
-.ot-icon-sign-in::before { border-left: none ; }
-.ot-icon-sign-out::before { border-right: none ; }
-
+/* A thick ring, cut to make 8 teeth */
 .ot-icon-gear::before {
+    display: block ;
     width: 1em ;
     height: 1em ;
     border-radius: 50% ;
-    border: .2em dotted #000 ;
-}
-
-.ot-icon-gear::after {
-    position:absolute ;
-    width: .8em ;
-    height: .8em ;
-    left: .2rem ;
-    top: .2rem ;
-    border: .5rem solid #000 ;
-    border-radius: 50% ;
+    border: .33em solid #000 ;
+    clip-path: polygon(
+        41% 14%, 42% 0%, 58% 0%, 59% 14%,
+        69% 18%, 81% 8%, 92% 19%, 82% 31%,
+        86% 41%, 100% 42%, 100% 58%, 86% 59%,
+        82% 69%, 92% 81%, 81% 92%, 69% 82%,
+        59% 86%, 58% 100%, 42% 100%, 41% 86%,
+        31% 82%, 19% 92%, 8% 81%, 18% 69%,
+        14% 59%, 0% 58%, 0% 42%, 14% 41%,
+        18% 31%, 8% 19%, 19% 8%, 31% 18%
+    ) ;
 }
 
 .ot-icon-close::before {
