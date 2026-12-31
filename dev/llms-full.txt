@@ -46,6 +46,54 @@ Ocsigen Start uses these files by default. If your application does not use Ocsi
 
 Of course, you are free to modify the style to suit the desired look.
 
+## Elements moved with a finger
+
+The widgets that the user can move with a finger ([`Ot.Carousel`](./ocsigen-toolkit.server/Ot-Carousel.md), [`Ot.Drawer`](./ocsigen-toolkit.server/Ot-Drawer.md), [`Ot.Tongue`](./ocsigen-toolkit.server/Ot-Tongue.md)...) all use [`Ot.Swipe`](./ocsigen-toolkit.server/Ot-Swipe.md). You can use it for your own widgets: it handles the fingers, the nested elements, and the animation when the finger releases the element.
+
+[`Ot.Swipe.bind`](./ocsigen-toolkit.server/Ot-Swipe.md#val-bind) is enough for an element that moves between two positions. For example, this card can be swiped to the left to show what is behind it:
+
+```ocaml
+let%shared card content =
+  let card = D.div ~a:[a_class ["card"]] content in
+  ignore
+    (Ot.Swipe.bind
+       ~min:[%client fun () -> -100.]
+       ~max:[%client fun () -> 0.]
+       ~compute_final_pos:
+         [%client
+           fun ~velocity x ->
+             if x +. (0.2 *. velocity) < -50. then -100. else 0.]
+       card);
+  card
+```
+For more complex widgets, use the client functions [`create`, `gesture` and `move`](./ocsigen-toolkit.client/Ot-Swipe.md).
+
+For example, take a panel fixed at the bottom of the screen, such as a menu or a notification. The user closes it by swiping it down. If the finger goes down by more than half of the panel, or fast enough, the panel leaves the screen, and `on_close` is called, for example to remove it from the page. Otherwise it comes back to its place:
+
+```ocaml
+let%client close_with_swipe panel on_close =
+  let panel = To_dom.of_element panel in
+  let swipe =
+    Ot.Swipe.create panel ~transform:(Ot.Swipe.translate `Y)
+  in
+  let closed = ref false in
+  Ot.Swipe.gesture ~axis:`Y
+    ~enabled:(fun () -> not !closed)
+    ~range:(fun () -> 0., infinity) (* only down *)
+    ~onend:(fun ~velocity y ->
+      let height = float panel##.offsetHeight in
+      (* Where it would be 0.2 seconds later at this speed *)
+      if y +. (0.2 *. velocity) > height /. 2.
+      then (
+        closed := true;
+        Ot.Swipe.move ~velocity ~by:height ~onend:on_close swipe
+          (fun () ->
+            (* Its new place is below the screen *)
+            panel##.style##.transform :=
+              Js.string (Ot.Swipe.translate `Y height))))
+    panel swipe
+```
+
 ## Widgets overview
 
 - [`Ot.Buttons`](./ocsigen-toolkit.server/Ot-Buttons.md): provides a dropdown menu widget
@@ -62,7 +110,7 @@ Of course, you are free to modify the style to suit the desired look.
 - [`Ot.Pulltorefresh`](./ocsigen-toolkit.server/Ot-Pulltorefresh.md): refresh an element by pulling it down
 - [`Ot.Range`](./ocsigen-toolkit.server/Ot-Range.md): widget for picking one among a range of values
 - [`Ot.Spinner`](./ocsigen-toolkit.server/Ot-Spinner.md): a spinner that appears while we wait for "slow" HTML content to be generated
-- [`Ot.Swipe`](./ocsigen-toolkit.server/Ot-Swipe.md): make element swipeable on touch screens
+- [`Ot.Swipe`](./ocsigen-toolkit.server/Ot-Swipe.md): move elements with a finger, and write your own widgets doing it
 - [`Ot.Time_picker`](./ocsigen-toolkit.server/Ot-Time_picker.md): clock-like widget that allows the user to pick a time
 - [`Ot.Tip`](./ocsigen-toolkit.client/Ot-Tip.md) (client only): a box displayed over the page content, closed by a click outside it
 - [`Ot.Toggle`](./ocsigen-toolkit.server/Ot-Toggle.md): binary toggle widget
@@ -226,7 +274,7 @@ val make :
   [< Html_types.div_content ] Eliom.Content.Html.elt list ->
   [> `Div ] t
 ```
-Creates a carousel from the elements of a list. `?position` is the initial position (default 0\). `?update` is a react event you can use to command the carousel from outside. `?disabled` is always `false` by default. When `true`, it is not possible to change carousel position. `?transition_duration` allows to adjust the transition duration (which is currently constant). Default is 0\.6s. `?inertia` makes it possible to reduce (or increase) inertia. Default is `1.0`. No inertia is `0.0`. Set `?swipeable` to `false` if you want to disable swiping. `?allow_overswipe` is `false` by default. It `true`, it is possible to swipe before first page and after last page.
+Creates a carousel from the elements of a list. `?position` is the initial position (default 0\). `?update` is a react event you can use to command the carousel from outside. `?disabled` is always `false` by default. When `true`, it is not possible to change carousel position. `?transition_duration` is the maximum duration of the transition, in seconds. Default is 0\.6. It is shorter after a fast swipe. `?inertia` makes it possible to reduce (or increase) inertia. Default is `1.0`. No inertia is `0.0`. Set `?swipeable` to `false` if you want to disable swiping. `?allow_overswipe` is `false` by default. It `true`, it is possible to swipe before first page and after last page.
 
 Use optional parameter `?full_height` if you don't want scroll bars in carousel pages. Carousel will expand as necessary in the page, and swiping to another page will automatically update the scroll position of the whole page. Use this for example if you want a page with several tabs. ``No_header` means that the top of the screen will be used for the default position. Use ``Header f` if you want to add some extra space for a header (for example a tabbar). `f` is the function which returns the height of this header.
 
@@ -399,6 +447,7 @@ val drawer :
   ?position:[ `Top | `Right | `Bottom | `Left ] ->
   ?opened:bool ->
   ?swipe:bool ->
+  ?transition_duration:float ->
   ?onclose:(unit -> unit) Eliom.Client_value.t ->
   ?onopen:(unit -> unit) Eliom.Client_value.t ->
   ?wrap_close:
@@ -416,9 +465,11 @@ Build a drawer menu on the left, right, top or bottom of the screen. Returns the
 
 If `opened` is true (false by default), the drawer is initialized in its opened state.
 
-If `swipe` is true (default), the user can swipe to open or close the drawer.
+If `swipe` is true (default), the user can swipe to close the drawer. A short swipe is enough if it is fast.
 
-If present, function `onclose` is called just after the drawer is closed (not if it is opened again before), and function `onopen` just before it starts opening. The end of the closing is the end of the CSS transition of property `transform` of the drawer: keep it if you write your own style. With another property, `onclose` is called at the beginning of the closing.
+`transition_duration` is the maximum duration of the opening and of the closing, in seconds (0.3 by default).
+
+If present, function `onclose` is called just after the drawer is closed (not if it is opened again before), and function `onopen` just before it starts opening.
 
 `wrap_close` and `wrap_open` can be used to customize calls to `close` and `open_` functions when the drawer closing or opening is triggered. For example, drawer closing can be disabled using `wrap_close`.
 
@@ -4187,41 +4238,6 @@ val click_outside :
 `click_outside e` returns when user clicks outside element `e`. Will only catch clicks inside the element given as optional parameter `?inside` (default is `Dom_html.document##.body`).
 
 ```ocaml
-type moves
-```
-The successive moves of an element, when a move can replace another one before its end
-
-```ocaml
-type move
-```
-One of these moves
-
-```ocaml
-val moves : 
-  property:string ->
-  Js_of_ocaml.Dom_html.element Js_of_ocaml.Js.t ->
-  moves
-```
-For an element moved by CSS transitions of `property`
-
-```ocaml
-val new_move : moves -> move
-```
-To call when a move begins: it replaces the current one
-
-```ocaml
-val interrupt_move : moves -> unit
-```
-To call when something else, such as a swipe, interrupts the current move
-
-```ocaml
-val at_move_end : move -> (unit -> unit) -> unit
-```
-`at_move_end move f` calls `f` at the end of the CSS transition of the element itself (not of its descendants), unless this move was replaced or interrupted before. Call it just after the change of style.
-
-`f` is called at once if no transition runs, for example if the change does not modify the computed style, and also if the transition is cancelled because the element is hidden or removed from the page.
-
-```ocaml
 module List : sig ... end
 ```
 
@@ -4631,7 +4647,7 @@ val make :
   (unit -> bool Lwt.t) Eliom.Client_value.t ->
   [> `Div ] Eliom.Content.Html.elt
 ```
-Creates a pull-to-refresh container from an html element. `?a` is the attribute array of the returned element `?app_only` specifies whether to activate the behavior only in the mobile app or also do it in a browser. Useful if you want refreshable contents in your page that should also work inside a mobile browser. (default true) `?scale` is the scaling factor of the drag motion. Higher values means the page will follow the motion of the finger more closely. (default 5\) `?dragThreshold` is a threshold. The container will be refreshed if the motion distance goes above the specified threshold (default 80px). `?refresh_timeout` is the maximum amount of seconds to wait for the reload to happen. If there is a connection error or some other error, this duration is how long to wait for a response. (default 20s) `?header` is a function defining what to display in the space revealed when pulling the page down, depending on the state of the gesture. IMPORTANT NOTE: Because of the way this module is implemented, that space needs a fixed height. If you want to give a custom display function, you also need to re-style the class \`ot-pull-refresh-head-container\` to override its height and top-margin. (default displays a spinner until success or failure) `content` is the html element from which the container is created. Finally, user needs to provide an `afterPull` function to refresh the container.
+Creates a pull-to-refresh container from an html element. `?a` is the attribute array of the returned element `?app_only` specifies whether to activate the behavior only in the mobile app or also do it in a browser. Useful if you want refreshable contents in your page that should also work inside a mobile browser. (default true) `?scale` is the scaling factor of the drag motion. Higher values means the page will follow the motion of the finger more closely. (default 5\) `?dragThreshold` is a threshold. The container will be refreshed if the motion distance goes above the specified threshold (default 80px). `?refresh_timeout` is the maximum amount of seconds to wait for the reload to happen. If there is a connection error or some other error, this duration is how long to wait for a response. (default 20s) `?header` is a function defining what to display in the space revealed when pulling the page down, depending on the state of the gesture. IMPORTANT NOTE: Because of the way this module is implemented, that space needs a fixed height. If you want to give a custom display function, you also need to re-style the class \`ot-pull-refresh-head-container\` to override its height and top-margin. (default displays a spinner until success or failure) `content` is the html element from which the container is created. Finally, user needs to provide an `afterPull` function to refresh the container. It returns whether the refresh succeeded. An exception is a failure too.
 
 
 ---
@@ -5026,39 +5042,127 @@ val set_height : 'a Eliom.Content.Html.elt -> float -> unit
 
 # Module `Ot.Swipe`
 
+Elements moved with a finger.
+
+[`bind`](./#val-bind) is enough for an element that the user can move between two limits. The other functions, on the client only, are what the widgets of the toolkit ([`Carousel`](./Ot-Carousel.md), [`Drawer`](./Ot-Drawer.md), [`Tongue`](./Ot-Tongue.md)...) are made of. Use them to write your own ones.
+
+The element follows the finger, then goes to its final position with an animation that starts at the speed of the finger. The browser runs this animation outside of the main thread, so it stays smooth while the program is busy. The user can catch the element during the animation.
+
+**Nested elements.** If several nested elements can move along the axis of the swipe, the innermost one moves first. When it reaches its limit, the next one takes the rest of the move, and gives it back if the finger comes back.
+
+```ocaml
+type axis = [ 
+  | `X
+  | `Y
+ ]
+```
 ```ocaml
 val bind : 
+  ?axis:axis ->
+  ?mouse:bool ->
   ?transition_duration:float ->
-  ?min:(unit -> int) Eliom.Client_value.t ->
-  ?max:(unit -> int) Eliom.Client_value.t ->
-  compute_final_pos:
-    (Js_of_ocaml.Dom_html.touchEvent Js_of_ocaml.Js.t ->
-      int ->
-      int)
-      Eliom.Client_value.t ->
-  ?onstart:
-    (Js_of_ocaml.Dom_html.touchEvent Js_of_ocaml.Js.t ->
-      int ->
-      unit)
-      Eliom.Client_value.t ->
-  ?onmove:
-    (Js_of_ocaml.Dom_html.touchEvent Js_of_ocaml.Js.t ->
-      int ->
-      unit)
-      Eliom.Client_value.t ->
-  ?onend:
-    (Js_of_ocaml.Dom_html.touchEvent Js_of_ocaml.Js.t ->
-      int ->
-      unit)
-      Eliom.Client_value.t ->
+  ?min:(unit -> float) Eliom.Client_value.t ->
+  ?max:(unit -> float) Eliom.Client_value.t ->
+  compute_final_pos:(velocity:float -> float -> float) Eliom.Client_value.t ->
+  ?onstart:(float -> unit) Eliom.Client_value.t ->
+  ?onmove:(float -> unit) Eliom.Client_value.t ->
+  ?onend:(float -> unit) Eliom.Client_value.t ->
   Html_types.div_content Eliom.Content.Html.elt ->
+  (?duration:float -> float -> unit) Eliom.Client_value.t
+```
+`bind ~compute_final_pos elt` makes `elt` movable with a finger, along the horizontal axis by default. Positions are in pixels, from the place of the element in the page. It returns a function that moves the element to a position. Use `~duration:0.` to move it without animation.
+
+`compute_final_pos ~velocity pos` is the final position of an element released at position `pos`, with a speed of `velocity` pixels per second. Use `(fun ~velocity:_ pos -> pos)` if you want it to stay where it was released.
+
+`min` and `max` limit the move of the finger.
+
+`onstart`, `onmove` and `onend` are called with the position when the element starts to follow the finger, at each move, and with the final position when it is released. They are not called for a touch that does not move the element. `onend` is not called if the program moves the element during the swipe.
+
+`transition_duration` is the maximum duration of the animation, in seconds (0.3 by default). It is shorter after a fast swipe.
+
+See [`gesture`](./#val-gesture) for `mouse`.
+
+The element has class `ot-swiping` from the beginning of the swipe to the end of the animation. The module sets the CSS property `transform` of the element: do not use it for something else.
+
+### Writing a widget
+
+```ocaml
+type t
+```
+An element that a finger or the program moves along an axis.
+
+The *resting position* of the element is the one that its style gives (classes, style sheets, inline style): the widget decides it, as usual. The swipes and the animations are temporary changes over this style. They are described by an *offset*, in pixels from the resting position.
+
+During these changes, the module sets the CSS properties `transform`, `transition` and `will-change` in the inline style of the element. Then it restores the first two, and removes `will-change`.
+
+The functions below exist on the client only.
+
+```ocaml
+val create : 
+  transform:(float -> string) ->
+  Js_of_ocaml.Dom_html.element Js_of_ocaml.Js.t ->
+  t
+```
+`create ~transform elt`: `transform offset` is the value of the CSS property `transform` that puts `elt` at `offset` from its current resting position. Between two offsets, the browser interpolates the values: if it is not a translation proportional to `offset`, the element jumps when the user catches it during an animation.
+
+```ocaml
+val translate : axis -> float -> string
+```
+`translate axis distance` is the CSS transform that moves an element by `distance` pixels.
+
+```ocaml
+val offset : t -> float
+```
+The current distance to the resting position: 0 if the element does not move.
+
+```ocaml
+val move : 
+  ?duration:float ->
+  ?velocity:float ->
+  ?onend:(unit -> unit) ->
+  by:float ->
+  t ->
+  (unit -> unit) ->
   unit
 ```
-`bind ~compute_final_pos elt` makes `elt` left-right swipable on touch screens. `compute_final_pos` is a function that will compute the final position of the element w.r.t. the position where it has been released (in pixels). Use `(fun _ p -> p)` if you want it to stay where it was released. The position it receives is between `min` and `max`. It is not called, nor `onend`, for a touch that did not move the element.
+`move ~by t f` calls `f`, which changes the style of the element. Its new resting position must be at `by` pixels from the previous one. Then the element goes there from its current position, with an animation. Use `~by:0. ignore` to bring the element back.
 
-Use `?min` and `?max` if you want to limit the move. If outside range, events will be propagated to parent (which makes it possible to have a swipeable element inside another one).
+`duration` is the maximum duration, in seconds (0.3 by default), and `velocity` the initial speed, in pixels per second (0 by default).
 
-`?onstart` and `?onmove` and `?onend` can be used to execute some side effect on touch start, touch move and touch end. The second parameter is the current move.
+`onend` is called at the end of the animation, or at once if there is nothing to animate (for example if the user prefers reduced motion). It is not called if a swipe or another move interrupts this one.
+
+If the element was following a finger, it does not follow it any more.
+
+```ocaml
+val gesture : 
+  ?axis:axis ->
+  ?mouse:bool ->
+  ?scroll:bool ->
+  ?enabled:(unit -> bool) ->
+  ?range:(unit -> float * float) ->
+  ?onstart:(unit -> unit) ->
+  ?onmove:(float -> unit) ->
+  onend:(velocity:float -> float -> unit) ->
+  ?oncancel:(float -> unit) ->
+  Js_of_ocaml.Dom_html.element Js_of_ocaml.Js.t ->
+  t ->
+  unit
+```
+`gesture ~onend handle t` makes the element `t` follow a finger that moves on `handle` along `axis` (``X` by default).
+
+The element does not take the swipe if `enabled` returns false. Otherwise, `range` returns its minimum and maximum offsets for this swipe (no limit by default). If the element cannot move in the direction of the finger, it does not take the swipe. These functions are called until the element starts to follow the finger: a change after that does not interrupt the swipe.
+
+`onstart` is called when the element starts to follow the finger, `onmove` with its offset at most once per frame, and `onend ~velocity offset` when it is released, with its speed in pixels per second. `onend` decides where the element goes, by calling [`move`](./#val-move). If it does not, the element comes back to its resting position.
+
+`oncancel` is called instead of `onend` if the browser interrupts the swipe: the element comes back to its resting position. None of them is called if the program moves the element during the swipe.
+
+If `mouse` is true (false by default), the user can also move the element with the main button of a mouse. It is not possible any more to select the text of the element.
+
+If `scroll` is true (false by default), the browser can scroll the page along the same axis when the element does not take the swipe.
+
+The browser always scrolls the scrollable elements inside `handle`, as long as they can scroll in the direction of the finger. To exclude another element inside `handle`, stop the propagation of its `pointerdown` events.
+
+Only one finger is followed at a time in the whole page. The function sets the CSS property `touch-action` of `handle`, unless `scroll` is true.
 
 
 ---
@@ -5209,7 +5313,7 @@ type tongue = {
   px_signal_after : int React.S.t Eliom.Client_value.t;
 }
 ```
-Signals contain the current position of the tongue, as a `simple_stop` or as `int`. Before (resp. after) signals are triggered before (resp. after) transition. After signals only get the stop of the last move, when it ends: they are not updated for a move replaced by another one or interrupted by a swipe. `swipe_pos` represents the position during the swipe of the user
+Signals contain the current position of the tongue, as a `simple_stop` or as `int`. Before (resp. after) signals are triggered before (resp. after) the move. After signals only get the stop of the last move, when it ends: they are not updated for a move replaced by another one or interrupted by a swipe. `swipe_pos` represents the position during the swipe of the user
 
 ```ocaml
 val tongue : 
@@ -5218,6 +5322,7 @@ val tongue :
   ?stops:stop list ->
   ?init:simple_stop ->
   ?handle:Html_types.div_content Eliom.Content.Html.elt ->
+  ?transition_duration:float ->
   ?update:simple_stop React.event Eliom.Client_value.t ->
   [< Html_types.div_content_fun ] Eliom.Content.Html.elt list ->
   tongue
@@ -5235,6 +5340,8 @@ The percentage is given w.r.t. windows height or width. Size of the tongue will 
 `?init` is the initial position of the tongue. Usually element of `~stops`. By default ``Px 70`.
 
 `?handle` is the element that will we used as handle to move the tongue (usually an element of the content). It must be a D element. By default, it is the whole tongue.
+
+`?transition_duration` is the maximum duration of the move to a stop, in seconds (0.4 by default). A move inside an interval can be longer: it depends on the speed of the finger.
 
 `?update` is a react event you can use to command the tongue position from outside.
 
@@ -5313,6 +5420,8 @@ This module is an interface to getComputedStyle.
 ```ocaml
 module Swipe : sig ... end
 ```
+Elements moved with a finger.
+
 ```ocaml
 module Time_picker : sig ... end
 ```
@@ -5459,7 +5568,7 @@ val make :
   [< Html_types.div_content ] Eliom.Content.Html.elt list ->
   [> `Div ] t
 ```
-Creates a carousel from the elements of a list. `?position` is the initial position (default 0\). `?update` is a react event you can use to command the carousel from outside. `?disabled` is always `false` by default. When `true`, it is not possible to change carousel position. `?transition_duration` allows to adjust the transition duration (which is currently constant). Default is 0\.6s. `?inertia` makes it possible to reduce (or increase) inertia. Default is `1.0`. No inertia is `0.0`. Set `?swipeable` to `false` if you want to disable swiping. `?allow_overswipe` is `false` by default. It `true`, it is possible to swipe before first page and after last page.
+Creates a carousel from the elements of a list. `?position` is the initial position (default 0\). `?update` is a react event you can use to command the carousel from outside. `?disabled` is always `false` by default. When `true`, it is not possible to change carousel position. `?transition_duration` is the maximum duration of the transition, in seconds. Default is 0\.6. It is shorter after a fast swipe. `?inertia` makes it possible to reduce (or increase) inertia. Default is `1.0`. No inertia is `0.0`. Set `?swipeable` to `false` if you want to disable swiping. `?allow_overswipe` is `false` by default. It `true`, it is possible to swipe before first page and after last page.
 
 Use optional parameter `?full_height` if you don't want scroll bars in carousel pages. Carousel will expand as necessary in the page, and swiping to another page will automatically update the scroll position of the whole page. Use this for example if you want a page with several tabs. ``No_header` means that the top of the screen will be used for the default position. Use ``Header f` if you want to add some extra space for a header (for example a tabbar). `f` is the function which returns the height of this header.
 
@@ -5617,6 +5726,7 @@ val drawer :
   ?position:[ `Top | `Right | `Bottom | `Left ] ->
   ?opened:bool ->
   ?swipe:bool ->
+  ?transition_duration:float ->
   ?onclose:(unit -> unit) Eliom.Client_value.t ->
   ?onopen:(unit -> unit) Eliom.Client_value.t ->
   ?wrap_close:
@@ -5634,9 +5744,11 @@ Build a drawer menu on the left, right, top or bottom of the screen. Returns the
 
 If `opened` is true (false by default), the drawer is initialized in its opened state.
 
-If `swipe` is true (default), the user can swipe to open or close the drawer.
+If `swipe` is true (default), the user can swipe to close the drawer. A short swipe is enough if it is fast.
 
-If present, function `onclose` is called just after the drawer is closed (not if it is opened again before), and function `onopen` just before it starts opening. The end of the closing is the end of the CSS transition of property `transform` of the drawer: keep it if you write your own style. With another property, `onclose` is called at the beginning of the closing.
+`transition_duration` is the maximum duration of the opening and of the closing, in seconds (0.3 by default).
+
+If present, function `onclose` is called just after the drawer is closed (not if it is opened again before), and function `onopen` just before it starts opening.
 
 `wrap_close` and `wrap_open` can be used to customize calls to `close` and `open_` functions when the drawer closing or opening is triggered. For example, drawer closing can be disabled using `wrap_close`.
 
@@ -9458,7 +9570,7 @@ val make :
   (unit -> bool Lwt.t) Eliom.Client_value.t ->
   [> `Div ] Eliom.Content.Html.elt
 ```
-Creates a pull-to-refresh container from an html element. `?a` is the attribute array of the returned element `?app_only` specifies whether to activate the behavior only in the mobile app or also do it in a browser. Useful if you want refreshable contents in your page that should also work inside a mobile browser. (default true) `?scale` is the scaling factor of the drag motion. Higher values means the page will follow the motion of the finger more closely. (default 5\) `?dragThreshold` is a threshold. The container will be refreshed if the motion distance goes above the specified threshold (default 80px). `?refresh_timeout` is the maximum amount of seconds to wait for the reload to happen. If there is a connection error or some other error, this duration is how long to wait for a response. (default 20s) `?header` is a function defining what to display in the space revealed when pulling the page down, depending on the state of the gesture. IMPORTANT NOTE: Because of the way this module is implemented, that space needs a fixed height. If you want to give a custom display function, you also need to re-style the class \`ot-pull-refresh-head-container\` to override its height and top-margin. (default displays a spinner until success or failure) `content` is the html element from which the container is created. Finally, user needs to provide an `afterPull` function to refresh the container.
+Creates a pull-to-refresh container from an html element. `?a` is the attribute array of the returned element `?app_only` specifies whether to activate the behavior only in the mobile app or also do it in a browser. Useful if you want refreshable contents in your page that should also work inside a mobile browser. (default true) `?scale` is the scaling factor of the drag motion. Higher values means the page will follow the motion of the finger more closely. (default 5\) `?dragThreshold` is a threshold. The container will be refreshed if the motion distance goes above the specified threshold (default 80px). `?refresh_timeout` is the maximum amount of seconds to wait for the reload to happen. If there is a connection error or some other error, this duration is how long to wait for a response. (default 20s) `?header` is a function defining what to display in the space revealed when pulling the page down, depending on the state of the gesture. IMPORTANT NOTE: Because of the way this module is implemented, that space needs a fixed height. If you want to give a custom display function, you also need to re-style the class \`ot-pull-refresh-head-container\` to override its height and top-margin. (default displays a spinner until success or failure) `content` is the html element from which the container is created. Finally, user needs to provide an `afterPull` function to refresh the container. It returns whether the refresh succeeded. An exception is a failure too.
 
 
 ---
@@ -9523,39 +9635,60 @@ Use optional argument `spinner` on client side to customize the spinner. By defa
 
 # Module `Ot.Swipe`
 
+Elements moved with a finger.
+
+[`bind`](./#val-bind) is enough for an element that the user can move between two limits. The other functions, on the client only, are what the widgets of the toolkit ([`Carousel`](./Ot-Carousel.md), [`Drawer`](./Ot-Drawer.md), [`Tongue`](./Ot-Tongue.md)...) are made of. Use them to write your own ones.
+
+The element follows the finger, then goes to its final position with an animation that starts at the speed of the finger. The browser runs this animation outside of the main thread, so it stays smooth while the program is busy. The user can catch the element during the animation.
+
+**Nested elements.** If several nested elements can move along the axis of the swipe, the innermost one moves first. When it reaches its limit, the next one takes the rest of the move, and gives it back if the finger comes back.
+
+```ocaml
+type axis = [ 
+  | `X
+  | `Y
+ ]
+```
 ```ocaml
 val bind : 
+  ?axis:axis ->
+  ?mouse:bool ->
   ?transition_duration:float ->
-  ?min:(unit -> int) Eliom.Client_value.t ->
-  ?max:(unit -> int) Eliom.Client_value.t ->
-  compute_final_pos:
-    (Js_of_ocaml.Dom_html.touchEvent Js_of_ocaml.Js.t ->
-      int ->
-      int)
-      Eliom.Client_value.t ->
-  ?onstart:
-    (Js_of_ocaml.Dom_html.touchEvent Js_of_ocaml.Js.t ->
-      int ->
-      unit)
-      Eliom.Client_value.t ->
-  ?onmove:
-    (Js_of_ocaml.Dom_html.touchEvent Js_of_ocaml.Js.t ->
-      int ->
-      unit)
-      Eliom.Client_value.t ->
-  ?onend:
-    (Js_of_ocaml.Dom_html.touchEvent Js_of_ocaml.Js.t ->
-      int ->
-      unit)
-      Eliom.Client_value.t ->
+  ?min:(unit -> float) Eliom.Client_value.t ->
+  ?max:(unit -> float) Eliom.Client_value.t ->
+  compute_final_pos:(velocity:float -> float -> float) Eliom.Client_value.t ->
+  ?onstart:(float -> unit) Eliom.Client_value.t ->
+  ?onmove:(float -> unit) Eliom.Client_value.t ->
+  ?onend:(float -> unit) Eliom.Client_value.t ->
   Html_types.div_content Eliom.Content.Html.elt ->
-  unit
+  (?duration:float -> float -> unit) Eliom.Client_value.t
 ```
-`bind ~compute_final_pos elt` makes `elt` left-right swipable on touch screens. `compute_final_pos` is a function that will compute the final position of the element w.r.t. the position where it has been released (in pixels). Use `(fun _ p -> p)` if you want it to stay where it was released. The position it receives is between `min` and `max`. It is not called, nor `onend`, for a touch that did not move the element.
+`bind ~compute_final_pos elt` makes `elt` movable with a finger, along the horizontal axis by default. Positions are in pixels, from the place of the element in the page. It returns a function that moves the element to a position. Use `~duration:0.` to move it without animation.
 
-Use `?min` and `?max` if you want to limit the move. If outside range, events will be propagated to parent (which makes it possible to have a swipeable element inside another one).
+`compute_final_pos ~velocity pos` is the final position of an element released at position `pos`, with a speed of `velocity` pixels per second. Use `(fun ~velocity:_ pos -> pos)` if you want it to stay where it was released.
 
-`?onstart` and `?onmove` and `?onend` can be used to execute some side effect on touch start, touch move and touch end. The second parameter is the current move.
+`min` and `max` limit the move of the finger.
+
+`onstart`, `onmove` and `onend` are called with the position when the element starts to follow the finger, at each move, and with the final position when it is released. They are not called for a touch that does not move the element. `onend` is not called if the program moves the element during the swipe.
+
+`transition_duration` is the maximum duration of the animation, in seconds (0.3 by default). It is shorter after a fast swipe.
+
+See `gesture` for `mouse`.
+
+The element has class `ot-swiping` from the beginning of the swipe to the end of the animation. The module sets the CSS property `transform` of the element: do not use it for something else.
+
+### Writing a widget
+
+```ocaml
+type t
+```
+An element that a finger or the program moves along an axis.
+
+The *resting position* of the element is the one that its style gives (classes, style sheets, inline style): the widget decides it, as usual. The swipes and the animations are temporary changes over this style. They are described by an *offset*, in pixels from the resting position.
+
+During these changes, the module sets the CSS properties `transform`, `transition` and `will-change` in the inline style of the element. Then it restores the first two, and removes `will-change`.
+
+The functions below exist on the client only.
 
 
 ---
@@ -9657,7 +9790,7 @@ type tongue = {
   px_signal_after : int React.S.t Eliom.Client_value.t;
 }
 ```
-Signals contain the current position of the tongue, as a `simple_stop` or as `int`. Before (resp. after) signals are triggered before (resp. after) transition. After signals only get the stop of the last move, when it ends: they are not updated for a move replaced by another one or interrupted by a swipe. `swipe_pos` represents the position during the swipe of the user
+Signals contain the current position of the tongue, as a `simple_stop` or as `int`. Before (resp. after) signals are triggered before (resp. after) the move. After signals only get the stop of the last move, when it ends: they are not updated for a move replaced by another one or interrupted by a swipe. `swipe_pos` represents the position during the swipe of the user
 
 ```ocaml
 val tongue : 
@@ -9666,6 +9799,7 @@ val tongue :
   ?stops:stop list ->
   ?init:simple_stop ->
   ?handle:Html_types.div_content Eliom.Content.Html.elt ->
+  ?transition_duration:float ->
   ?update:simple_stop React.event Eliom.Client_value.t ->
   [< Html_types.div_content_fun ] Eliom.Content.Html.elt list ->
   tongue
@@ -9683,6 +9817,8 @@ The percentage is given w.r.t. windows height or width. Size of the tongue will 
 `?init` is the initial position of the tongue. Usually element of `~stops`. By default ``Px 70`.
 
 `?handle` is the element that will we used as handle to move the tongue (usually an element of the content). It must be a D element. By default, it is the whole tongue.
+
+`?transition_duration` is the maximum duration of the move to a stop, in seconds (0.4 by default). A move inside an interval can be longer: it depends on the speed of the finger.
 
 `?update` is a react event you can use to command the tongue position from outside.
 
@@ -9763,6 +9899,8 @@ module Style : sig ... end
 ```ocaml
 module Swipe : sig ... end
 ```
+Elements moved with a finger.
+
 ```ocaml
 module Time_picker : sig ... end
 ```

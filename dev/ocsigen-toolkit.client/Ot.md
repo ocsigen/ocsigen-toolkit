@@ -70,6 +70,8 @@ This module is an interface to getComputedStyle.
 ```ocaml
 module Swipe : sig ... end
 ```
+Elements moved with a finger.
+
 ```ocaml
 module Time_picker : sig ... end
 ```
