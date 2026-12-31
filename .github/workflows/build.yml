@@ -61,11 +61,10 @@ jobs:
       # The unit tests, and the code of the demos shown in the documentation
       - run: opam exec -- dune test
 
-      # Browser tests (test/e2e), not required to pass for now
       - name: Browser tests
         if: runner.os == 'Linux' && matrix.ocaml-compiler == '5.4'
-        continue-on-error: true
-        timeout-minutes: 30
+        # About 25 min normally
+        timeout-minutes: 45
         working-directory: test/e2e
         env:
           E2E_BROWSERS: chromium,firefox,webkit
