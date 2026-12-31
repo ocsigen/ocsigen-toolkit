@@ -90,6 +90,11 @@
   opened again before its end.
 * Ot.Drawer: when the drawer opens, the page does not take the width of its
   content any more: it moved, if it was centered for example.
+* Ot.Drawer: the content of a closed drawer cannot take the focus any more: it has
+  visibility: hidden. The button of the drawer stays visible, and shows its focus.
+  If a part of your closed drawer is on the screen (a button of your own, for
+  example), add visibility: visible to it. To give the focus to an element when
+  the drawer opens, do it after the opening (see wrap_open), not in onopen.
 * Ot.Tongue: the page does not scroll any more while the tongue follows the
   finger.
 * Ot.Tongue: the tongue always reaches a stop at the end of a swipe.

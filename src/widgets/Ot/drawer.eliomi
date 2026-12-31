@@ -101,6 +101,11 @@ val drawer :
     if it is opened again before), and function [onopen] just before it starts
     opening.
 
+    The content of a closed drawer is hidden: it cannot take the focus. To give the
+    focus to an element when the drawer opens, use [wrap_open], and do it after
+    the call of the function, not in [onopen]. The CSS transitions of this element
+    must not include [visibility] (as [transition: all] does).
+
     [wrap_close] and [wrap_open] can be used to customize calls to [close] and
     [open_] functions when the drawer closing or opening is triggered. For
     example, drawer closing can be disabled using [wrap_close].

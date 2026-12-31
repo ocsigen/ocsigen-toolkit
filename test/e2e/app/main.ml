@@ -527,15 +527,17 @@ let reactive_elements_page () =
   ; show_int "pos" pos
   ]
 
-let drawer_page ?transition_duration ?opened ?wrap_close position =
+let drawer_page
+    ?transition_duration ?opened ?wrap_close ?wrap_open ?(content = []) position
+    =
   let closed, on_close = counter () in
   let openings, on_open = counter () in
   let drawer, open_, close =
     Ot.Drawer.drawer
       ~a:[F.a_id "background"]
-      ?transition_duration ~position ?opened ?wrap_close ~onclose:on_close
-      ~onopen:on_open
-      [F.p [F.txt "Content of the drawer"]]
+      ?transition_duration ~position ?opened ?wrap_close ?wrap_open
+      ~onclose:on_close ~onopen:on_open
+      (F.p [F.txt "Content of the drawer"] :: content)
   in
   [ drawer
   ; F.div
@@ -676,6 +678,25 @@ let popup_page () =
   ; F.div ~a:[F.a_style "height: 3000px"] []
   ; show "answers" (React.S.map (String.concat ",") answers)
   ]
+
+(* A drawer inside another one, and a button that takes the focus when the first
+   one opens *)
+let drawer_focus_page () =
+  let first =
+    D.button ~a:[D.a_id "first"; D.a_class ["first"]] [D.txt "first"]
+  in
+  let inner, _, _ =
+    Ot.Drawer.drawer
+      ~a:[F.a_id "inner"]
+      ~position:`Right
+      [button "second" ignore]
+  in
+  drawer_page
+    ~wrap_open:(fun open_ () ->
+      open_ ();
+      (To_dom.of_button first)##focus
+    )
+    ~content:[first; inner] `Left
 
 let tongue_page ?side ?(stops = [`Px 70; `Px 300; `Full_content]) () =
   let update, set = React.E.create () in
@@ -1171,6 +1192,7 @@ let show_page () =
     | "#wheel-overswipe" -> wheel_page ~allow_overswipe:true 30 ()
     | "#drawer-left" -> drawer_page `Left
     | "#drawer-right" -> drawer_page `Right
+    | "#drawer-focus" -> drawer_focus_page ()
     | "#drawer-top" -> drawer_page `Top
     | "#drawer-bottom" -> drawer_page `Bottom
     | "#drawer-opened" -> drawer_page ~opened:true `Left
