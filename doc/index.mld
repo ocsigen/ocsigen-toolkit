@@ -142,6 +142,9 @@ let%client close_with_swipe panel on_close =
 
 {1 Widgets overview}
 
+- {!Ot.Autocomplete}:
+  text input that suggests values while the user is typing, for one or
+  several values
 - {!Ot.Buttons}:
   provides a dropdown menu widget
 - {!Ot.Calendar}:
