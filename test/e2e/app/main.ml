@@ -323,6 +323,77 @@ let drawer_page ?transition_duration ?opened ?wrap_close position =
       ]
   ]
 
+(* Buttons that open popups. "answers" shows the answers of the prompts. It is at
+   the end: above the screen, a new line would move the scroll position. *)
+let popup_page () =
+  let answers, set_answers = React.S.create [] in
+  let open_button id f =
+    button id (fun () -> Lwt.async (fun () -> Lwt.map ignore (f ())))
+  in
+  let prompt ?a_inp ?value () =
+    Lwt.map
+      (fun answer ->
+        let answer =
+          Option.fold ~none:"none" ~some:(Printf.sprintf "[%s]") answer
+        in
+        set_answers (React.S.value answers @ [answer])
+      )
+      (Ot.Popup.prompt
+         ~a:[F.a_id "prompt"; F.a_class ["mine"]]
+         ?a_inp ?value
+         [F.txt "Your name?"]
+         [F.txt "OK"]
+         [F.txt "Cancel"]
+      )
+  in
+  let confirm () =
+    Ot.Popup.confirm
+      ~a:[F.a_id "confirm"]
+      [F.txt "Sure?"]
+      [F.txt "Yes"]
+      [F.txt "No"]
+  in
+  let popup ?close_on_background_click ?confirmation_onclose () =
+    Ot.Popup.popup
+      ~a:[F.a_id "popup"]
+      ~close_button:[F.txt "x"]
+      ?close_on_background_click ?confirmation_onclose
+      (fun _ ->
+        Lwt.return
+          (F.div
+             [ F.p ~a:[F.a_id "text"] [F.txt "content"]
+             ; F.p
+                 ~a:[F.a_id "stops"; F.a_onmousedown Dom_html.stopPropagation]
+                 [F.txt "stops mousedown"]
+             ; open_button "inner-prompt" (fun () -> prompt ())
+             ; open_button "inner-confirm" confirm
+             ]
+          )
+      )
+  in
+  let refuse () =
+    Lwt.map
+      (fun _ -> false)
+      (Ot.Popup.popup
+         ~a:[F.a_id "message"]
+         ~close_button:[F.txt "x"]
+         (fun _ -> Lwt.return (F.p [F.txt "Not saved"]))
+      )
+  in
+  [ open_button "ask" (fun () -> prompt ~value:"Ada" ())
+  ; open_button "ask-required" (fun () -> prompt ~a_inp:[F.a_required ()] ())
+  ; open_button "open" (fun () -> popup ())
+  ; open_button "open-background" (fun () ->
+        popup ~close_on_background_click:true ()
+    )
+  ; open_button "open-confirm" (fun () ->
+        popup ~close_on_background_click:true ~confirmation_onclose:confirm ()
+    )
+  ; open_button "open-refuse" (fun () -> popup ~confirmation_onclose:refuse ())
+  ; F.div ~a:[F.a_style "height: 3000px"] []
+  ; show "answers" (React.S.map (String.concat ",") answers)
+  ]
+
 let tongue_page ?side ?(stops = [`Px 70; `Px 300; `Full_content]) () =
   let update, set = React.E.create () in
   let show_stop id s =
@@ -616,6 +687,7 @@ let show_page () =
     | "#drawer-opened" -> drawer_page ~opened:true `Left
     | "#drawer-locked" -> drawer_page ~wrap_close:(fun _ -> ignore) `Left
     | "#drawer-slow" -> drawer_page ~transition_duration:2. `Left
+    | "#popup" -> popup_page ()
     | "#tongue" -> tongue_page ()
     | "#tongue-top" -> tongue_page ~side:`Top ()
     | "#tongue-left" -> tongue_page ~side:`Left ()
