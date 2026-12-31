@@ -9,6 +9,7 @@
 - [Sources](src/index.md)
 
 ## API
+- [Module `Ot.Autocomplete`](ocsigen-toolkit.client/Ot-Autocomplete.md)
 - [Module `Ot.Buttons`](ocsigen-toolkit.client/Ot-Buttons.md)
 - [Module `Ot.Calendar`](ocsigen-toolkit.client/Ot-Calendar.md)
 - [Module `Ot.Carousel`](ocsigen-toolkit.client/Ot-Carousel.md)
@@ -50,6 +51,7 @@
 - [Module `Ot.Toggle`](ocsigen-toolkit.client/Ot-Toggle.md)
 - [Module `Ot.Tongue`](ocsigen-toolkit.client/Ot-Tongue.md)
 - [Module `Ot`](ocsigen-toolkit.client/Ot.md)
+- [Module `Ot.Autocomplete`](ocsigen-toolkit.server/Ot-Autocomplete.md)
 - [Module `Ot.Buttons`](ocsigen-toolkit.server/Ot-Buttons.md)
 - [Module `Ot.Calendar`](ocsigen-toolkit.server/Ot-Calendar.md)
 - [Module `Ot.Carousel`](ocsigen-toolkit.server/Ot-Carousel.md)

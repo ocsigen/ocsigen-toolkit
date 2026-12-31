@@ -102,6 +102,7 @@ val wheel :
   ?allow_overswipe:bool ->
   ?update:[ `Goto of int | `Next | `Prev ] React.event Eliom.Client_value.t ->
   ?disabled:bool Eliom.Shared.React.S.t ->
+  ?loop:bool ->
   ?faces:int ->
   ?face_size:int ->
   [< Html_types.div_content ] Eliom.Content.Html.elt list ->
@@ -109,9 +110,17 @@ val wheel :
   * int Eliom.Shared.React.S.t
   * float React.S.t Eliom.Client_value.t
 ```
-Carousel with 3D effect. Faces are displayed on a cylinder. Give the number of faces you want as parameter `faces` (default: 20\). The size of the faces (height for vertical carousel, width for horizontal) must be given as parameter `face_size` and must match the size given in the CSS (in pixel, default is 25\). This carousel is vertical by default.
+Carousel with 3D effect. The elements are displayed on the faces of a cylinder.
 
-Function `make` returns:
+By default, the wheel stops at the first and last elements. The cylinder has one face for each element, and a quarter of a turn is empty, between the last element and the first one. If the list is short, more faces are empty: there are at least 12 faces.
+
+If `loop` is true (`false` by default), the first element comes just after the last one, and the wheel turns without end. ``Goto` takes the shortest way from the current position. A wheel with fewer than 5 elements does not loop.
+
+The size of the cylinder depends on the number of faces: the default style sheet leaves enough space around the wheel for about 35 faces. If the list is long, set a larger margin in your style sheet, or use `faces` to choose the number of faces (it is ignored if the wheel loops). If there are more elements than faces, or with `allow_overswipe`, the elements that are more than half a turn from the front of the wheel are hidden, with class `ot-hidden-wheel-face`.
+
+The size of the faces (height for vertical carousel, width for horizontal) must be given as parameter `face_size` and must match the size given in the CSS (in pixel, default is 25\). This carousel is vertical by default.
+
+Function `wheel` returns:
 
 - the element,
 - the current position (as a react signal),
@@ -151,24 +160,26 @@ val previous :
   ?a:[< Html_types.button_attrib ] Eliom.Content.Html.attrib list ->
   change:([> `Prev | `Goto of int ] -> unit) Eliom.Client_value.t ->
   ?offset:int Eliom.Shared.React.S.t ->
+  ?loop:bool ->
   pos:int Eliom.Shared.React.S.t ->
   Html_types.button_content Eliom.Content.Html.elt list ->
   [> `Button ] Eliom.Content.Html.elt
 ```
-Button to go to the previous page (or mores page if `offset` is present).
+Button to go to the previous page (or more pages if `offset` is present). It has class `ot-blurred` on the first page, unless `loop` is true (`false` by default). Set `loop` to true for a [`wheel`](./#val-wheel) that loops. In this case, a large `offset` can turn it in the other direction, which is shorter.
 
 ```ocaml
 val next : 
   ?a:[< Html_types.button_attrib ] Eliom.Content.Html.attrib list ->
   change:([> `Next | `Goto of int ] -> unit) Eliom.Client_value.t ->
   ?offset:int Eliom.Shared.React.S.t ->
+  ?loop:bool ->
   pos:int Eliom.Shared.React.S.t ->
   vis_elts:int Eliom.Shared.React.S.t ->
   length:int ->
   Html_types.button_content Eliom.Content.Html.elt list ->
   [> `Button ] Eliom.Content.Html.elt
 ```
-Button to go to the next page (or more pages if `offset` is present).
+Button to go to the next page (or more pages if `offset` is present). It has class `ot-blurred` on the last page, unless `loop` is true (`false` by default). See [`previous`](./#val-previous) for `loop`.
 
 ```ocaml
 val bind_arrow_keys : 

@@ -96,6 +96,7 @@ let%client close_with_swipe panel on_close =
 
 ## Widgets overview
 
+- [`Ot.Autocomplete`](./ocsigen-toolkit.server/Ot-Autocomplete.md): text input that suggests values while the user is typing, for one or several values
 - [`Ot.Buttons`](./ocsigen-toolkit.server/Ot-Buttons.md): provides a dropdown menu widget
 - [`Ot.Calendar`](./ocsigen-toolkit.server/Ot-Calendar.md): calendar widget, allowing the user to pick dates
 - [`Ot.Carousel`](./ocsigen-toolkit.server/Ot-Carousel.md): container for blocks, only one of which is displayed at a time, with various ways to move between them (buttons, swipe, keyboard arrows)
@@ -144,6 +145,127 @@ let%client close_with_swipe panel on_close =
 # Sources
 
 This contains the rendered source for `ocsigen-toolkit`. Use the sidebar to navigate them.
+
+
+---
+
+# Module `Ot.Autocomplete`
+
+### Autocompletion
+
+A text input that suggests values while the user is typing.
+
+#### Example
+
+The suggestions are computed by `search_cities`, a function that can be called from the client (for example an RPC) and returns the cities whose name contains a given text:
+
+```ocaml
+  let%shared city_input () =
+    let field, input, (city, set_city) =
+      Ot.Autocomplete.make
+        ~a_inp:[Eliom.Content.Html.F.a_placeholder "City"]
+        ~to_string:[%shared fun city -> city.name]
+        [%client search_cities]
+    in
+    ...
+```
+`city` is a signal of type `city option`, and `set_city` changes its value.
+
+#### Value
+
+The value changes when the user chooses a suggestion, with the mouse or with the arrow keys and Enter (or Tab). It does not change while the user is typing. When the user leaves the field, or presses Enter without having highlighted a suggestion:
+
+- an empty text removes the value,
+- the text of exactly one of the suggestions chooses it (with the same case and the same accents),
+- for another text, the value is the result of `of_string`.
+If `of_string` returns `None`, which is the default, the text is refused: when the user leaves the field, the text of the current value comes back. Use `of_string` to accept values that are not in the suggestions, for example an e-mail address.
+
+If a search is running, or waiting for the end of `delay`, when the user leaves the field, it is done at once, and its result is used. So the value may change a short time after the user has left the field, for example by clicking on a button that uses this value. Enter only uses the suggestions displayed at this moment.
+
+A text typed before the client program starts, or restored by the browser when the page is reloaded, is used in the same way: the value may change just after the page is loaded.
+
+While the text differs from the text of the value, Enter does not submit the form.
+
+#### Suggestions
+
+The search function is called when the text has at least `min_length` characters (1 by default), `delay` seconds after the last change (0.3 by default). The previous suggestions stay displayed during the search. If the text changes before the result, this result is ignored. If the search fails, the error is written in the console.
+
+The arrow keys search at once if the list is closed. Escape closes the list, or stops the search: the suggestions are not used any more for the text.
+
+With `~min_length:0`, suggestions are also displayed when the user enters the empty field.
+
+#### Style
+
+Use the CSS file `ot_autocomplete.css`. The returned element has class `ot-autocomplete`, and also:
+
+- `ot-autocomplete-open` when suggestions are displayed,
+- `ot-autocomplete-loading` while the search function is running, but not during `delay`,
+- `ot-autocomplete-error` when a search failed, until the text changes, the arrow keys start a new search, or the user leaves the field.
+It contains the input, with class `ot-autocomplete-input`, and the list of suggestions, with class `ot-autocomplete-list`. Each suggestion has class `ot-autocomplete-item`, and `ot-autocomplete-highlighted` for the one chosen with the arrow keys.
+
+```ocaml
+val make : 
+  ?a:[< Html_types.div_attrib ] Eliom.Content.Html.attrib list ->
+  ?a_inp:[< Html_types.input_attrib ] Eliom.Content.Html.attrib list ->
+  ?delay:float ->
+  ?min_length:int ->
+  ?list_label:string ->
+  ?equal:('a -> 'a -> bool) Eliom.Shared.Value.t ->
+  ?of_string:(string -> 'a option) Eliom.Client_value.t ->
+  ?render:
+    ('a ->
+      Html_types.div_content Eliom.Content.Html.elt list)
+      Eliom.Client_value.t ->
+  ?value:'a ->
+  to_string:('a -> string) Eliom.Shared.Value.t ->
+  (string -> 'a list Lwt.t) Eliom.Client_value.t ->
+  [> `Div ] Eliom.Content.Html.elt
+  * [> `Input ] Eliom.Content.Html.elt
+  * 'a option Form.react_component
+```
+`make ~to_string search` returns the widget, the input it contains, and the reactive value with its setter. `search text` returns the suggestions for `text`.
+
+`to_string` is the text of a value in the input. The suggestions are displayed with `render`, by default this same text. They must not contain links or buttons: a click anywhere in a suggestion chooses it.
+
+The setter replaces the text in the input, even while the user is typing.
+
+`value` is the initial value. `equal` is the equality of values, by default the structural one. Give another one if the values contain functions, or if only an identifier is to be compared.
+
+`a` and `a_inp` are attributes of the returned element and of the input. `list_label` is the name of the list for screen readers ("Suggestions" by default).
+
+```ocaml
+val make_multiple : 
+  ?a:[< Html_types.div_attrib ] Eliom.Content.Html.attrib list ->
+  ?a_inp:[< Html_types.input_attrib ] Eliom.Content.Html.attrib list ->
+  ?delay:float ->
+  ?min_length:int ->
+  ?list_label:string ->
+  ?max:int ->
+  ?remove_label:string ->
+  ?equal:('a -> 'a -> bool) Eliom.Shared.Value.t ->
+  ?of_string:(string -> 'a option) Eliom.Client_value.t ->
+  ?render:
+    ('a ->
+      Html_types.div_content Eliom.Content.Html.elt list)
+      Eliom.Client_value.t ->
+  ?value:'a list ->
+  to_string:('a -> string) Eliom.Shared.Value.t ->
+  (string -> 'a list Lwt.t) Eliom.Client_value.t ->
+  [> `Div ] Eliom.Content.Html.elt
+  * [> `Input ] Eliom.Content.Html.elt
+  * 'a list Form.react_component
+```
+`make_multiple ~to_string search` is like [`make`](./#val-make), for several values. The values chosen by the user are displayed before the input, with `to_string`, in the order of their choice. A value is not suggested any more once it is chosen.
+
+A button after each value removes it. `remove_label` is the name of this button for screen readers, followed by the text of the value ("Remove" by default). The Backspace key, in the empty input, removes the last value.
+
+Once there are `max` values, the input is read-only until one of them is removed. Without `max`, there is no limit. The setter does not check it.
+
+The setter does not change the text that the user is typing, unless there are `max` values. If `a_inp` makes the input read-only, the values can still be removed.
+
+When the user leaves the field, or presses Enter, the text is added to the values if it is the one of exactly one suggestion, or if `of_string` accepts it. Otherwise it is erased when the user leaves the field.
+
+The returned element also has class `ot-autocomplete-multiple`, and `ot-autocomplete-full` when there are `max` values. The values are in a list with class `ot-autocomplete-values`. Each one has class `ot-autocomplete-value`, and its button class `ot-autocomplete-remove`.
 
 
 ---
@@ -328,6 +450,7 @@ val wheel :
   ?allow_overswipe:bool ->
   ?update:[ `Goto of int | `Next | `Prev ] React.event Eliom.Client_value.t ->
   ?disabled:bool Eliom.Shared.React.S.t ->
+  ?loop:bool ->
   ?faces:int ->
   ?face_size:int ->
   [< Html_types.div_content ] Eliom.Content.Html.elt list ->
@@ -335,9 +458,17 @@ val wheel :
   * int Eliom.Shared.React.S.t
   * float React.S.t Eliom.Client_value.t
 ```
-Carousel with 3D effect. Faces are displayed on a cylinder. Give the number of faces you want as parameter `faces` (default: 20\). The size of the faces (height for vertical carousel, width for horizontal) must be given as parameter `face_size` and must match the size given in the CSS (in pixel, default is 25\). This carousel is vertical by default.
+Carousel with 3D effect. The elements are displayed on the faces of a cylinder.
 
-Function `make` returns:
+By default, the wheel stops at the first and last elements. The cylinder has one face for each element, and a quarter of a turn is empty, between the last element and the first one. If the list is short, more faces are empty: there are at least 12 faces.
+
+If `loop` is true (`false` by default), the first element comes just after the last one, and the wheel turns without end. ``Goto` takes the shortest way from the current position. A wheel with fewer than 5 elements does not loop.
+
+The size of the cylinder depends on the number of faces: the default style sheet leaves enough space around the wheel for about 35 faces. If the list is long, set a larger margin in your style sheet, or use `faces` to choose the number of faces (it is ignored if the wheel loops). If there are more elements than faces, or with `allow_overswipe`, the elements that are more than half a turn from the front of the wheel are hidden, with class `ot-hidden-wheel-face`.
+
+The size of the faces (height for vertical carousel, width for horizontal) must be given as parameter `face_size` and must match the size given in the CSS (in pixel, default is 25\). This carousel is vertical by default.
+
+Function `wheel` returns:
 
 - the element,
 - the current position (as a react signal),
@@ -377,24 +508,26 @@ val previous :
   ?a:[< Html_types.button_attrib ] Eliom.Content.Html.attrib list ->
   change:([> `Prev | `Goto of int ] -> unit) Eliom.Client_value.t ->
   ?offset:int Eliom.Shared.React.S.t ->
+  ?loop:bool ->
   pos:int Eliom.Shared.React.S.t ->
   Html_types.button_content Eliom.Content.Html.elt list ->
   [> `Button ] Eliom.Content.Html.elt
 ```
-Button to go to the previous page (or mores page if `offset` is present).
+Button to go to the previous page (or more pages if `offset` is present). It has class `ot-blurred` on the first page, unless `loop` is true (`false` by default). Set `loop` to true for a [`wheel`](./#val-wheel) that loops. In this case, a large `offset` can turn it in the other direction, which is shorter.
 
 ```ocaml
 val next : 
   ?a:[< Html_types.button_attrib ] Eliom.Content.Html.attrib list ->
   change:([> `Next | `Goto of int ] -> unit) Eliom.Client_value.t ->
   ?offset:int Eliom.Shared.React.S.t ->
+  ?loop:bool ->
   pos:int Eliom.Shared.React.S.t ->
   vis_elts:int Eliom.Shared.React.S.t ->
   length:int ->
   Html_types.button_content Eliom.Content.Html.elt list ->
   [> `Button ] Eliom.Content.Html.elt
 ```
-Button to go to the next page (or more pages if `offset` is present).
+Button to go to the next page (or more pages if `offset` is present). It has class `ot-blurred` on the last page, unless `loop` is true (`false` by default). See [`previous`](./#val-previous) for `loop`.
 
 ```ocaml
 val bind_arrow_keys : 
@@ -5351,6 +5484,9 @@ The percentage is given w.r.t. windows height or width. Size of the tongue will 
 # Module `Ot`
 
 ```ocaml
+module Autocomplete : sig ... end
+```
+```ocaml
 module Buttons : sig ... end
 ```
 ```ocaml
@@ -5436,6 +5572,127 @@ module Toggle : sig ... end
 ```ocaml
 module Tongue : sig ... end
 ```
+
+
+---
+
+# Module `Ot.Autocomplete`
+
+### Autocompletion
+
+A text input that suggests values while the user is typing.
+
+#### Example
+
+The suggestions are computed by `search_cities`, a function that can be called from the client (for example an RPC) and returns the cities whose name contains a given text:
+
+```ocaml
+  let%shared city_input () =
+    let field, input, (city, set_city) =
+      Ot.Autocomplete.make
+        ~a_inp:[Eliom.Content.Html.F.a_placeholder "City"]
+        ~to_string:[%shared fun city -> city.name]
+        [%client search_cities]
+    in
+    ...
+```
+`city` is a signal of type `city option`, and `set_city` changes its value.
+
+#### Value
+
+The value changes when the user chooses a suggestion, with the mouse or with the arrow keys and Enter (or Tab). It does not change while the user is typing. When the user leaves the field, or presses Enter without having highlighted a suggestion:
+
+- an empty text removes the value,
+- the text of exactly one of the suggestions chooses it (with the same case and the same accents),
+- for another text, the value is the result of `of_string`.
+If `of_string` returns `None`, which is the default, the text is refused: when the user leaves the field, the text of the current value comes back. Use `of_string` to accept values that are not in the suggestions, for example an e-mail address.
+
+If a search is running, or waiting for the end of `delay`, when the user leaves the field, it is done at once, and its result is used. So the value may change a short time after the user has left the field, for example by clicking on a button that uses this value. Enter only uses the suggestions displayed at this moment.
+
+A text typed before the client program starts, or restored by the browser when the page is reloaded, is used in the same way: the value may change just after the page is loaded.
+
+While the text differs from the text of the value, Enter does not submit the form.
+
+#### Suggestions
+
+The search function is called when the text has at least `min_length` characters (1 by default), `delay` seconds after the last change (0.3 by default). The previous suggestions stay displayed during the search. If the text changes before the result, this result is ignored. If the search fails, the error is written in the console.
+
+The arrow keys search at once if the list is closed. Escape closes the list, or stops the search: the suggestions are not used any more for the text.
+
+With `~min_length:0`, suggestions are also displayed when the user enters the empty field.
+
+#### Style
+
+Use the CSS file `ot_autocomplete.css`. The returned element has class `ot-autocomplete`, and also:
+
+- `ot-autocomplete-open` when suggestions are displayed,
+- `ot-autocomplete-loading` while the search function is running, but not during `delay`,
+- `ot-autocomplete-error` when a search failed, until the text changes, the arrow keys start a new search, or the user leaves the field.
+It contains the input, with class `ot-autocomplete-input`, and the list of suggestions, with class `ot-autocomplete-list`. Each suggestion has class `ot-autocomplete-item`, and `ot-autocomplete-highlighted` for the one chosen with the arrow keys.
+
+```ocaml
+val make : 
+  ?a:[< Html_types.div_attrib ] Eliom.Content.Html.attrib list ->
+  ?a_inp:[< Html_types.input_attrib ] Eliom.Content.Html.attrib list ->
+  ?delay:float ->
+  ?min_length:int ->
+  ?list_label:string ->
+  ?equal:('a -> 'a -> bool) Eliom.Shared.Value.t ->
+  ?of_string:(string -> 'a option) Eliom.Client_value.t ->
+  ?render:
+    ('a ->
+      Html_types.div_content Eliom.Content.Html.elt list)
+      Eliom.Client_value.t ->
+  ?value:'a ->
+  to_string:('a -> string) Eliom.Shared.Value.t ->
+  (string -> 'a list Lwt.t) Eliom.Client_value.t ->
+  [> `Div ] Eliom.Content.Html.elt
+  * [> `Input ] Eliom.Content.Html.elt
+  * 'a option Form.react_component
+```
+`make ~to_string search` returns the widget, the input it contains, and the reactive value with its setter. `search text` returns the suggestions for `text`.
+
+`to_string` is the text of a value in the input. The suggestions are displayed with `render`, by default this same text. They must not contain links or buttons: a click anywhere in a suggestion chooses it.
+
+The setter replaces the text in the input, even while the user is typing.
+
+`value` is the initial value. `equal` is the equality of values, by default the structural one. Give another one if the values contain functions, or if only an identifier is to be compared.
+
+`a` and `a_inp` are attributes of the returned element and of the input. `list_label` is the name of the list for screen readers ("Suggestions" by default).
+
+```ocaml
+val make_multiple : 
+  ?a:[< Html_types.div_attrib ] Eliom.Content.Html.attrib list ->
+  ?a_inp:[< Html_types.input_attrib ] Eliom.Content.Html.attrib list ->
+  ?delay:float ->
+  ?min_length:int ->
+  ?list_label:string ->
+  ?max:int ->
+  ?remove_label:string ->
+  ?equal:('a -> 'a -> bool) Eliom.Shared.Value.t ->
+  ?of_string:(string -> 'a option) Eliom.Client_value.t ->
+  ?render:
+    ('a ->
+      Html_types.div_content Eliom.Content.Html.elt list)
+      Eliom.Client_value.t ->
+  ?value:'a list ->
+  to_string:('a -> string) Eliom.Shared.Value.t ->
+  (string -> 'a list Lwt.t) Eliom.Client_value.t ->
+  [> `Div ] Eliom.Content.Html.elt
+  * [> `Input ] Eliom.Content.Html.elt
+  * 'a list Form.react_component
+```
+`make_multiple ~to_string search` is like [`make`](./#val-make), for several values. The values chosen by the user are displayed before the input, with `to_string`, in the order of their choice. A value is not suggested any more once it is chosen.
+
+A button after each value removes it. `remove_label` is the name of this button for screen readers, followed by the text of the value ("Remove" by default). The Backspace key, in the empty input, removes the last value.
+
+Once there are `max` values, the input is read-only until one of them is removed. Without `max`, there is no limit. The setter does not check it.
+
+The setter does not change the text that the user is typing, unless there are `max` values. If `a_inp` makes the input read-only, the values can still be removed.
+
+When the user leaves the field, or presses Enter, the text is added to the values if it is the one of exactly one suggestion, or if `of_string` accepts it. Otherwise it is erased when the user leaves the field.
+
+The returned element also has class `ot-autocomplete-multiple`, and `ot-autocomplete-full` when there are `max` values. The values are in a list with class `ot-autocomplete-values`. Each one has class `ot-autocomplete-value`, and its button class `ot-autocomplete-remove`.
 
 
 ---
@@ -5622,6 +5879,7 @@ val wheel :
   ?allow_overswipe:bool ->
   ?update:[ `Goto of int | `Next | `Prev ] React.event Eliom.Client_value.t ->
   ?disabled:bool Eliom.Shared.React.S.t ->
+  ?loop:bool ->
   ?faces:int ->
   ?face_size:int ->
   [< Html_types.div_content ] Eliom.Content.Html.elt list ->
@@ -5629,9 +5887,17 @@ val wheel :
   * int Eliom.Shared.React.S.t
   * float React.S.t Eliom.Client_value.t
 ```
-Carousel with 3D effect. Faces are displayed on a cylinder. Give the number of faces you want as parameter `faces` (default: 20\). The size of the faces (height for vertical carousel, width for horizontal) must be given as parameter `face_size` and must match the size given in the CSS (in pixel, default is 25\). This carousel is vertical by default.
+Carousel with 3D effect. The elements are displayed on the faces of a cylinder.
 
-Function `make` returns:
+By default, the wheel stops at the first and last elements. The cylinder has one face for each element, and a quarter of a turn is empty, between the last element and the first one. If the list is short, more faces are empty: there are at least 12 faces.
+
+If `loop` is true (`false` by default), the first element comes just after the last one, and the wheel turns without end. ``Goto` takes the shortest way from the current position. A wheel with fewer than 5 elements does not loop.
+
+The size of the cylinder depends on the number of faces: the default style sheet leaves enough space around the wheel for about 35 faces. If the list is long, set a larger margin in your style sheet, or use `faces` to choose the number of faces (it is ignored if the wheel loops). If there are more elements than faces, or with `allow_overswipe`, the elements that are more than half a turn from the front of the wheel are hidden, with class `ot-hidden-wheel-face`.
+
+The size of the faces (height for vertical carousel, width for horizontal) must be given as parameter `face_size` and must match the size given in the CSS (in pixel, default is 25\). This carousel is vertical by default.
+
+Function `wheel` returns:
 
 - the element,
 - the current position (as a react signal),
@@ -5671,24 +5937,26 @@ val previous :
   ?a:[< Html_types.button_attrib ] Eliom.Content.Html.attrib list ->
   change:([> `Prev | `Goto of int ] -> unit) Eliom.Client_value.t ->
   ?offset:int Eliom.Shared.React.S.t ->
+  ?loop:bool ->
   pos:int Eliom.Shared.React.S.t ->
   Html_types.button_content Eliom.Content.Html.elt list ->
   [> `Button ] Eliom.Content.Html.elt
 ```
-Button to go to the previous page (or mores page if `offset` is present).
+Button to go to the previous page (or more pages if `offset` is present). It has class `ot-blurred` on the first page, unless `loop` is true (`false` by default). Set `loop` to true for a [`wheel`](./#val-wheel) that loops. In this case, a large `offset` can turn it in the other direction, which is shorter.
 
 ```ocaml
 val next : 
   ?a:[< Html_types.button_attrib ] Eliom.Content.Html.attrib list ->
   change:([> `Next | `Goto of int ] -> unit) Eliom.Client_value.t ->
   ?offset:int Eliom.Shared.React.S.t ->
+  ?loop:bool ->
   pos:int Eliom.Shared.React.S.t ->
   vis_elts:int Eliom.Shared.React.S.t ->
   length:int ->
   Html_types.button_content Eliom.Content.Html.elt list ->
   [> `Button ] Eliom.Content.Html.elt
 ```
-Button to go to the next page (or more pages if `offset` is present).
+Button to go to the next page (or more pages if `offset` is present). It has class `ot-blurred` on the last page, unless `loop` is true (`false` by default). See [`previous`](./#val-previous) for `loop`.
 
 
 ---
@@ -9827,6 +10095,9 @@ The percentage is given w.r.t. windows height or width. Size of the tongue will 
 
 # Module `Ot`
 
+```ocaml
+module Autocomplete : sig ... end
+```
 ```ocaml
 module Buttons : sig ... end
 ```

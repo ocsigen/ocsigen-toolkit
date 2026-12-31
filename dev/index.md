@@ -89,6 +89,7 @@ let%client close_with_swipe panel on_close =
 
 ## Widgets overview
 
+- [`Ot.Autocomplete`](./ocsigen-toolkit.server/Ot-Autocomplete.md): text input that suggests values while the user is typing, for one or several values
 - [`Ot.Buttons`](./ocsigen-toolkit.server/Ot-Buttons.md): provides a dropdown menu widget
 - [`Ot.Calendar`](./ocsigen-toolkit.server/Ot-Calendar.md): calendar widget, allowing the user to pick dates
 - [`Ot.Carousel`](./ocsigen-toolkit.server/Ot-Carousel.md): container for blocks, only one of which is displayed at a time, with various ways to move between them (buttons, swipe, keyboard arrows)

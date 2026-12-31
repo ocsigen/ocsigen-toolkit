@@ -1,6 +1,9 @@
 # Module `Ot`
 
 ```ocaml
+module Autocomplete : sig ... end
+```
+```ocaml
 module Buttons : sig ... end
 ```
 ```ocaml
