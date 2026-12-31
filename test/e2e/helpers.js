@@ -65,7 +65,9 @@ async function finger(page, id = 0) {
     last = [x, y];
     return page.evaluate(
       ([type, x, y, id]) => {
-        if (type === "pointerdown")
+        // As in the browsers, if the element is removed from the page, the next
+        // events go to the one that is under the finger
+        if (type === "pointerdown" || !window.touched.isConnected)
           window.touched = document.elementFromPoint(x, y);
         window.touched.dispatchEvent(
           new PointerEvent(type, {

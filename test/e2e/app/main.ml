@@ -186,7 +186,7 @@ let any_city name = Some {name; country = "-"}
 let focus_submit () = (Dom_html.getElementById "submit")##focus
 
 let page ?(content = []) ?(style = "height: 150px") i colour =
-  F.div
+  D.div
     ~a:
       [ F.a_id (Printf.sprintf "page%d" i)
       ; F.a_style (Printf.sprintf "%s; background: %s" style colour)
@@ -357,8 +357,8 @@ let wheel_page ?loop ?allow_overswipe ?faces length () =
   ; show "swipe_pos" (React.S.map (Printf.sprintf "%.2f") swipe_pos)
   ]
 
-let ribbon_page () =
-  let elt, pos, change, state = carousel (List.mapi page colours) in
+let ribbon_page ?position () =
+  let elt, pos, change, state = carousel ?position (List.mapi page colours) in
   let title i _ =
     [F.div ~a:[F.a_style "width: 200px"] [F.txt (string_of_int i)]]
   in
@@ -397,6 +397,122 @@ let created_widgets_page () =
   ; R.node (React.S.map ~eq:( == ) bullets vis_elts)
   ; show_int "pos" pos
   ; show_int "pos_post" pos_post
+  ]
+
+(* A carousel with a list of colours, that the tests change with functions of
+   the window. [history] contains the current pages, one after the other: there
+   is "none" if the position was not in the list. *)
+let reactive_page
+    ?vertical
+    ?page_size
+    ?position
+    ?full_height
+    ?(class_ = "")
+    ?(height = 150)
+    ?(sizes = [])
+    colours
+    () =
+  let module RList = ReactiveData.RList in
+  let data, handle = RList.create colours in
+  let update, change = React.E.create () in
+  let make_page colour =
+    let size =
+      match List.assoc_opt colour sizes with
+      | None -> Printf.sprintf "height: %dpx" height
+      | Some size ->
+          if vertical = Some true
+          then Printf.sprintf "height: %dpx" size
+          else Printf.sprintf "width: %dpx; height: %dpx" size height
+    in
+    F.div
+      ~a:
+        [ F.a_id colour
+        ; F.a_style (Printf.sprintf "%s; background: %s" size colour)
+        ]
+      []
+  in
+  let {Ot.Carousel.elt; pos; pos_post; swipe_pos; vis_elts} =
+    Ot.Carousel.Reactive.make
+      ~a:[F.a_id "carousel"; F.a_class [class_]]
+      ?vertical ?page_size ?position ?full_height ~update
+      (RList.map make_page data)
+  in
+  let list = RList.signal data in
+  let length = React.S.map List.length list in
+  let ribbon =
+    Ot.Carousel.Reactive.ribbon
+      ~a:[F.a_id "ribbon"]
+      ~change ~pos ~size:vis_elts ~cursor:swipe_pos
+      (RList.map
+         (fun colour -> [F.span ~a:[F.a_id ("title-" ^ colour)] [F.txt colour]])
+         data
+      )
+  in
+  let current =
+    React.S.l2
+      (fun colours pos ->
+        Option.value (List.nth_opt colours pos) ~default:"none"
+      )
+      list pos
+  in
+  let history =
+    React.S.fold
+      (fun history colour -> history ^ " " ^ colour)
+      (React.S.value current) (React.S.changes current)
+  in
+  let index colour =
+    let rec find i = function
+      | [] -> raise Not_found
+      | c :: l -> if c = colour then i else find (i + 1) l
+    in
+    find 0 (RList.value data)
+  in
+  (* For the tests, which need to choose when the list changes *)
+  let export name f =
+    Js.Unsafe.set Js.Unsafe.global (Js.string name) (Js.wrap_callback f)
+  in
+  let colour = Js.to_string in
+  export "insert" (fun c i -> RList.insert (colour c) i handle);
+  export "remove" (fun c -> RList.remove (index (colour c)) handle);
+  export "move" (fun c offset -> RList.move (index (colour c)) offset handle);
+  export "replace" (fun c c' ->
+      RList.update (colour c') (index (colour c)) handle
+  );
+  export "setList" (fun colours ->
+      RList.set handle (String.split_on_char ' ' (Js.to_string colours))
+  );
+  export "goto" (fun i -> change (`Goto i));
+  [ ribbon
+  ; (elt :> Html_types.div_content elt)
+  ; Ot.Carousel.Reactive.bullets
+      ~a:[F.a_id "bullets"]
+      ~change ~pos ~length ~size:vis_elts ()
+  ; Ot.Carousel.previous ~a:[F.a_id "prev"] ~change ~pos []
+  ; Ot.Carousel.Reactive.next
+      ~a:[F.a_id "next"]
+      ~change ~pos ~vis_elts ~length []
+  ; show_int "pos" pos
+  ; show_int "pos_post" pos_post
+  ; show_int "vis_elts" vis_elts
+  ; show "swipe_pos" (React.S.map (Printf.sprintf "%.2f") swipe_pos)
+  ; show "current" current
+  ; show "history" history
+  ]
+
+(* The elements themselves are in the list, without [RList.map] *)
+let reactive_elements_page () =
+  let module RList = ReactiveData.RList in
+  let elts = List.mapi page colours in
+  let data, handle = RList.create elts in
+  let {Ot.Carousel.elt; pos; _} =
+    Ot.Carousel.Reactive.make ~a:[F.a_id "carousel"] data
+  in
+  [ (elt :> Html_types.div_content elt)
+  ; button "reverse" (fun () -> RList.set handle (List.rev (RList.value data)))
+  ; button "remove-first" (fun () ->
+        RList.set handle (List.tl (RList.value data))
+    )
+  ; show_int "pos" pos
   ]
 
 let drawer_page ?transition_duration ?opened ?wrap_close position =
@@ -713,11 +829,30 @@ let show_page () =
     | "#variable-static" -> static_page ~position:2 sizes
     | "#variable-vertical" -> variable_page ~vertical:true [60; 100; 30; 120; 80]
     | "#variable-empty" -> variable_page []
+    | "#reactive" -> reactive_page colours ()
+    | "#reactive-half" -> reactive_page ~class_:"half" colours ()
+    | "#reactive-empty" -> reactive_page [] ()
+    | "#reactive-vertical" -> reactive_page ~vertical:true colours ()
+    | "#reactive-full-height" ->
+        reactive_page ~full_height:`No_header ~class_:"full" ~height:2000
+          colours ()
+    | "#reactive-variable" ->
+        reactive_page ~page_size:`Variable
+          ~sizes:
+            [ "tomato", 120
+            ; "gold", 260
+            ; "mediumseagreen", 90
+            ; "steelblue", 150
+            ; "purple", 70
+            ]
+          colours ()
+    | "#reactive-elements" -> reactive_elements_page ()
     | "#lazy" -> lazy_page "half"
     | "#synchronized" -> synchronized_page (fun () -> List.mapi page colours)
     | "#nested" -> nested_page ()
     | "#raising" -> raising_page ()
     | "#ribbon" -> ribbon_page ()
+    | "#ribbon-negative-position" -> ribbon_page ~position:(-1) ()
     | "#created-widgets" -> created_widgets_page ()
     | "#wheel" -> wheel_page 30 ()
     | "#wheel-short" -> wheel_page 3 ()
