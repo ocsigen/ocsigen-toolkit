@@ -60,3 +60,16 @@ test("debounced_input: the program changes both signals", async ({ page }) => {
   await expect(page.locator("#raw")).toHaveText("from the program");
   await expect(page.locator("#debounced")).toHaveText("from the program", { timeout: 500 });
 });
+
+test("the focus of a checkbox is visible", async ({ page }) => {
+  await open(page, "form");
+  const outline = () =>
+    page
+      .locator(".ot-checkbox-decoration")
+      .evaluate((e) => getComputedStyle(e).outlineStyle);
+  expect(await outline()).toBe("none");
+  await page.locator("#set").focus();
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".ot-checkbox-input")).toBeFocused();
+  expect(await outline()).toBe("solid");
+});

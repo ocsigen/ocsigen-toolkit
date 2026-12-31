@@ -132,6 +132,12 @@
     height: 0;
 }
 
+/* The input has the focus, but it is hidden */
+.ot-checkbox > .ot-checkbox-input:focus-visible + .ot-checkbox-label .ot-checkbox-decoration {
+    outline: 2px solid #4a90d9;
+    outline-offset: 2px;
+}
+
 /* --- Box style -------------------------------------------------- */
 
 .ot-checkbox-box-desktop .ot-checkbox-decoration {

@@ -165,6 +165,7 @@
   the user types. Out of these bounds, the value is an error. The default value
   of min is 0: give ~min to accept negative numbers.
 * Ot.Form.debounced_input: the setter also changes the debounced signal.
+* Ot.Form.checkbox: the focus is visible.
 
 ===== 5.0.0 (2026-11-26) =====
 * Module namespace modernization
