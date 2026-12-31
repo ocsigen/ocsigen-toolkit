@@ -37,6 +37,8 @@
 * Ot.Carousel, Ot.Tongue: an update event during a swipe ends the swipe. The
   events are handled just after the update step of React. If several ones arrive
   at the same time, only the last one counts.
+* Ot.Carousel.bind_arrow_keys: a key pressed with Alt, Ctrl or Meta is ignored.
+  It blocked the shortcuts of the browser, like Alt+Left (back in the history).
 * Ot.Drawer: the drawer follows the finger during a swipe. A short swipe closes
   it if it is fast. For a top or bottom drawer, the distance needed depends on
   its height, not on its width.

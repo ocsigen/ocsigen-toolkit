@@ -217,6 +217,21 @@ let carousel_page ?vertical () =
   :: button "disable" (fun () -> set_disabled true)
   :: state
 
+(* A carousel in an element that listens to the arrow keys *)
+let arrow_keys_page ?vertical () =
+  let elt, _, change, state = carousel ?vertical (List.mapi page colours) in
+  let changes, on_change = counter () in
+  let change c = on_change (); change c in
+  let box =
+    D.div
+      ~a:[F.a_id "box"; F.a_tabindex 0]
+      [elt; F.input ~a:[F.a_id "input"; F.a_value "text"] ()]
+  in
+  Lwt.async (fun () ->
+      Ot.Carousel.bind_arrow_keys ?vertical ~change (To_dom.of_div box)
+  );
+  box :: show_int "changes" changes :: state
+
 (* An event arrives before the carousel is in the page *)
 let early_page () =
   let elt, _, change, state = carousel (List.mapi page colours) in
@@ -581,6 +596,8 @@ let show_page () =
         autocomplete_multiple_page ~equal:(fun x y -> x.name = y.name) ()
     | "#carousel" -> carousel_page ()
     | "#vertical" -> carousel_page ~vertical:true ()
+    | "#arrow-keys" -> arrow_keys_page ()
+    | "#arrow-keys-vertical" -> arrow_keys_page ~vertical:true ()
     | "#early" -> early_page ()
     | "#synchronized" -> synchronized_page ()
     | "#nested" -> nested_page ()

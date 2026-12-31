@@ -997,8 +997,13 @@ let%client bind_arrow_keys ?use_capture ?(vertical = false) ~change elt =
                 Js.to_bool (x##hasAttribute (Js.string "contenteditable"))
               )
       in
+      let with_modifier =
+        Js.to_bool ev##.altKey
+        || Js.to_bool ev##.ctrlKey
+        || Js.to_bool ev##.metaKey
+      in
       let key = ev##.keyCode in
-      if on_text_input
+      if on_text_input || with_modifier
       then ()
       else if vertical
       then (
