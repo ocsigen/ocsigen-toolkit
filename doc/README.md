@@ -57,6 +57,9 @@ selects the demo (`demo/index.html#popup`), and without it the page lists them.
 `wodoc build` compiles the program (`dune build @doc-manual`) and publishes it in
 `demo/`, so each version of the documentation keeps its own demos.
 
+The home page ([`index.mld`](index.mld)) shows a small sample of them. If you change
+the height of one of these frames, change it there too.
+
 To try them, serve the directory over HTTP (they do not work from `file://`):
 
 ```
