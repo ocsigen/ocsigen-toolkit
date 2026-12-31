@@ -138,15 +138,45 @@ let%client popup
   if close_on_background_click
   then
     Eliom.Client.Page_status.while_active ~stop (fun () ->
-        (* Close the popup when user clicks on background *)
-        let* event = Lwt_js_events.click box_dom in
-        if event##.target = Js.some box_dom then close () else Lwt.return_unit
+        (* Close the popup when user clicks on background. Some browsers also
+           send this click if the button is pressed in the popup and released on
+           the background, for example to select text. *)
+        let on_background event = event##.target = Js.some box_dom in
+        let pressed_inside = ref false in
+        Lwt.join
+          [ Lwt_js_events.mousedowns ~use_capture:true box_dom (fun event _ ->
+                pressed_inside := not (on_background event);
+                Lwt.return_unit
+            )
+          ; Lwt_js_events.clicks box_dom (fun event _ ->
+                if on_background event && not !pressed_inside
+                then close ()
+                else Lwt.return_unit
+            )
+          ]
     );
+  (* Popups are added at the end of the body: the last one is above the others *)
+  let is_last () =
+    let popups =
+      Dom_html.document##getElementsByClassName (Js.string "ot-popup-background")
+    in
+    popups##item (popups##.length - 1) = Js.some box_dom
+  in
   if close_on_escape
   then
     Eliom.Client.Page_status.while_active ~stop (fun () ->
         Lwt_js_events.keydowns Dom_html.window @@ fun ev _ ->
-        if ev##.keyCode = 27 then close () else Lwt.return_unit
+        if
+          ev##.keyCode = 27
+          && (not (Js.to_bool ev##.defaultPrevented))
+          && is_last ()
+        then (
+          (* So that the popup below, which is now the last one, ignores this
+             event if it receives it later *)
+          Dom.preventDefault ev;
+          close ()
+        )
+        else Lwt.return_unit
     );
   popup := Some box;
   Manip.appendToBody box;
@@ -188,3 +218,59 @@ let%client confirm ?(a = []) question yes no =
       ; no, (fun () -> Lwt.return_false), ["ot-popup-no"]
       ]
     []
+
+let%client new_question_id =
+  let last = ref 0 in
+  fun () ->
+    incr last;
+    Printf.sprintf "ot-popup-question-%d" !last
+
+let%client prompt ?(a = []) ?(a_inp = []) ?(value = "") question ok cancel =
+  let a = (a :> Html_types.div_attrib attrib list) in
+  let a_inp = (a_inp :> Html_types.input_attrib attrib list) in
+  let question = (question :> Html_types.div_content elt list) in
+  let question_id = new_question_id () in
+  let input =
+    D.Raw.input
+      ~a:(a_value value :: a_aria "labelledby" [question_id] :: a_inp)
+      ()
+  in
+  let answer = ref None in
+  let t, w = Lwt.wait () in
+  let* _ =
+    popup
+      ~a:(a_class ["ot-popup-prompt"] :: a)
+      ~close_on_escape:true
+      ~onclose:(fun () -> Lwt.wakeup w !answer; Lwt.return_unit)
+      (fun do_close ->
+        let validate ev =
+          Dom.preventDefault ev;
+          answer := Some (Js.to_string (To_dom.of_input input)##.value);
+          Lwt.async do_close
+        in
+        (* A form, so that the browser handles the Enter key and the validation
+           attributes of the input *)
+        Lwt.return
+          (F.Raw.form
+             ~a:[a_class ["ot-popup-prompt-form"]; a_onsubmit validate]
+             [ hcf
+                 ~header:[div ~a:[a_id question_id] question]
+                 ~footer:
+                   [ F.Raw.button
+                       ~a:[a_button_type `Submit; a_class ["ot-popup-yes"]]
+                       ok
+                   ; F.Raw.button
+                       ~a:
+                         [ a_button_type `Button
+                         ; a_class ["ot-popup-no"]
+                         ; a_onclick (fun _ -> Lwt.async do_close)
+                         ]
+                       cancel
+                   ]
+                 [input]
+             ]
+          )
+      )
+  in
+  let input = To_dom.of_input input in
+  input##focus; input##select; t
