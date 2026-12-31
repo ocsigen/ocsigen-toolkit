@@ -87,7 +87,7 @@ Use `close_button` if you want to add a button to close the popup.
 
 If `close_on_background_click` (default: false) is true then clicking on the background of the popup closes it.
 
-If `close_on_escape` (default: true if `close_button` is supplied) then hitting the escape key will close the popup.
+If `close_on_escape` (default: true if `close_button` is supplied) then hitting the escape key will close the popup, unless another popup is open above it, or the default action of the event is prevented.
 
 ```ocaml
 val ask_question : 
@@ -114,6 +114,20 @@ val confirm :
   bool Lwt.t
 ```
 Shortcut using `ask_question` for prompting the user with a question and returning a boolean. `confirm ?a question yes no` `a` is a traditional optional attributes to add to the popup `question` is the content of the popup header `yes` is the content of the 'yes' button (returning true) `no` is the content of the 'no' button (returning false)
+
+```ocaml
+val prompt : 
+  ?a:[< Html_types.div_attrib ] Eliom.Content.Html.attrib list ->
+  ?a_inp:[< Html_types.input_attrib ] Eliom.Content.Html.attrib list ->
+  ?value:string ->
+  [< Html_types.header_content_fun ] Eliom.Content.Html.elt list ->
+  ([< Html_types.button_content_fun ] as 'a) Eliom.Content.Html.elt list ->
+  'a Eliom.Content.Html.elt list ->
+  string option Lwt.t
+```
+Ask the user for a line of text, like `window.prompt`. `prompt ?a ?a_inp ?value question ok cancel` returns `Some text` when the user clicks on the `ok` button or hits the enter key, and `None` with the `cancel` button or the escape key. `a` is a list of attributes to add to the popup `a_inp` is a list of attributes to add to the input. The browser checks its constraints before validating, for example `a_pattern "[a-z]+"`. An empty text is accepted unless you add `a_required ()`. `value` is the initial text (default: empty) `question` is the content of the popup header. It must not contain buttons or forms, because it is displayed in a form.
+
+If you call `prompt` when the enter key is pressed (event `keydown`), call `preventDefault` on this event. Otherwise the same key press also validates the prompt.
 
 ```ocaml
 val enable_page_scroll : unit -> unit

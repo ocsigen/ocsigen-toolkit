@@ -193,6 +193,11 @@ val move :
 If the element was following a finger, it does not follow it any more.
 
 ```ocaml
+val update : t -> (unit -> unit) -> unit
+```
+`update t f` calls `f`, which changes the resting position of the element, for example because the size of its content changed. The offset stays the same, contrary to [`move`](./#val-move): if the element follows a finger or is animated, it goes on, and ends at the new resting position. The functions `transform` and `range` are called again: `range` must not call `update`.
+
+```ocaml
 val gesture : 
   ?axis:axis ->
   ?mouse:bool ->
@@ -209,7 +214,7 @@ val gesture :
 ```
 `gesture ~onend handle t` makes the element `t` follow a finger that moves on `handle` along `axis` (``X` by default).
 
-The element does not take the swipe if `enabled` returns false. Otherwise, `range` returns its minimum and maximum offsets for this swipe (no limit by default). If the element cannot move in the direction of the finger, it does not take the swipe. These functions are called until the element starts to follow the finger: a change after that does not interrupt the swipe.
+The element does not take the swipe if `enabled` returns false. Otherwise, `range` returns its minimum and maximum offsets for this swipe (no limit by default). If the element cannot move in the direction of the finger, it does not take the swipe. These functions are called until the element starts to follow the finger: a change after that does not interrupt the swipe. To change the limits during a swipe, use [`update`](./#val-update).
 
 `onstart` is called when the element starts to follow the finger, `onmove` with its offset at most once per frame, and `onend ~velocity offset` when it is released, with its speed in pixels per second. `onend` decides where the element goes, by calling [`move`](./#val-move). If it does not, the element comes back to its resting position.
 

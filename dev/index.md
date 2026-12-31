@@ -68,6 +68,7 @@ let%shared popup_button () =
 - [`Ot.Drawer`](./ocsigen-toolkit.server/Ot-Drawer.md): a drawer menu that typically appears on an edge of the screen. It can appear/disappear via buttons or by swiping.
 - [`Ot.Form`](./ocsigen-toolkit.server/Ot-Form.md): reactive form elements (inputs, checkboxes, radio buttons, selects, date and time inputs, password fields) and helpers for validation and keyboard navigation
 - [`Ot.Icons`](./ocsigen-toolkit.server/Ot-Icons.md): icon elements styled by the toolkit CSS
+- [`Ot.Infinite_scroll`](./ocsigen-toolkit.server/Ot-Infinite_scroll.md): list that loads more elements when the user gets near its end
 - [`Ot.Page_transition`](./ocsigen-toolkit.client/Ot-Page_transition.md) (client only): animated transitions between pages, using screenshots
 - [`Ot.Picture_uploader`](./ocsigen-toolkit.server/Ot-Picture_uploader.md): user interface for uploading pictures
 - [`Ot.Popup`](./ocsigen-toolkit.server/Ot-Popup.md): popup windows that can be controlled in various ways

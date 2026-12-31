@@ -75,6 +75,7 @@ let%shared popup_button () =
 - [`Ot.Drawer`](./ocsigen-toolkit.server/Ot-Drawer.md): a drawer menu that typically appears on an edge of the screen. It can appear/disappear via buttons or by swiping.
 - [`Ot.Form`](./ocsigen-toolkit.server/Ot-Form.md): reactive form elements (inputs, checkboxes, radio buttons, selects, date and time inputs, password fields) and helpers for validation and keyboard navigation
 - [`Ot.Icons`](./ocsigen-toolkit.server/Ot-Icons.md): icon elements styled by the toolkit CSS
+- [`Ot.Infinite_scroll`](./ocsigen-toolkit.server/Ot-Infinite_scroll.md): list that loads more elements when the user gets near its end
 - [`Ot.Page_transition`](./ocsigen-toolkit.client/Ot-Page_transition.md) (client only): animated transitions between pages, using screenshots
 - [`Ot.Picture_uploader`](./ocsigen-toolkit.server/Ot-Picture_uploader.md): user interface for uploading pictures
 - [`Ot.Popup`](./ocsigen-toolkit.server/Ot-Popup.md): popup windows that can be controlled in various ways
@@ -447,6 +448,105 @@ val make_date_picker :
 
 ---
 
+# Module `Carousel.Reactive`
+
+Carousel whose pages can change while it is used: the user closes one of them, new ones arrive... The functions are the same as above, with a reactive list instead of a list. [`previous`](./Ot-Carousel.md#val-previous) is the same for both.
+
+For example, with a function `make_page` that creates a page from its data:
+
+```ocaml
+  let module RList = Eliom.Shared.ReactiveData.RList in
+  let data, handle = RList.create ["First"; "Second"; "Third"] in
+  let update, change = ... in
+  let {Ot.Carousel.elt; pos; vis_elts; _} =
+    Ot.Carousel.Reactive.make ~update (RList.map [%shared make_page] data)
+  in
+  let length =
+    Eliom.Shared.React.S.map [%shared List.length] (RList.signal data)
+  in
+  let bullets =
+    Ot.Carousel.Reactive.bullets ~change ~pos ~length ~size:vis_elts ()
+  in
+```
+Then, in the client program, `ReactiveData.RList.remove 1 ~%handle` removes the second page, and `ReactiveData.RList.snoc "Fourth" ~%handle` adds one at the end.
+
+The current page stays the same, even during a swipe or an animation: `pos` changes if a page is added or removed before it. It does not move on the screen, and the other pages slide to their new place. If it is removed, the next page takes its place, or the previous one if it was the last.
+
+It is different at the end of the list, if several pages are visible. There is never an empty space after the last page: if one of the last ones is removed, the previous ones come back on the screen. With pages of variable size, the current page can also slide to its place when a page is added after the last one.
+
+`pos` and `vis_elts` change at the same time as the list, in the same step of React: a signal that depends on both never sees the position of a page that does not exist (if the list is not empty). An event ``Goto` goes to the page that had this position when it was sent, even if the list changes just after.
+
+Change the list with `RList.insert`, `RList.remove`, `RList.update` and `RList.move`. The other ways can create new pages for elements that were already in the list: `RList.set`, if the list is the result of `RList.map`, and `RList.from_signal`, if an element moves or is not physically the same as before.
+
+Some limits come from React:
+
+- Do not change the list in a function that React calls when `pos` changes, for example with `React.S.map`. Do it after the step, for example after `Lwt.pause ()`.
+- The function given to `RList.map` must not use a reactive class or a reactive node that depends on the signals of the carousel: they have no value yet when the element is created. To change the style of the visible pages, use their class `"ot-active"` in the style sheet.
+- Do not create these widgets during the step in which the list changes, for example in a reactive node that depends on the length of the list.
+```ocaml
+val make : 
+  ?a:[< Html_types.div_attrib ] Eliom.Content.Html.attrib list ->
+  ?vertical:bool ->
+  ?position:int ->
+  ?transition_duration:float ->
+  ?inertia:float ->
+  ?swipeable:bool ->
+  ?allow_overswipe:bool ->
+  ?update:[ `Goto of int | `Next | `Prev ] React.event Eliom.Client_value.t ->
+  ?disabled:bool Eliom.Shared.React.S.t ->
+  ?full_height:
+    [ `No | `No_header | `Header of (unit -> int) Eliom.Client_value.t ] ->
+  ?page_size:[ `Equal | `Variable ] ->
+  [< Html_types.div_content ] Eliom.Content.Html.elt
+    Eliom.Shared.ReactiveData.RList.t ->
+  [> `Div ] t
+```
+Same as [`make`](./#val-make). There is no `?make_transform` nor `?make_page_attribute`, because the number of a page can change. With `~page_size:`Variable`, a page has the size of its content.
+
+```ocaml
+val ribbon : 
+  ?a:[< Html_types.ul_attrib ] Eliom.Content.Html.attrib list ->
+  change:([ `Goto of int | `Next | `Prev ] -> unit) Eliom.Client_value.t ->
+  pos:int Eliom.Shared.React.S.t ->
+  ?size:int Eliom.Shared.React.S.t ->
+  ?initial_gap:int ->
+  ?transition_duration:float ->
+  ?cursor:float React.S.t Eliom.Client_value.t ->
+  [< Html_types.li_content_fun ] Eliom.Content.Html.elt list
+    Eliom.Shared.ReactiveData.RList.t ->
+  [> `Div ] Eliom.Content.Html.elt
+```
+Same as [`ribbon`](./#val-ribbon). The list of titles must change at the same time as the list of pages: use `RList.map` on the same list for both.
+
+```ocaml
+val bullets : 
+  ?a:[< Html_types.ul_attrib ] Eliom.Content.Html.attrib list ->
+  change:([ `Goto of int | `Next | `Prev ] -> unit) Eliom.Client_value.t ->
+  pos:int Eliom.Shared.React.S.t ->
+  length:int Eliom.Shared.React.S.t ->
+  ?size:int Eliom.Shared.React.S.t ->
+  unit ->
+  [> `Ul ] Eliom.Content.Html.elt
+```
+Same as [`bullets`](./#val-bullets), without `?attributes` nor `?content`.
+
+```ocaml
+val next : 
+  ?a:[< Html_types.button_attrib ] Eliom.Content.Html.attrib list ->
+  change:([> `Next | `Goto of int ] -> unit) Eliom.Client_value.t ->
+  ?offset:int Eliom.Shared.React.S.t ->
+  ?loop:bool ->
+  pos:int Eliom.Shared.React.S.t ->
+  vis_elts:int Eliom.Shared.React.S.t ->
+  length:int Eliom.Shared.React.S.t ->
+  Html_types.button_content Eliom.Content.Html.elt list ->
+  [> `Button ] Eliom.Content.Html.elt
+```
+Same as [`next`](./#val-next).
+
+
+---
+
 # Module `Ot.Carousel`
 
 ### Carousel
@@ -630,6 +730,7 @@ val make :
   ?disabled:bool Eliom.Shared.React.S.t ->
   ?full_height:
     [ `No | `No_header | `Header of (unit -> int) Eliom.Client_value.t ] ->
+  ?page_size:[ `Equal | `Variable ] ->
   ?make_transform:
     (vertical:bool -> ?delta:int -> int -> string) Eliom.Shared.Value.t ->
   ?make_page_attribute:
@@ -644,7 +745,9 @@ Creates a carousel from the elements of a list. `?position` is the initial posit
 
 Use optional parameter `?full_height` if you don't want scroll bars in carousel pages. Carousel will expand as necessary in the page, and swiping to another page will automatically update the scroll position of the whole page. Use this for example if you want a page with several tabs. ``No_header` means that the top of the screen will be used for the default position. Use ``Header f` if you want to add some extra space for a header (for example a tabbar). `f` is the function which returns the height of this header.
 
-Optional parameter `?make_transform` makes it possible to customize the transformation applied to the carousel when it moves. The default is a translation, but you may want for example a rotation for a circular carousel. Function `make_transform` takes `~vertical` (whether the carousel is vertical or horizontal), the current move (`?delta`, in pixels) if the carousel is currently being dragged using fingers on touch screens, and the current position (before starting moving the carousel if it is currently being dragged). It must return the CSS value of the `transform` property for the page container (which has class `"car2"`).
+By default (`~page_size:`Equal`), all the pages have the size of the page container (which has class `ot-car2`): the width of the carousel, unless you change it in CSS. With `~page_size:`Variable`, each page has the size of its content, or the one that you give in CSS with property `flex-basis` of the page (class `ot-carpage`, see `?make_page_attribute`). It can be a percentage of the page container, and cannot be more than 100%. When the carousel is at a position, the page is at the beginning of the page container, except for the last pages: the last one is at the end, without empty space after it. So the last position can be less than the number of pages minus 1: `pos` never goes beyond, even if you ask for a page after it. A page that is not displayed (`display: none`) takes no place, but it still has a position. If the size of a page or of the carousel changes, the current page stays at its place. Give the pages a size that does not depend on what is not loaded yet, such as images: otherwise they are all visible at the beginning, and the only position is 0 until they are loaded. It must not depend on class `ot-active` either: the number of visible pages depends on the sizes, so they could change endlessly. If the page is generated by the server with one of the last positions, the empty space after the last page is visible until the client program starts. `Invalid_argument` is raised if you also give `?make_transform`.
+
+Optional parameter `?make_transform` makes it possible to customize the transformation applied to the carousel when it moves. The default is a translation, but you may want for example a rotation for a circular carousel. Function `make_transform` takes `~vertical` (whether the carousel is vertical or horizontal), the current move (`?delta`, in pixels) if the carousel is currently being dragged using fingers on touch screens, and the current position (before starting moving the carousel if it is currently being dragged). It must return the CSS value of the `transform` property for the page container (which has class `ot-car2`).
 
 Optional parameter `?make_page_attribute` allows to add html attributes to each page of the carousel. It takes the page number as parameter.
 
@@ -653,8 +756,8 @@ Function `make` returns a value of type `t` that contains:
 - the HTML element `elt`,
 - the current position `pos` (as a react signal),
 - the current position `pos_post` which is updated after the tab change is completed (not if another change or a swipe replaces it before)
-- the number of fully visible elements `vis_elts`. It is more than 1 if element width (`div.car2`) is set, in CSS, to a value smaller than carousel width (for example 50% or 33\.33%). The width of all elements is supposed to be equal.
-- the current swipe position. Value \-1.0 corresponds to previous page, and \+1.0 to next page.
+- the number of fully visible elements `vis_elts`, at least 1\. It is more than 1 if element width (`div.ot-car2`) is set, in CSS, to a value smaller than carousel width (for example 50% or 33\.33%). With pages of variable size, it depends on the position: do not use it as `~offset` of [`previous`](./#val-previous), which could skip pages without displaying them.
+- the current swipe position. Value \-1.0 corresponds to previous page, and \+1.0 to next page, whatever their size.
 ```ocaml
 val make_lazy : 
   ?a:[< Html_types.div_attrib ] Eliom.Content.Html.attrib list ->
@@ -668,6 +771,7 @@ val make_lazy :
   ?disabled:bool Eliom.Shared.React.S.t ->
   ?full_height:
     [ `No | `No_header | `Header of (unit -> int) Eliom.Client_value.t ] ->
+  ?page_size:[ `Equal | `Variable ] ->
   ?make_transform:
     (vertical:bool -> ?delta:int -> int -> string) Eliom.Shared.Value.t ->
   ?make_page_attribute:
@@ -682,7 +786,7 @@ val make_lazy :
     list ->
   [> `Div ] t Lwt.t
 ```
-same as `make` except for the last argument. Instead of supplying the contents for each page directly, supply a for each page a shared content generator function. Contents will be generated and filled lazily, i.e. when switching to a page for the first time. The initial page (defined by `position` is directly generated on the server side (if `make_lazy` is invoked on the server). Parameter `?spinner` make it possible to customize the element that is displayed while page is loading.
+same as `make` except for the last argument. Instead of supplying the contents for each page directly, supply a for each page a shared content generator function. Contents will be generated and filled lazily, i.e. when a page is fully visible for the first time. The initial page (defined by `position` is directly generated on the server side (if `make_lazy` is invoked on the server). Parameter `?spinner` make it possible to customize the element that is displayed while page is loading. With `~page_size:`Variable`, the pages just before and just after the visible ones are loaded too, because they can be partly visible. Give the pages a size in CSS: if they only have the size of the spinner, many of them are visible, so they are loaded.
 
 ```ocaml
 val wheel : 
@@ -774,6 +878,11 @@ val next :
 Button to go to the next page (or more pages if `offset` is present). It has class `ot-blurred` on the last page, unless `loop` is true (`false` by default). See [`previous`](./#val-previous) for `loop`.
 
 ```ocaml
+module Reactive : sig ... end
+```
+Carousel whose pages can change while it is used: the user closes one of them, new ones arrive... The functions are the same as above, with a reactive list instead of a list. [`previous`](./#val-previous) is the same for both.
+
+```ocaml
 val bind_arrow_keys : 
   ?use_capture:bool ->
   ?vertical:bool ->
@@ -781,7 +890,7 @@ val bind_arrow_keys :
   Js_of_ocaml.Dom_html.eventTarget Js_of_ocaml.Js.t ->
   unit Lwt.t
 ```
-Make the arrow keys pressed in the element call `change`: left (``Prev`) and right (``Next`), or up and down if `vertical` is `true` (default: `false`). The default action and the propagation of the event are then stopped. Nothing happens if the target of the event is an `<input>`, a `<textarea>` or has attribute `contenteditable`, or if Alt, Ctrl or Meta is pressed: Alt+Left still goes back in the history of the browser.
+Make the arrow keys pressed in the element call `change`: left (``Prev`) and right (``Next`), or up and down if `vertical` is `true` (default: `false`). The default action and the propagation of the event are then stopped. Nothing happens if the target of the event is an `<input>`, a `<textarea>`, a `<select>` or has attribute `contenteditable`, or if the default action is already prevented: a widget in the element, such as [`Ot.Calendar`](./Ot-Calendar.md), can use the arrow keys. This last case needs `use_capture` to be `false` (default). Nothing happens either if Alt, Ctrl or Meta is pressed: Alt+Left still goes back in the history of the browser.
 
 Returns a thread that never stops until you call `Lwt.cancel` on it.
 
@@ -915,6 +1024,91 @@ If `swipe` is true (default), the user can swipe to close the drawer. A short sw
 If present, function `onclose` is called just after the drawer is closed (not if it is opened again before), and function `onopen` just before it starts opening.
 
 `wrap_close` and `wrap_open` can be used to customize calls to `close` and `open_` functions when the drawer closing or opening is triggered. For example, drawer closing can be disabled using `wrap_close`.
+
+
+---
+
+# Module `Ot.Dynamic_children`
+
+### Changes of the list
+
+```ocaml
+type contents = {
+  initial : Js_of_ocaml.Dom.node Js_of_ocaml.Js.t list list option; (* The initial contents, or None if the widget was created with them. It is not the case if the server created the widget with other ones, because the list is not the same on both sides. *)
+  changes : Js_of_ocaml.Dom.node Js_of_ocaml.Js.t list ReactiveData.RList.msg
+            React.E.t;
+}
+```
+A reactive list of contents. Each content is a list of nodes.
+
+```ocaml
+val contents : 
+  'a Eliom.Content.Html.elt list Eliom.Shared.ReactiveData.RList.t ->
+  contents Eliom.Client_value.t
+```
+```ocaml
+val single_contents : 
+  'a Eliom.Content.Html.elt Eliom.Shared.ReactiveData.RList.t ->
+  contents Eliom.Client_value.t
+```
+Each content has only one element.
+
+```ocaml
+val changes : 
+  node_of:('a -> Js_of_ocaml.Dom_html.element Js_of_ocaml.Js.t) ->
+  make:(Js_of_ocaml.Dom.node Js_of_ocaml.Js.t list -> 'a) ->
+  'a list ->
+  contents ->
+  'a list React.E.t
+```
+`changes ~node_of ~make children contents` occurs when the list of contents changes, with the new list of children. `children` is the initial one, `node_of` gives the element of the page of a child, and `make` creates the child of a new content. If a content is already in a child, it stays there.
+
+```ocaml
+val replace : 
+  Js_of_ocaml.Dom_html.element Js_of_ocaml.Js.t ->
+  previous:Js_of_ocaml.Dom_html.element Js_of_ocaml.Js.t list ->
+  Js_of_ocaml.Dom_html.element Js_of_ocaml.Js.t list ->
+  unit
+```
+`replace container ~previous children` replaces the children `previous` of `container`. Moving an element resets a part of its state, such as its scroll position: the ones that keep their place are not touched.
+
+```ocaml
+val fill : 
+  class_:string ->
+  Js_of_ocaml.Dom.node Js_of_ocaml.Js.t list ->
+  Js_of_ocaml.Dom_html.element Js_of_ocaml.Js.t ->
+  Js_of_ocaml.Dom_html.element Js_of_ocaml.Js.t
+```
+Gives a class and a content to a new element.
+
+### Places in a list
+
+```ocaml
+val index_of : 'a -> 'a list -> int option
+```
+The comparison is physical, as in `List.memq`.
+
+```ocaml
+val nth : 'a list -> int -> 'a option
+```
+`None` if there is no element at this index, also if it is negative.
+
+```ocaml
+val follow : previous:'a list -> 'a list -> int -> int
+```
+`follow ~previous l i` is the index in `l` of the element that has index `i` in `previous`. If it is not in `l`, this is the index of the one that replaces it: just after the element that was before it. If no element of `previous` is in `l`, this is `i`. There is not always an element of `l` at this index: it can be too large.
+
+### Animation
+
+```ocaml
+val sliding : 
+  axis:Swipe.axis ->
+  duration:float ->
+  Js_of_ocaml.Dom_html.element Js_of_ocaml.Js.t ->
+  float ->
+  unit
+```
+`sliding ~axis ~duration elt` is a function to call when the place of `elt` in the page changed, with the distance in pixels: `elt` goes there from where it was, with an animation. It can be called again before the end.
 
 
 ---
@@ -1520,7 +1714,7 @@ Predefined icon for a user / profile glyph (CSS class `ot-icon-user`).
 ```ocaml
 val plus : ?a:Html_types.i_attrib attrib list -> unit -> [> Html_types.i ] elt
 ```
-Predefined "plus" / add icon (CSS class `ot-plus`).
+Predefined "plus" / add icon (CSS class `ot-icon-plus`).
 
 ```ocaml
 val spinner : 
@@ -1597,7 +1791,7 @@ Predefined icon for a user / profile glyph (CSS class `ot-icon-user`).
 ```ocaml
 val plus : ?a:Html_types.i_attrib attrib list -> unit -> [> Html_types.i ] elt
 ```
-Predefined "plus" / add icon (CSS class `ot-plus`).
+Predefined "plus" / add icon (CSS class `ot-icon-plus`).
 
 ```ocaml
 val spinner : 
@@ -4597,7 +4791,7 @@ Predefined icon for a user / profile glyph (CSS class `ot-icon-user`).
 ```ocaml
 val plus : ?a:Html_types.i_attrib attrib list -> unit -> [> Html_types.i ] elt
 ```
-Predefined "plus" / add icon (CSS class `ot-plus`).
+Predefined "plus" / add icon (CSS class `ot-icon-plus`).
 
 ```ocaml
 val spinner : 
@@ -4674,7 +4868,7 @@ Predefined icon for a user / profile glyph (CSS class `ot-icon-user`).
 ```ocaml
 val plus : ?a:Html_types.i_attrib attrib list -> unit -> [> Html_types.i ] elt
 ```
-Predefined "plus" / add icon (CSS class `ot-plus`).
+Predefined "plus" / add icon (CSS class `ot-icon-plus`).
 
 ```ocaml
 val spinner : 
@@ -4753,6 +4947,121 @@ module D :
      and type 'a attrib = 'a Eliom.Content.Html.D.attrib
 ```
 Icons built with [`Eliom.Content.Html.D`](../../../eliom/dev/eliom.server/Eliom-Content-Html-D.md) (HTML with DOM identity, suitable for being referenced from client-side code).
+
+
+---
+
+# Module `Ot.Infinite_scroll`
+
+### Infinite scroll
+
+A list that loads more elements when the user gets near its end.
+
+#### Example
+
+`get_items position` returns the elements that follow the first `position` ones. It can be called from both sides (for example an RPC). The first elements come with the page. The next ones are loaded by the client:
+
+```ocaml
+  let%shared display_item item = Eliom.Content.Html.F.(p [txt item])
+
+  let%shared item_list () =
+    let%lwt items = get_items 0 in
+    let load =
+      [%client
+        let position = ref ~%(List.length items) in
+        fun () ->
+          let%lwt items = get_items !position in
+          position := !position + List.length items;
+          Lwt.return (List.map display_item items)]
+    in
+    Lwt.return
+      (Ot.Infinite_scroll.make (List.map display_item items) load)
+```
+
+#### Loading
+
+The `load` function is called when the end of the list is visible, or less than `distance` pixels below the visible part of the page (200 by default). It is called again as long as this is the case, for example if the first elements do not fill the page. There is never more than one call at a time. Nothing is loaded while the list is not displayed (`display: none`), or in a page of a horizontal [`Ot.Carousel`](./Ot-Carousel.md) that is not visible.
+
+The list can also be inside an element that scrolls. In that case, browsers without the `scrollMargin` option of `IntersectionObserver` (before Chrome 120, Firefox 141 and Safari 26\) ignore `distance`: they load the next elements only when the end of the list is visible.
+
+During a call, the result of `spinner` is displayed after the list. By default, it is the spinner of [`Ot.Spinner`](./Ot-Spinner.md).
+
+If `load` fails, the error is written in the console and the result of `fail exn ~retry` is displayed after the list. Nothing more is loaded until `retry` is called. The default is a button with class `ot-infinite-scroll-retry` and the English label "Retry". Use `fail` to translate it.
+
+`load`, `spinner` and `fail` are client values: write `[%client ...]` in server or shared code, and give the function itself in client code.
+
+To start again from the beginning, for example when a filter changes, replace the element returned by [`make`](./#val-make) by the result of a new call. With [`bind`](./#val-bind) and [`bind_raw`](./#val-bind_raw), replace the parent of `container`.
+
+If the user leaves the page and comes back, the list contains only the first elements again, unless you keep the page with `Eliom.Client.push_history_dom`.
+
+#### Style
+
+Use the CSS file `ot_infinite_scroll.css`, with `ot_spinner.css` and `ot_icons.css` for the default spinner. An element with class `ot-infinite-scroll-bottom` is inserted just after the list, to display the spinner and the error. It is removed once everything is loaded.
+
+```ocaml
+val make : 
+  ?a:[< Html_types.div_attrib ] Eliom.Content.Html.attrib list ->
+  ?distance:int ->
+  ?spinner:
+    (unit ->
+      Html_types.div_content Eliom.Content.Html.elt list)
+      Eliom.Client_value.t ->
+  ?fail:
+    (exn ->
+      retry:(unit -> unit) ->
+      Html_types.div_content Eliom.Content.Html.elt list)
+      Eliom.Client_value.t ->
+  [< Html_types.div_content ] Eliom.Content.Html.elt list ->
+  (unit ->
+    Html_types.div_content Eliom.Content.Html.elt list Lwt.t)
+    Eliom.Client_value.t ->
+  [> `Div ] Eliom.Content.Html.elt
+```
+`make contents load` displays `contents`, followed by the elements returned by the successive calls to `load`, until it returns an empty list. `contents` can be empty: the first elements are then loaded by the client.
+
+An empty list ends the list for good: `load` must not return one while elements remain. If you already know that a call returns the last elements, remember it, and return an empty list the next time without a request.
+
+The elements are in a `div` with class `ot-infinite-scroll-contents`, inside the returned element, which has class `ot-infinite-scroll` and the attributes `a`.
+
+```ocaml
+val bind : 
+  ?distance:int ->
+  ?spinner:
+    (unit ->
+      Html_types.div_content Eliom.Content.Html.elt list)
+      Eliom.Client_value.t ->
+  ?fail:
+    (exn ->
+      retry:(unit -> unit) ->
+      Html_types.div_content Eliom.Content.Html.elt list)
+      Eliom.Client_value.t ->
+  container:[ `Div ] Eliom.Content.Html.elt ->
+  (unit ->
+    Html_types.div_content Eliom.Content.Html.elt list Lwt.t)
+    Eliom.Client_value.t ->
+  unit
+```
+`bind ~container load` is like [`make`](./#val-make), for an existing list: the elements returned by `load` are added at the end of `container`, which must be a D-node. Call it only once for a given `container`.
+
+The element that displays the spinner is inserted in the parent of `container`, just after it. It must be displayed below the list: the parent must not be a flex row or a grid, for example. The parent must not have reactive children either, and must be inside the element that scrolls, or be this element. If necessary, put `container` alone in a `div`.
+
+```ocaml
+val bind_raw : 
+  ?distance:int ->
+  ?spinner:
+    (unit ->
+      Html_types.div_content Eliom.Content.Html.elt list)
+      Eliom.Client_value.t ->
+  ?fail:
+    (exn ->
+      retry:(unit -> unit) ->
+      Html_types.div_content Eliom.Content.Html.elt list)
+      Eliom.Client_value.t ->
+  container:[< Html_types.flow5 ] Eliom.Content.Html.elt ->
+  (unit -> bool Lwt.t) Eliom.Client_value.t ->
+  unit
+```
+`bind_raw ~container load` is like [`bind`](./#val-bind), but `load` adds the new elements itself, and returns `false` if there is nothing more to load. Use it if `container` is not a `div` (for example a `ul`), or if its contents are reactive: `load` then updates the reactive list.
 
 
 ---
@@ -5304,7 +5613,7 @@ Use `close_button` if you want to add a button to close the popup.
 
 If `close_on_background_click` (default: false) is true then clicking on the background of the popup closes it.
 
-If `close_on_escape` (default: true if `close_button` is supplied) then hitting the escape key will close the popup.
+If `close_on_escape` (default: true if `close_button` is supplied) then hitting the escape key will close the popup, unless another popup is open above it, or the default action of the event is prevented.
 
 ```ocaml
 val ask_question : 
@@ -5331,6 +5640,20 @@ val confirm :
   bool Lwt.t
 ```
 Shortcut using `ask_question` for prompting the user with a question and returning a boolean. `confirm ?a question yes no` `a` is a traditional optional attributes to add to the popup `question` is the content of the popup header `yes` is the content of the 'yes' button (returning true) `no` is the content of the 'no' button (returning false)
+
+```ocaml
+val prompt : 
+  ?a:[< Html_types.div_attrib ] Eliom.Content.Html.attrib list ->
+  ?a_inp:[< Html_types.input_attrib ] Eliom.Content.Html.attrib list ->
+  ?value:string ->
+  [< Html_types.header_content_fun ] Eliom.Content.Html.elt list ->
+  ([< Html_types.button_content_fun ] as 'a) Eliom.Content.Html.elt list ->
+  'a Eliom.Content.Html.elt list ->
+  string option Lwt.t
+```
+Ask the user for a line of text, like `window.prompt`. `prompt ?a ?a_inp ?value question ok cancel` returns `Some text` when the user clicks on the `ok` button or hits the enter key, and `None` with the `cancel` button or the escape key. `a` is a list of attributes to add to the popup `a_inp` is a list of attributes to add to the input. The browser checks its constraints before validating, for example `a_pattern "[a-z]+"`. An empty text is accepted unless you add `a_required ()`. `value` is the initial text (default: empty) `question` is the content of the popup header. It must not contain buttons or forms, because it is displayed in a form.
+
+If you call `prompt` when the enter key is pressed (event `keydown`), call `preventDefault` on this event. Otherwise the same key press also validates the prompt.
 
 ```ocaml
 val enable_page_scroll : unit -> unit
@@ -5406,7 +5729,7 @@ val make :
   (unit -> bool Lwt.t) Eliom.Client_value.t ->
   [> `Div ] Eliom.Content.Html.elt
 ```
-Creates a pull-to-refresh container from an html element. `?a` is the attribute array of the returned element `?app_only` specifies whether to activate the behavior only in the mobile app or also do it in a browser. Useful if you want refreshable contents in your page that should also work inside a mobile browser. (default true) `?scale` is the scaling factor of the drag motion. Higher values means the page will follow the motion of the finger more closely. (default 5\) `?dragThreshold` is a threshold. The container will be refreshed if the motion distance goes above the specified threshold (default 80px). `?refresh_timeout` is the maximum amount of seconds to wait for the reload to happen. If there is a connection error or some other error, this duration is how long to wait for a response. (default 20s) `?header` is a function defining what to display in the space revealed when pulling the page down, depending on the state of the gesture. IMPORTANT NOTE: Because of the way this module is implemented, that space needs a fixed height. If you want to give a custom display function, you also need to re-style the class \`ot-pull-refresh-head-container\` to override its height and top-margin. (default displays a spinner until success or failure) `content` is the html element from which the container is created. Finally, user needs to provide an `afterPull` function to refresh the container. It returns whether the refresh succeeded. An exception is a failure too.
+Creates a pull-to-refresh container from an html element. `?a` is the attribute array of the returned element `?app_only` specifies whether to activate the behavior only in the mobile app or also do it in a browser. Useful if you want refreshable contents in your page that should also work inside a mobile browser. (default true) `?scale` is the scaling factor of the drag motion. Higher values means the page will follow the motion of the finger more closely. (default 5\) `?dragThreshold` is a threshold. The container will be refreshed if the motion distance goes above the specified threshold (default 80px). `?refresh_timeout` is the maximum amount of seconds to wait for the reload to happen. If there is a connection error or some other error, this duration is how long to wait for a response. Then the refresh is cancelled, with `Lwt.cancel`. If it cannot be cancelled, it goes on, and another one can start in the meantime. (default 20s) `?header` is a function defining what to display in the space revealed when pulling the page down, depending on the state of the gesture. IMPORTANT NOTE: Because of the way this module is implemented, that space needs a fixed height. If you want to give a custom display function, you also need to re-style the class \`ot-pull-refresh-head-container\` to override its height and top-margin. (default displays a spinner until success or failure) `content` is the html element from which the container is created. Finally, user needs to provide an `afterPull` function to refresh the container. It returns whether the refresh succeeded. An exception is a failure too.
 
 
 ---
@@ -6064,6 +6387,11 @@ val move :
 If the element was following a finger, it does not follow it any more.
 
 ```ocaml
+val update : t -> (unit -> unit) -> unit
+```
+`update t f` calls `f`, which changes the resting position of the element, for example because the size of its content changed. The offset stays the same, contrary to [`move`](./#val-move): if the element follows a finger or is animated, it goes on, and ends at the new resting position. The functions `transform` and `range` are called again: `range` must not call `update`.
+
+```ocaml
 val gesture : 
   ?axis:axis ->
   ?mouse:bool ->
@@ -6080,7 +6408,7 @@ val gesture :
 ```
 `gesture ~onend handle t` makes the element `t` follow a finger that moves on `handle` along `axis` (``X` by default).
 
-The element does not take the swipe if `enabled` returns false. Otherwise, `range` returns its minimum and maximum offsets for this swipe (no limit by default). If the element cannot move in the direction of the finger, it does not take the swipe. These functions are called until the element starts to follow the finger: a change after that does not interrupt the swipe.
+The element does not take the swipe if `enabled` returns false. Otherwise, `range` returns its minimum and maximum offsets for this swipe (no limit by default). If the element cannot move in the direction of the finger, it does not take the swipe. These functions are called until the element starts to follow the finger: a change after that does not interrupt the swipe. To change the limits during a swipe, use [`update`](./#val-update).
 
 `onstart` is called when the element starts to follow the finger, `onmove` with its offset at most once per frame, and `onend ~velocity offset` when it is released, with its speed in pixels per second. `onend` decides where the element goes, by calling [`move`](./#val-move). If it does not, the element comes back to its resting position.
 
@@ -6132,24 +6460,32 @@ val make :
   ?update:(int * int) React.E.t Eliom.Client_value.t ->
   ?round_5:bool ->
   ?h24:bool ->
+  ?vibrate:bool ->
+  ?labels:(string * string) ->
   unit ->
   [> `Div ] Eliom.Content.Html.elt
   * (int * int) Eliom.Shared.React.S.t
   * (unit -> unit) Eliom.Client_value.t
 ```
-`make ?action ?round_5 ?h24 ()` produces a clock-style time picker for hours and minutes. The user is first asked to pick hours, then minutes with a separate clock.
+`make ?action ?round_5 ?h24 ()` produces a clock-style time picker for hours and minutes. The user is first asked to pick hours, then minutes with a separate clock. The clock follows the finger or the mouse, and the value is chosen when it is released.
 
-If `action` is provided, it is called when a new time is available.
+If `action` is provided, it is called each time the user has chosen the minutes.
 
 `init` (if provided) is the default displayed time.
 
 `update` is a React event that can be used to trigger updates from outside.
 
-If `round_5` is true (default: false), the output for the minutes is rounded to multiples of 5\.
+If `round_5` is true (default: false), the minutes are always multiples of 5: a click on the clock chooses the nearest one, and `init` and the values of `update` are rounded to the nearest one of the same day (10:58 becomes 11:00, but 23:58 becomes 23:55). Otherwise the user can choose any minute.
 
 If `h24` is true (default: true), a 24-hour hour picker is used.
 
+If `vibrate` is true (default: true), the device vibrates a little when a finger touches the clock, then each time the value changes under it, if the browser can do it (Chrome on Android can, Safari and Firefox cannot).
+
+With the keyboard, the arrows change the value and Enter goes from the hours to the minutes, then calls `action`. `labels` are the names of the hours and of the minutes for screen readers and tooltips (default: `("Hours", "Minutes")`).
+
 The first part of the output is the clock. The second part of the output is a reactive signal `(h, m)` where `h` are the hours and `m` the minutes that the user picked. The third part of the output is a function that can be called to go back to hours selection.
+
+To change the colors, set these CSS variables on the clock or on one of its parents: `--ot-tp-accent` (hand and selected digits), `--ot-tp-on-accent` (selected number of the clock), `--ot-tp-accent-light` (background of the selected digits), `--ot-tp-surface` (clock, other digits) and `--ot-tp-text`.
 
 ```ocaml
 val make_hours_minutes_seq : 
@@ -6404,10 +6740,16 @@ module Color_picker : sig ... end
 module Drawer : sig ... end
 ```
 ```ocaml
+module Dynamic_children : sig ... end
+```
+```ocaml
 module Form : sig ... end
 ```
 ```ocaml
 module Icons : sig ... end
+```
+```ocaml
+module Infinite_scroll : sig ... end
 ```
 ```ocaml
 module Lib : sig ... end
@@ -6796,6 +7138,105 @@ val make_date_picker :
 
 ---
 
+# Module `Carousel.Reactive`
+
+Carousel whose pages can change while it is used: the user closes one of them, new ones arrive... The functions are the same as above, with a reactive list instead of a list. [`previous`](./Ot-Carousel.md#val-previous) is the same for both.
+
+For example, with a function `make_page` that creates a page from its data:
+
+```ocaml
+  let module RList = Eliom.Shared.ReactiveData.RList in
+  let data, handle = RList.create ["First"; "Second"; "Third"] in
+  let update, change = ... in
+  let {Ot.Carousel.elt; pos; vis_elts; _} =
+    Ot.Carousel.Reactive.make ~update (RList.map [%shared make_page] data)
+  in
+  let length =
+    Eliom.Shared.React.S.map [%shared List.length] (RList.signal data)
+  in
+  let bullets =
+    Ot.Carousel.Reactive.bullets ~change ~pos ~length ~size:vis_elts ()
+  in
+```
+Then, in the client program, `ReactiveData.RList.remove 1 ~%handle` removes the second page, and `ReactiveData.RList.snoc "Fourth" ~%handle` adds one at the end.
+
+The current page stays the same, even during a swipe or an animation: `pos` changes if a page is added or removed before it. It does not move on the screen, and the other pages slide to their new place. If it is removed, the next page takes its place, or the previous one if it was the last.
+
+It is different at the end of the list, if several pages are visible. There is never an empty space after the last page: if one of the last ones is removed, the previous ones come back on the screen. With pages of variable size, the current page can also slide to its place when a page is added after the last one.
+
+`pos` and `vis_elts` change at the same time as the list, in the same step of React: a signal that depends on both never sees the position of a page that does not exist (if the list is not empty). An event ``Goto` goes to the page that had this position when it was sent, even if the list changes just after.
+
+Change the list with `RList.insert`, `RList.remove`, `RList.update` and `RList.move`. The other ways can create new pages for elements that were already in the list: `RList.set`, if the list is the result of `RList.map`, and `RList.from_signal`, if an element moves or is not physically the same as before.
+
+Some limits come from React:
+
+- Do not change the list in a function that React calls when `pos` changes, for example with `React.S.map`. Do it after the step, for example after `Lwt.pause ()`.
+- The function given to `RList.map` must not use a reactive class or a reactive node that depends on the signals of the carousel: they have no value yet when the element is created. To change the style of the visible pages, use their class `"ot-active"` in the style sheet.
+- Do not create these widgets during the step in which the list changes, for example in a reactive node that depends on the length of the list.
+```ocaml
+val make : 
+  ?a:[< Html_types.div_attrib ] Eliom.Content.Html.attrib list ->
+  ?vertical:bool ->
+  ?position:int ->
+  ?transition_duration:float ->
+  ?inertia:float ->
+  ?swipeable:bool ->
+  ?allow_overswipe:bool ->
+  ?update:[ `Goto of int | `Next | `Prev ] React.event Eliom.Client_value.t ->
+  ?disabled:bool Eliom.Shared.React.S.t ->
+  ?full_height:
+    [ `No | `No_header | `Header of (unit -> int) Eliom.Client_value.t ] ->
+  ?page_size:[ `Equal | `Variable ] ->
+  [< Html_types.div_content ] Eliom.Content.Html.elt
+    Eliom.Shared.ReactiveData.RList.t ->
+  [> `Div ] t
+```
+Same as [`make`](./#val-make). There is no `?make_transform` nor `?make_page_attribute`, because the number of a page can change. With `~page_size:`Variable`, a page has the size of its content.
+
+```ocaml
+val ribbon : 
+  ?a:[< Html_types.ul_attrib ] Eliom.Content.Html.attrib list ->
+  change:([ `Goto of int | `Next | `Prev ] -> unit) Eliom.Client_value.t ->
+  pos:int Eliom.Shared.React.S.t ->
+  ?size:int Eliom.Shared.React.S.t ->
+  ?initial_gap:int ->
+  ?transition_duration:float ->
+  ?cursor:float React.S.t Eliom.Client_value.t ->
+  [< Html_types.li_content_fun ] Eliom.Content.Html.elt list
+    Eliom.Shared.ReactiveData.RList.t ->
+  [> `Div ] Eliom.Content.Html.elt
+```
+Same as [`ribbon`](./#val-ribbon). The list of titles must change at the same time as the list of pages: use `RList.map` on the same list for both.
+
+```ocaml
+val bullets : 
+  ?a:[< Html_types.ul_attrib ] Eliom.Content.Html.attrib list ->
+  change:([ `Goto of int | `Next | `Prev ] -> unit) Eliom.Client_value.t ->
+  pos:int Eliom.Shared.React.S.t ->
+  length:int Eliom.Shared.React.S.t ->
+  ?size:int Eliom.Shared.React.S.t ->
+  unit ->
+  [> `Ul ] Eliom.Content.Html.elt
+```
+Same as [`bullets`](./#val-bullets), without `?attributes` nor `?content`.
+
+```ocaml
+val next : 
+  ?a:[< Html_types.button_attrib ] Eliom.Content.Html.attrib list ->
+  change:([> `Next | `Goto of int ] -> unit) Eliom.Client_value.t ->
+  ?offset:int Eliom.Shared.React.S.t ->
+  ?loop:bool ->
+  pos:int Eliom.Shared.React.S.t ->
+  vis_elts:int Eliom.Shared.React.S.t ->
+  length:int Eliom.Shared.React.S.t ->
+  Html_types.button_content Eliom.Content.Html.elt list ->
+  [> `Button ] Eliom.Content.Html.elt
+```
+Same as [`next`](./#val-next).
+
+
+---
+
 # Module `Ot.Carousel`
 
 ### Carousel
@@ -6979,6 +7420,7 @@ val make :
   ?disabled:bool Eliom.Shared.React.S.t ->
   ?full_height:
     [ `No | `No_header | `Header of (unit -> int) Eliom.Client_value.t ] ->
+  ?page_size:[ `Equal | `Variable ] ->
   ?make_transform:
     (vertical:bool -> ?delta:int -> int -> string) Eliom.Shared.Value.t ->
   ?make_page_attribute:
@@ -6993,7 +7435,9 @@ Creates a carousel from the elements of a list. `?position` is the initial posit
 
 Use optional parameter `?full_height` if you don't want scroll bars in carousel pages. Carousel will expand as necessary in the page, and swiping to another page will automatically update the scroll position of the whole page. Use this for example if you want a page with several tabs. ``No_header` means that the top of the screen will be used for the default position. Use ``Header f` if you want to add some extra space for a header (for example a tabbar). `f` is the function which returns the height of this header.
 
-Optional parameter `?make_transform` makes it possible to customize the transformation applied to the carousel when it moves. The default is a translation, but you may want for example a rotation for a circular carousel. Function `make_transform` takes `~vertical` (whether the carousel is vertical or horizontal), the current move (`?delta`, in pixels) if the carousel is currently being dragged using fingers on touch screens, and the current position (before starting moving the carousel if it is currently being dragged). It must return the CSS value of the `transform` property for the page container (which has class `"car2"`).
+By default (`~page_size:`Equal`), all the pages have the size of the page container (which has class `ot-car2`): the width of the carousel, unless you change it in CSS. With `~page_size:`Variable`, each page has the size of its content, or the one that you give in CSS with property `flex-basis` of the page (class `ot-carpage`, see `?make_page_attribute`). It can be a percentage of the page container, and cannot be more than 100%. When the carousel is at a position, the page is at the beginning of the page container, except for the last pages: the last one is at the end, without empty space after it. So the last position can be less than the number of pages minus 1: `pos` never goes beyond, even if you ask for a page after it. A page that is not displayed (`display: none`) takes no place, but it still has a position. If the size of a page or of the carousel changes, the current page stays at its place. Give the pages a size that does not depend on what is not loaded yet, such as images: otherwise they are all visible at the beginning, and the only position is 0 until they are loaded. It must not depend on class `ot-active` either: the number of visible pages depends on the sizes, so they could change endlessly. If the page is generated by the server with one of the last positions, the empty space after the last page is visible until the client program starts. `Invalid_argument` is raised if you also give `?make_transform`.
+
+Optional parameter `?make_transform` makes it possible to customize the transformation applied to the carousel when it moves. The default is a translation, but you may want for example a rotation for a circular carousel. Function `make_transform` takes `~vertical` (whether the carousel is vertical or horizontal), the current move (`?delta`, in pixels) if the carousel is currently being dragged using fingers on touch screens, and the current position (before starting moving the carousel if it is currently being dragged). It must return the CSS value of the `transform` property for the page container (which has class `ot-car2`).
 
 Optional parameter `?make_page_attribute` allows to add html attributes to each page of the carousel. It takes the page number as parameter.
 
@@ -7002,8 +7446,8 @@ Function `make` returns a value of type `t` that contains:
 - the HTML element `elt`,
 - the current position `pos` (as a react signal),
 - the current position `pos_post` which is updated after the tab change is completed (not if another change or a swipe replaces it before)
-- the number of fully visible elements `vis_elts`. It is more than 1 if element width (`div.car2`) is set, in CSS, to a value smaller than carousel width (for example 50% or 33\.33%). The width of all elements is supposed to be equal.
-- the current swipe position. Value \-1.0 corresponds to previous page, and \+1.0 to next page.
+- the number of fully visible elements `vis_elts`, at least 1\. It is more than 1 if element width (`div.ot-car2`) is set, in CSS, to a value smaller than carousel width (for example 50% or 33\.33%). With pages of variable size, it depends on the position: do not use it as `~offset` of [`previous`](./#val-previous), which could skip pages without displaying them.
+- the current swipe position. Value \-1.0 corresponds to previous page, and \+1.0 to next page, whatever their size.
 ```ocaml
 val make_lazy : 
   ?a:[< Html_types.div_attrib ] Eliom.Content.Html.attrib list ->
@@ -7017,6 +7461,7 @@ val make_lazy :
   ?disabled:bool Eliom.Shared.React.S.t ->
   ?full_height:
     [ `No | `No_header | `Header of (unit -> int) Eliom.Client_value.t ] ->
+  ?page_size:[ `Equal | `Variable ] ->
   ?make_transform:
     (vertical:bool -> ?delta:int -> int -> string) Eliom.Shared.Value.t ->
   ?make_page_attribute:
@@ -7031,7 +7476,7 @@ val make_lazy :
     list ->
   [> `Div ] t Lwt.t
 ```
-same as `make` except for the last argument. Instead of supplying the contents for each page directly, supply a for each page a shared content generator function. Contents will be generated and filled lazily, i.e. when switching to a page for the first time. The initial page (defined by `position` is directly generated on the server side (if `make_lazy` is invoked on the server). Parameter `?spinner` make it possible to customize the element that is displayed while page is loading.
+same as `make` except for the last argument. Instead of supplying the contents for each page directly, supply a for each page a shared content generator function. Contents will be generated and filled lazily, i.e. when a page is fully visible for the first time. The initial page (defined by `position` is directly generated on the server side (if `make_lazy` is invoked on the server). Parameter `?spinner` make it possible to customize the element that is displayed while page is loading. With `~page_size:`Variable`, the pages just before and just after the visible ones are loaded too, because they can be partly visible. Give the pages a size in CSS: if they only have the size of the spinner, many of them are visible, so they are loaded.
 
 ```ocaml
 val wheel : 
@@ -7121,6 +7566,11 @@ val next :
   [> `Button ] Eliom.Content.Html.elt
 ```
 Button to go to the next page (or more pages if `offset` is present). It has class `ot-blurred` on the last page, unless `loop` is true (`false` by default). See [`previous`](./#val-previous) for `loop`.
+
+```ocaml
+module Reactive : sig ... end
+```
+Carousel whose pages can change while it is used: the user closes one of them, new ones arrive... The functions are the same as above, with a reactive list instead of a list. [`previous`](./#val-previous) is the same for both.
 
 
 ---
@@ -7245,6 +7695,13 @@ If `swipe` is true (default), the user can swipe to close the drawer. A short sw
 If present, function `onclose` is called just after the drawer is closed (not if it is opened again before), and function `onopen` just before it starts opening.
 
 `wrap_close` and `wrap_open` can be used to customize calls to `close` and `open_` functions when the drawer closing or opening is triggered. For example, drawer closing can be disabled using `wrap_close`.
+
+
+---
+
+# Module `Ot.Dynamic_children`
+
+The children of an element of the page that follow a reactive list. This is for the widgets that need to know which child comes from which element of the list, such as [`Carousel`](./Ot-Carousel.md). In the other cases, use `Eliom.Content.Html.R`.
 
 
 ---
@@ -7762,7 +8219,7 @@ Predefined icon for a user / profile glyph (CSS class `ot-icon-user`).
 ```ocaml
 val plus : ?a:Html_types.i_attrib attrib list -> unit -> [> Html_types.i ] elt
 ```
-Predefined "plus" / add icon (CSS class `ot-plus`).
+Predefined "plus" / add icon (CSS class `ot-icon-plus`).
 
 ```ocaml
 val spinner : 
@@ -7839,7 +8296,7 @@ Predefined icon for a user / profile glyph (CSS class `ot-icon-user`).
 ```ocaml
 val plus : ?a:Html_types.i_attrib attrib list -> unit -> [> Html_types.i ] elt
 ```
-Predefined "plus" / add icon (CSS class `ot-plus`).
+Predefined "plus" / add icon (CSS class `ot-icon-plus`).
 
 ```ocaml
 val spinner : 
@@ -10839,7 +11296,7 @@ Predefined icon for a user / profile glyph (CSS class `ot-icon-user`).
 ```ocaml
 val plus : ?a:Html_types.i_attrib attrib list -> unit -> [> Html_types.i ] elt
 ```
-Predefined "plus" / add icon (CSS class `ot-plus`).
+Predefined "plus" / add icon (CSS class `ot-icon-plus`).
 
 ```ocaml
 val spinner : 
@@ -10916,7 +11373,7 @@ Predefined icon for a user / profile glyph (CSS class `ot-icon-user`).
 ```ocaml
 val plus : ?a:Html_types.i_attrib attrib list -> unit -> [> Html_types.i ] elt
 ```
-Predefined "plus" / add icon (CSS class `ot-plus`).
+Predefined "plus" / add icon (CSS class `ot-icon-plus`).
 
 ```ocaml
 val spinner : 
@@ -11025,6 +11482,121 @@ module D :
      and type 'a attrib = 'a Eliom.Content.Html.D.attrib
 ```
 Icons built with [`Eliom.Content.Html.D`](../../../eliom/dev/eliom.server/Eliom-Content-Html-D.md) (HTML with DOM identity, suitable for being referenced from client-side code).
+
+
+---
+
+# Module `Ot.Infinite_scroll`
+
+### Infinite scroll
+
+A list that loads more elements when the user gets near its end.
+
+#### Example
+
+`get_items position` returns the elements that follow the first `position` ones. It can be called from both sides (for example an RPC). The first elements come with the page. The next ones are loaded by the client:
+
+```ocaml
+  let%shared display_item item = Eliom.Content.Html.F.(p [txt item])
+
+  let%shared item_list () =
+    let%lwt items = get_items 0 in
+    let load =
+      [%client
+        let position = ref ~%(List.length items) in
+        fun () ->
+          let%lwt items = get_items !position in
+          position := !position + List.length items;
+          Lwt.return (List.map display_item items)]
+    in
+    Lwt.return
+      (Ot.Infinite_scroll.make (List.map display_item items) load)
+```
+
+#### Loading
+
+The `load` function is called when the end of the list is visible, or less than `distance` pixels below the visible part of the page (200 by default). It is called again as long as this is the case, for example if the first elements do not fill the page. There is never more than one call at a time. Nothing is loaded while the list is not displayed (`display: none`), or in a page of a horizontal [`Ot.Carousel`](./Ot-Carousel.md) that is not visible.
+
+The list can also be inside an element that scrolls. In that case, browsers without the `scrollMargin` option of `IntersectionObserver` (before Chrome 120, Firefox 141 and Safari 26\) ignore `distance`: they load the next elements only when the end of the list is visible.
+
+During a call, the result of `spinner` is displayed after the list. By default, it is the spinner of [`Ot.Spinner`](./Ot-Spinner.md).
+
+If `load` fails, the error is written in the console and the result of `fail exn ~retry` is displayed after the list. Nothing more is loaded until `retry` is called. The default is a button with class `ot-infinite-scroll-retry` and the English label "Retry". Use `fail` to translate it.
+
+`load`, `spinner` and `fail` are client values: write `[%client ...]` in server or shared code, and give the function itself in client code.
+
+To start again from the beginning, for example when a filter changes, replace the element returned by [`make`](./#val-make) by the result of a new call. With [`bind`](./#val-bind) and [`bind_raw`](./#val-bind_raw), replace the parent of `container`.
+
+If the user leaves the page and comes back, the list contains only the first elements again, unless you keep the page with `Eliom.Client.push_history_dom`.
+
+#### Style
+
+Use the CSS file `ot_infinite_scroll.css`, with `ot_spinner.css` and `ot_icons.css` for the default spinner. An element with class `ot-infinite-scroll-bottom` is inserted just after the list, to display the spinner and the error. It is removed once everything is loaded.
+
+```ocaml
+val make : 
+  ?a:[< Html_types.div_attrib ] Eliom.Content.Html.attrib list ->
+  ?distance:int ->
+  ?spinner:
+    (unit ->
+      Html_types.div_content Eliom.Content.Html.elt list)
+      Eliom.Client_value.t ->
+  ?fail:
+    (exn ->
+      retry:(unit -> unit) ->
+      Html_types.div_content Eliom.Content.Html.elt list)
+      Eliom.Client_value.t ->
+  [< Html_types.div_content ] Eliom.Content.Html.elt list ->
+  (unit ->
+    Html_types.div_content Eliom.Content.Html.elt list Lwt.t)
+    Eliom.Client_value.t ->
+  [> `Div ] Eliom.Content.Html.elt
+```
+`make contents load` displays `contents`, followed by the elements returned by the successive calls to `load`, until it returns an empty list. `contents` can be empty: the first elements are then loaded by the client.
+
+An empty list ends the list for good: `load` must not return one while elements remain. If you already know that a call returns the last elements, remember it, and return an empty list the next time without a request.
+
+The elements are in a `div` with class `ot-infinite-scroll-contents`, inside the returned element, which has class `ot-infinite-scroll` and the attributes `a`.
+
+```ocaml
+val bind : 
+  ?distance:int ->
+  ?spinner:
+    (unit ->
+      Html_types.div_content Eliom.Content.Html.elt list)
+      Eliom.Client_value.t ->
+  ?fail:
+    (exn ->
+      retry:(unit -> unit) ->
+      Html_types.div_content Eliom.Content.Html.elt list)
+      Eliom.Client_value.t ->
+  container:[ `Div ] Eliom.Content.Html.elt ->
+  (unit ->
+    Html_types.div_content Eliom.Content.Html.elt list Lwt.t)
+    Eliom.Client_value.t ->
+  unit
+```
+`bind ~container load` is like [`make`](./#val-make), for an existing list: the elements returned by `load` are added at the end of `container`, which must be a D-node. Call it only once for a given `container`.
+
+The element that displays the spinner is inserted in the parent of `container`, just after it. It must be displayed below the list: the parent must not be a flex row or a grid, for example. The parent must not have reactive children either, and must be inside the element that scrolls, or be this element. If necessary, put `container` alone in a `div`.
+
+```ocaml
+val bind_raw : 
+  ?distance:int ->
+  ?spinner:
+    (unit ->
+      Html_types.div_content Eliom.Content.Html.elt list)
+      Eliom.Client_value.t ->
+  ?fail:
+    (exn ->
+      retry:(unit -> unit) ->
+      Html_types.div_content Eliom.Content.Html.elt list)
+      Eliom.Client_value.t ->
+  container:[< Html_types.flow5 ] Eliom.Content.Html.elt ->
+  (unit -> bool Lwt.t) Eliom.Client_value.t ->
+  unit
+```
+`bind_raw ~container load` is like [`bind`](./#val-bind), but `load` adds the new elements itself, and returns `false` if there is nothing more to load. Use it if `container` is not a `div` (for example a `ul`), or if its contents are reactive: `load` then updates the reactive list.
 
 
 ---
@@ -11365,7 +11937,7 @@ val make :
   (unit -> bool Lwt.t) Eliom.Client_value.t ->
   [> `Div ] Eliom.Content.Html.elt
 ```
-Creates a pull-to-refresh container from an html element. `?a` is the attribute array of the returned element `?app_only` specifies whether to activate the behavior only in the mobile app or also do it in a browser. Useful if you want refreshable contents in your page that should also work inside a mobile browser. (default true) `?scale` is the scaling factor of the drag motion. Higher values means the page will follow the motion of the finger more closely. (default 5\) `?dragThreshold` is a threshold. The container will be refreshed if the motion distance goes above the specified threshold (default 80px). `?refresh_timeout` is the maximum amount of seconds to wait for the reload to happen. If there is a connection error or some other error, this duration is how long to wait for a response. (default 20s) `?header` is a function defining what to display in the space revealed when pulling the page down, depending on the state of the gesture. IMPORTANT NOTE: Because of the way this module is implemented, that space needs a fixed height. If you want to give a custom display function, you also need to re-style the class \`ot-pull-refresh-head-container\` to override its height and top-margin. (default displays a spinner until success or failure) `content` is the html element from which the container is created. Finally, user needs to provide an `afterPull` function to refresh the container. It returns whether the refresh succeeded. An exception is a failure too.
+Creates a pull-to-refresh container from an html element. `?a` is the attribute array of the returned element `?app_only` specifies whether to activate the behavior only in the mobile app or also do it in a browser. Useful if you want refreshable contents in your page that should also work inside a mobile browser. (default true) `?scale` is the scaling factor of the drag motion. Higher values means the page will follow the motion of the finger more closely. (default 5\) `?dragThreshold` is a threshold. The container will be refreshed if the motion distance goes above the specified threshold (default 80px). `?refresh_timeout` is the maximum amount of seconds to wait for the reload to happen. If there is a connection error or some other error, this duration is how long to wait for a response. Then the refresh is cancelled, with `Lwt.cancel`. If it cannot be cancelled, it goes on, and another one can start in the meantime. (default 20s) `?header` is a function defining what to display in the space revealed when pulling the page down, depending on the state of the gesture. IMPORTANT NOTE: Because of the way this module is implemented, that space needs a fixed height. If you want to give a custom display function, you also need to re-style the class \`ot-pull-refresh-head-container\` to override its height and top-margin. (default displays a spinner until success or failure) `content` is the html element from which the container is created. Finally, user needs to provide an `afterPull` function to refresh the container. It returns whether the refresh succeeded. An exception is a failure too.
 
 
 ---
@@ -11694,24 +12266,32 @@ val make :
   ?update:(int * int) React.E.t Eliom.Client_value.t ->
   ?round_5:bool ->
   ?h24:bool ->
+  ?vibrate:bool ->
+  ?labels:(string * string) ->
   unit ->
   [> `Div ] Eliom.Content.Html.elt
   * (int * int) Eliom.Shared.React.S.t
   * (unit -> unit) Eliom.Client_value.t
 ```
-`make ?action ?round_5 ?h24 ()` produces a clock-style time picker for hours and minutes. The user is first asked to pick hours, then minutes with a separate clock.
+`make ?action ?round_5 ?h24 ()` produces a clock-style time picker for hours and minutes. The user is first asked to pick hours, then minutes with a separate clock. The clock follows the finger or the mouse, and the value is chosen when it is released.
 
-If `action` is provided, it is called when a new time is available.
+If `action` is provided, it is called each time the user has chosen the minutes.
 
 `init` (if provided) is the default displayed time.
 
 `update` is a React event that can be used to trigger updates from outside.
 
-If `round_5` is true (default: false), the output for the minutes is rounded to multiples of 5\.
+If `round_5` is true (default: false), the minutes are always multiples of 5: a click on the clock chooses the nearest one, and `init` and the values of `update` are rounded to the nearest one of the same day (10:58 becomes 11:00, but 23:58 becomes 23:55). Otherwise the user can choose any minute.
 
 If `h24` is true (default: true), a 24-hour hour picker is used.
 
+If `vibrate` is true (default: true), the device vibrates a little when a finger touches the clock, then each time the value changes under it, if the browser can do it (Chrome on Android can, Safari and Firefox cannot).
+
+With the keyboard, the arrows change the value and Enter goes from the hours to the minutes, then calls `action`. `labels` are the names of the hours and of the minutes for screen readers and tooltips (default: `("Hours", "Minutes")`).
+
 The first part of the output is the clock. The second part of the output is a reactive signal `(h, m)` where `h` are the hours and `m` the minutes that the user picked. The third part of the output is a function that can be called to go back to hours selection.
+
+To change the colors, set these CSS variables on the clock or on one of its parents: `--ot-tp-accent` (hand and selected digits), `--ot-tp-on-accent` (selected number of the clock), `--ot-tp-accent-light` (background of the selected digits), `--ot-tp-surface` (clock, other digits) and `--ot-tp-text`.
 
 ```ocaml
 val make_hours_minutes_seq : 
@@ -11919,6 +12499,11 @@ module Color_picker : sig ... end
 module Drawer : sig ... end
 ```
 ```ocaml
+module Dynamic_children : sig ... end
+```
+The children of an element of the page that follow a reactive list. This is for the widgets that need to know which child comes from which element of the list, such as [`Carousel`](./Ot-Carousel.md). In the other cases, use `Eliom.Content.Html.R`.
+
+```ocaml
 module Form : sig ... end
 ```
 ```ocaml
@@ -11926,6 +12511,9 @@ module Icons : sig ... end
 ```
 Helpers to build `<i>` icon elements styled by the toolkit's CSS.
 
+```ocaml
+module Infinite_scroll : sig ... end
+```
 ```ocaml
 module Lib : sig ... end
 ```

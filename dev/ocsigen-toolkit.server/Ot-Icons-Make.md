@@ -33,7 +33,7 @@ Predefined icon for a user / profile glyph (CSS class `ot-icon-user`).
 ```ocaml
 val plus : ?a:Html_types.i_attrib attrib list -> unit -> [> Html_types.i ] elt
 ```
-Predefined "plus" / add icon (CSS class `ot-plus`).
+Predefined "plus" / add icon (CSS class `ot-icon-plus`).
 
 ```ocaml
 val spinner : 

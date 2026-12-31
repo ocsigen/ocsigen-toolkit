@@ -209,6 +209,25 @@
         flex-grow: 0 ;
 }
 
+/* Pages of variable size: the one of their content, or flex-basis. Without
+   min-width, a large content would make the page larger than flex-basis. */
+.ot-carousel.ot-variable.ot-horizontal > .ot-car2 > .ot-carpage {
+    width: auto ;
+    min-width: 0 ;
+    max-width: 100% ;
+}
+
+.ot-carousel.ot-variable.ot-vertical > .ot-car2 > .ot-carpage {
+    height: auto ;
+    min-height: 0 ;
+    max-height: 100% ;
+}
+
+/* The pages before the initial one, until the client program starts */
+.ot-carousel.ot-variable > .ot-car2 > .ot-carpage.ot-car-before {
+    display: none ;
+}
+
 .ot-carousel.ot-horizontal {
     touch-action: pan-y;
 }
@@ -413,113 +432,191 @@ div.ot-active.ot-down {
     border-radius: 5px;
 }
 
-svg.ot-tp-clock {
-    width: 120px;
-    background-color: #eee;
-    border-radius: 50%;
-    display: inline-block;
-}
+/* Time picker. The variables --ot-tp-* change the colors (see the documentation
+   of Ot.Time_picker). */
 
-svg.ot-tp-clock.ot-tp-clock-24h {
-    width: 160px;
-    border-radius: 80px;
-}
-
-svg.ot-tp-clock text {
-    font-size: 11px;
-}
-
-svg.ot-tp-clock.ot-tp-clock-24h text {
-    font-size: 9px;
-}
-
-svg.ot-tp-clock path {
-    stroke: #333333;
-    stroke-width: 2px;
-}
-
-svg.ot-tp-clock path.ot-tp-hand {
-    stroke: #990000;
-    stroke-width: 1px;
-}
-
-svg.ot-tp-clock circle.ot-tp-hand-circle {
-    stroke: #ff5d55;
-    stroke-width: 1px;
-    fill: #ff5d55;
-    fill-opacity: 1;
-}
-
-svg.ot-tp-clock.ot-tp-click-anywhere {
-    cursor: pointer;
-}
-
-div.ot-tp-container {
-    padding: 16px;
-    display: block;
+.ot-tp-container {
+    --tp-accent: var(--ot-tp-accent, #c5221f);
+    --tp-on-accent: var(--ot-tp-on-accent, #fff);
+    --tp-accent-light: var(--ot-tp-accent-light, #fbe3e1);
+    --tp-surface: var(--ot-tp-surface, #efedf0);
+    --tp-text: var(--ot-tp-text, #1f1f1f);
+    box-sizing: border-box;
+    width: 328px;
+    max-width: 100%;
+    margin: 0 auto;
+    padding: 24px;
+    color: var(--tp-text);
     text-align: center;
     -webkit-touch-callout: none;
     -webkit-user-select: none;
-    -khtml-user-select: none;
-    -moz-user-select: none;
-    -ms-user-select: none;
     user-select: none;
     -webkit-tap-highlight-color: transparent;
 }
 
-.ot-tp-text {
+.ot-tp-header {
+    display: flex;
+    justify-content: center;
+    align-items: stretch;
+    gap: 12px;
+    margin-bottom: 28px;
+}
+
+.ot-tp-display {
+    min-width: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 48px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+.ot-tp-separator {
+    flex: none;
+    width: 24px;
+}
+
+.ot-tp-container button {
+    -webkit-appearance: none;
+    appearance: none;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    transition: background-color 0.15s, color 0.15s;
+}
+
+.ot-tp-container .ot-tp-hours,
+.ot-tp-container .ot-tp-minutes {
+    flex: 0 1 92px;
+    width: 92px;
+    min-width: 0;
+    height: 76px;
+    border-radius: 12px;
+    background-color: var(--tp-surface);
+}
+
+.ot-tp-container .ot-tp-active {
+    background-color: var(--tp-accent-light);
+    color: var(--tp-accent);
+}
+
+.ot-tp-container .ot-toggle {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    width: 52px;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid #8a8589;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 500;
+}
+
+.ot-tp-container .ot-toggle > * {
+    flex: 1;
+}
+
+.ot-tp-container .ot-toggle .ot-down {
+    border-top: 1px solid #8a8589;
+}
+
+.ot-tp-container .ot-toggle .ot-active {
+    background-color: var(--tp-accent-light);
+    color: var(--tp-accent);
+}
+
+.ot-tp-dial {
+    width: 256px;
+    max-width: 100%;
+    margin: 0 auto;
+    border-radius: 50%;
     cursor: pointer;
 }
 
-div.ot-tp-container div.ot-toggle {
-    display: inline;
-    padding: 5px 1px 5px 1px;
-    margin: 4px 0px 0px 0px;
-    border: solid 1px #333333;
-    border-radius: 5px
+.ot-tp-container :focus {
+    outline: none;
 }
 
-div.ot-tp-container div.ot-inactive {
-    color: black;
-    display: inline;
-    padding: 3px;
-    border: solid 1px transparent;
-    cursor: pointer;
+.ot-tp-container :focus-visible {
+    outline: 3px solid var(--tp-accent);
+    outline-offset: 3px;
 }
 
-div.ot-tp-container div.ot-active {
-    color: black;
-    background-color: #fafafa;
-    display: inline;
-    padding: 3px;
-    border: solid 1px #333333;
-    border-radius: 5px;
+.ot-tp-container .ot-toggle :focus-visible {
+    outline-offset: -3px;
 }
 
-div.ot-tp-container div.ot-toggle {
-    display: inline-block;
-    padding: 5px 1px 5px 1px;
-    background-color: white;
-    border: 1px solid #333333;
-}
-
-div.ot-tp-container div.ot-tp-display {
+.ot-tp-clock {
     display: block;
-    margin-left: 4px;
-    padding: 6px;
-    font-size: 22px;
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background-color: var(--tp-surface);
+    animation: ot-tp-appear 0.2s ease-out;
 }
 
-@keyframes shake-animation {
-    0%   {transform: translateX(0)}
-    25%  {transform: translateX(-5px)}
-    75%  {transform: translateX(5px)}
-    100% {transform: translateX(0)}
+/* In the SVG images, the unit is 1% of the width of the dial */
+
+.ot-tp-text {
+    font-size: 6.25px;
+    fill: var(--tp-text);
 }
 
-.ot-tp-clock-min {
-    animation-name: shake-animation;
-    animation-duration: .1s;
+.ot-tp-clock-24h .ot-tp-text {
+    font-size: 5.6px;
+}
+
+.ot-tp-clock .ot-tp-selected {
+    fill: var(--tp-on-accent);
+}
+
+.ot-tp-hand {
+    stroke: var(--tp-accent);
+    stroke-width: 0.8px;
+}
+
+.ot-tp-center,
+.ot-tp-hand-circle {
+    fill: var(--tp-accent);
+}
+
+.ot-tp-hand-dot {
+    fill: var(--tp-on-accent);
+}
+
+@keyframes ot-tp-appear {
+    from {opacity: 0}
+}
+
+/* A phone in landscape orientation: the digits on the left of the dial */
+@media (orientation: landscape) and (max-height: 480px) {
+    .ot-tp-container {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: center;
+        gap: 32px;
+        width: auto;
+    }
+    .ot-tp-header {
+        margin: 0;
+    }
+    .ot-tp-dial {
+        flex: none;
+        margin: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ot-tp-clock {
+        animation: none;
+    }
 }
 
 /* Calendar. The table fills its container, from 280px to 320px. An application
@@ -587,16 +684,25 @@ div.ot-tp-container div.ot-tp-display {
 
 /* Header */
 
+/* With long labels, the header has several lines */
 .ot-c-bar {
     display: flex;
+    flex-wrap: wrap;
+    row-gap: 4px;
     align-items: center;
-    justify-content: space-between;
     padding-bottom: 8px;
 }
 
 .ot-c-pv-button,
 .ot-c-nx-button {
     display: flex;
+    flex: 1 1 auto;
+    width: min-content;
+    max-width: max-content;
+}
+
+.ot-c-nx-button {
+    margin-inline-start: auto;
 }
 
 .ot-c-pv-button > button,
@@ -606,7 +712,7 @@ div.ot-tp-container div.ot-tp-display {
     justify-content: center;
     height: 32px;
     margin: 0;
-    padding: 0 4px;
+    padding: 0 3px;
     border: 0;
     border-radius: 6px;
     background: none;
@@ -684,7 +790,9 @@ div.ot-tp-container div.ot-tp-display {
 
 .ot-c-select {
     display: flex;
+    flex: 1 1 146px;
     min-width: 146px;
+    justify-content: center;
 }
 
 .ot-c-select-year {
@@ -1302,47 +1410,48 @@ html.ot-drawer-open, html.ot-drawer-open > body {
     background-color: #000 ;
 }
 
+/* Sign in and sign out: a box open on one side, and an arrow through this side */
+.ot-icon-sign-in::before,
+.ot-icon-sign-out::before {
+    position: absolute;
+    top: .05em;
+    width: .55em;
+    height: .9em;
+    border: .1em solid #000;
+}
+.ot-icon-sign-in::before { right: .05em ; border-left: none ; }
+.ot-icon-sign-out::before { left: .05em ; border-right: none ; }
+
 .ot-icon-sign-in::after,
 .ot-icon-sign-out::after {
     position: absolute;
-    width: .5em;
-    height: .5em;
-    top: .25em;
-    border: .1em solid #000;
-    border-bottom: none;
-    border-left: none;
-    transform: rotate(45deg);
-    border-radius: 0 .1rem 0 0;
+    top: .22em;
+    width: .66em;
+    height: .56em;
+    border: 0 solid #000;
+    border-left-width: .66em;
+    clip-path: polygon(0% 40%, 55% 40%, 55% 0%, 100% 50%, 55% 100%, 55% 60%, 0% 60%);
 }
-.ot-icon-sign-in::after { left: -.075em ; }
-.ot-icon-sign-out::after { right: .15em ; }
+.ot-icon-sign-in::after { left: 0 ; }
+.ot-icon-sign-out::after { right: 0 ; }
 
-.ot-icon-sign-in::before,
-.ot-icon-sign-out::before {
-    width: .75em;
-    margin-left: .125em ;
-    height: 1em;
-    border: .1em solid #000;
-}
-
-.ot-icon-sign-in::before { border-left: none ; }
-.ot-icon-sign-out::before { border-right: none ; }
-
+/* A thick ring, cut to make 8 teeth */
 .ot-icon-gear::before {
+    display: block ;
     width: 1em ;
     height: 1em ;
     border-radius: 50% ;
-    border: .2em dotted #000 ;
-}
-
-.ot-icon-gear::after {
-    position:absolute ;
-    width: .8em ;
-    height: .8em ;
-    left: .2rem ;
-    top: .2rem ;
-    border: .5rem solid #000 ;
-    border-radius: 50% ;
+    border: .33em solid #000 ;
+    clip-path: polygon(
+        41% 14%, 42% 0%, 58% 0%, 59% 14%,
+        69% 18%, 81% 8%, 92% 19%, 82% 31%,
+        86% 41%, 100% 42%, 100% 58%, 86% 59%,
+        82% 69%, 92% 81%, 81% 92%, 69% 82%,
+        59% 86%, 58% 100%, 42% 100%, 41% 86%,
+        31% 82%, 19% 92%, 8% 81%, 18% 69%,
+        14% 59%, 0% 58%, 0% 42%, 14% 41%,
+        18% 31%, 8% 19%, 19% 8%, 31% 18%
+    ) ;
 }
 
 .ot-icon-close::before {
@@ -1360,6 +1469,20 @@ html.ot-drawer-open, html.ot-drawer-open > body {
     left: .4em ;
     background: #000 ;
     transform: rotate(45deg) ;
+}
+.ot-infinite-scroll-bottom {
+    clear: both ;
+    /* Without this, the browser may keep the spinner at the same position when
+       new elements are added before it, and load everything at once. */
+    overflow-anchor: none ;
+}
+
+.ot-infinite-scroll-retry {
+    display: block ;
+    margin: 1rem auto ;
+    padding: .2em .6em ;
+    font-size: 1.5rem ;
+    cursor: pointer ;
 }
 .ot-page-transition-wrapper {
     position: fixed;
@@ -1580,7 +1703,12 @@ html.ot-with-popup>body {
 .ot-hcf-content {
     flex-grow: 1;
     overflow: auto;
-}.ot-pull-refresh-wrapper{
+}
+
+.ot-popup-prompt-form {
+    width: 100%;
+}
+.ot-pull-refresh-wrapper{
     overflow: hidden ;
 }
 

@@ -19,6 +19,11 @@ module Color_picker : sig ... end
 module Drawer : sig ... end
 ```
 ```ocaml
+module Dynamic_children : sig ... end
+```
+The children of an element of the page that follow a reactive list. This is for the widgets that need to know which child comes from which element of the list, such as [`Carousel`](./Ot-Carousel.md). In the other cases, use `Eliom.Content.Html.R`.
+
+```ocaml
 module Form : sig ... end
 ```
 ```ocaml
@@ -26,6 +31,9 @@ module Icons : sig ... end
 ```
 Helpers to build `<i>` icon elements styled by the toolkit's CSS.
 
+```ocaml
+module Infinite_scroll : sig ... end
+```
 ```ocaml
 module Lib : sig ... end
 ```

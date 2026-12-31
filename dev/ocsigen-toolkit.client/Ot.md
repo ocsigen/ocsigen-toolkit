@@ -19,10 +19,16 @@ module Color_picker : sig ... end
 module Drawer : sig ... end
 ```
 ```ocaml
+module Dynamic_children : sig ... end
+```
+```ocaml
 module Form : sig ... end
 ```
 ```ocaml
 module Icons : sig ... end
+```
+```ocaml
+module Infinite_scroll : sig ... end
 ```
 ```ocaml
 module Lib : sig ... end
