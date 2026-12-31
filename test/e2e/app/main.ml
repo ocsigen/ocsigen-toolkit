@@ -217,15 +217,22 @@ let carousel_page ?vertical () =
   :: button "disable" (fun () -> set_disabled true)
   :: state
 
-(* A carousel in an element that listens to the arrow keys *)
+(* A carousel in an element that listens to the arrow keys, with controls that
+   use these keys *)
 let arrow_keys_page ?vertical () =
   let elt, _, change, state = carousel ?vertical (List.mapi page colours) in
   let changes, on_change = counter () in
   let change c = on_change (); change c in
+  let calendar, _ = Ot.Calendar.make_date_picker ~init:(2026, 12, 20) () in
+  let option text = F.option (F.txt text) in
   let box =
     D.div
       ~a:[F.a_id "box"; F.a_tabindex 0]
-      [elt; F.input ~a:[F.a_id "input"; F.a_value "text"] ()]
+      [ elt
+      ; F.input ~a:[F.a_id "input"; F.a_value "text"] ()
+      ; F.select ~a:[F.a_id "select"] (List.map option ["a"; "b"; "c"])
+      ; calendar
+      ]
   in
   Lwt.async (fun () ->
       Ot.Carousel.bind_arrow_keys ?vertical ~change (To_dom.of_div box)
