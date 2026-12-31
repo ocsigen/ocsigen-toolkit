@@ -176,8 +176,7 @@
     opacity: 1;
 }
 
-// not strictly necessary, but without this the menu will disappear a little
-// after once the background is completely gone (even without a transition)
+/* Without this, the menu stays open after a touch outside, until the next one */
 .ot-dropdown-background:hover ~ .ot-dropdown-menu {
     visibility: hidden;
     opacity: 0;
@@ -1203,6 +1202,12 @@ html.ot-drawer-open, html.ot-drawer-open > body {
     height: 0;
 }
 
+/* The input has the focus, but it is hidden */
+.ot-checkbox > .ot-checkbox-input:focus-visible + .ot-checkbox-label .ot-checkbox-decoration {
+    outline: 2px solid #4a90d9;
+    outline-offset: 2px;
+}
+
 /* --- Box style -------------------------------------------------- */
 
 .ot-checkbox-box-desktop .ot-checkbox-decoration {
@@ -1716,7 +1721,8 @@ html.ot-with-popup>body {
     margin-top: -85px;
     height: 85px;
     padding: 15px;
-  }
+    box-sizing: border-box;
+}
 
 .ot-pull-refresh-container .ot-pull-refresh-display-none {
     display: none ;
@@ -1759,8 +1765,10 @@ html.ot-with-popup>body {
 
 .ot-tip-bottom > .ot-tip-src { top: 100% ; }
 .ot-tip-top > .ot-tip-src { bottom: 100% ; }
-.ot-tip-left > .ot-tip-src { left: 0 ; }
-.ot-tip-right > .ot-tip-src { right: 0 ; }
+/* With ot-tip-left, the tip goes from the element to the left: the element is
+   at its right side */
+.ot-tip-left > .ot-tip-src { right: 0 ; }
+.ot-tip-right > .ot-tip-src { left: 0 ; }
 .ot-tip-center > .ot-tip-src { left: auto ; right: calc(50% - 14px) ; }
 .ot-tip-src { position: absolute ; }
 
@@ -1772,6 +1780,8 @@ html.ot-with-popup>body {
     right: 0 ;
 }
 
+/* The default class of the tip, and the one to add to yours */
+.ot-tip-container,
 .ot-tip-menu {
     position: absolute ;
     min-width: max-content ;

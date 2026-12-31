@@ -57,7 +57,7 @@ let demo () =
 
 #### Example: inputs
 
-Some of the inputs of the module, with their current value on the right. The signal of the last one waits until the user stops typing: use it for example to search on a server. The limits of the first one, `~min` and `~max`, are only for its two buttons: check the number that the user types.
+Some of the inputs of the module, with their current value on the right. The signal of the last one waits until the user stops typing: use it for example to search on a server. The value of the first one is an error if the number is not between `~min` and `~max`.
 
 [Live demo of the inputs of Ot.Form](../../../demo/index.html#form-inputs)
 
@@ -279,7 +279,7 @@ val debounced_input :
      * string Eliom.Shared.React.S.t
      * (string -> unit) Eliom.Client_value.t)
 ```
-A reactive input where the debounced signal updates only after `delay` seconds (default 0\.3) of inactivity. Returns `(input, (raw_signal, debounced_signal, setter))`. `raw_signal` updates on every keystroke; `debounced_signal` waits for the user to stop typing.
+A reactive input where the debounced signal updates only after `delay` seconds (default 0\.3) of inactivity. Returns `(input, (raw_signal, debounced_signal, setter))`. `raw_signal` updates on every keystroke; `debounced_signal` waits for the user to stop typing. `setter` changes the text and both signals, without delay.
 
 #### Enter key binding
 
@@ -399,7 +399,7 @@ val optional_int_input :
   [> `Div ] Eliom.Content.Html.elt
   * (int option, unit) result Eliom.Shared.React.S.t
 ```
-An integer input with \+/- buttons that can be empty (None). Displays `"-"` when empty.
+An integer input with \+/- buttons that can be empty (None). Displays `"-"` when empty. The bounds are the ones of [`int_input`](./#val-int_input).
 
 ```ocaml
 val int_input : 
@@ -409,7 +409,7 @@ val int_input :
   int ->
   [> `Div ] Eliom.Content.Html.elt * (int, unit) result Eliom.Shared.React.S.t
 ```
-An integer input with \+/- buttons. Always contains a value.
+An integer input with \+/- buttons. The value is `Error ()` if the text is not an integer between `min` (default: 0\) and `max` (default: no limit). On the server, `min_int` and `max_int` are too large for the client.
 
 #### Password input
 

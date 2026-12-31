@@ -1300,7 +1300,7 @@ let demo () =
 
 #### Example: inputs
 
-Some of the inputs of the module, with their current value on the right. The signal of the last one waits until the user stops typing: use it for example to search on a server. The limits of the first one, `~min` and `~max`, are only for its two buttons: check the number that the user types.
+Some of the inputs of the module, with their current value on the right. The signal of the last one waits until the user stops typing: use it for example to search on a server. The value of the first one is an error if the number is not between `~min` and `~max`.
 
 [Live demo of the inputs of Ot.Form](../../../demo/index.html#form-inputs)
 
@@ -1522,7 +1522,7 @@ val debounced_input :
      * string Eliom.Shared.React.S.t
      * (string -> unit) Eliom.Client_value.t)
 ```
-A reactive input where the debounced signal updates only after `delay` seconds (default 0\.3) of inactivity. Returns `(input, (raw_signal, debounced_signal, setter))`. `raw_signal` updates on every keystroke; `debounced_signal` waits for the user to stop typing.
+A reactive input where the debounced signal updates only after `delay` seconds (default 0\.3) of inactivity. Returns `(input, (raw_signal, debounced_signal, setter))`. `raw_signal` updates on every keystroke; `debounced_signal` waits for the user to stop typing. `setter` changes the text and both signals, without delay.
 
 #### Enter key binding
 
@@ -1642,7 +1642,7 @@ val optional_int_input :
   [> `Div ] Eliom.Content.Html.elt
   * (int option, unit) result Eliom.Shared.React.S.t
 ```
-An integer input with \+/- buttons that can be empty (None). Displays `"-"` when empty.
+An integer input with \+/- buttons that can be empty (None). Displays `"-"` when empty. The bounds are the ones of [`int_input`](./#val-int_input).
 
 ```ocaml
 val int_input : 
@@ -1652,7 +1652,7 @@ val int_input :
   int ->
   [> `Div ] Eliom.Content.Html.elt * (int, unit) result Eliom.Shared.React.S.t
 ```
-An integer input with \+/- buttons. Always contains a value.
+An integer input with \+/- buttons. The value is `Error ()` if the text is not an integer between `min` (default: 0\) and `max` (default: no limit). On the server, `min_int` and `max_int` are too large for the client.
 
 #### Password input
 
@@ -5870,7 +5870,7 @@ let demo () =
   in
   [Ot.Pulltorefresh.make ~app_only:false ~scale:8. ~content refresh]
 ```
-`ot_pull_to_refresh.css` is required, with `ot_icons.css` and `ot_spinner.css` for the default spinner. It expects `box-sizing: border-box` on the elements with class `ot-pull-refresh-head-container`: the demo adds it.
+`ot_pull_to_refresh.css` is required, with `ot_icons.css` and `ot_spinner.css` for the default spinner.
 
 ```ocaml
 type state = 
@@ -5897,7 +5897,7 @@ val make :
   (unit -> bool Lwt.t) Eliom.Client_value.t ->
   [> `Div ] Eliom.Content.Html.elt
 ```
-Creates a pull-to-refresh container from an html element. `?a` is the attribute array of the returned element `?app_only` specifies whether to activate the behavior only in the mobile app or also do it in a browser. Useful if you want refreshable contents in your page that should also work inside a mobile browser. (default true) `?scale` is the scaling factor of the drag motion. Higher values means the page will follow the motion of the finger more closely. (default 5\) `?dragThreshold` is a threshold. The container will be refreshed if the motion distance goes above the specified threshold (default 80px). `?refresh_timeout` is the maximum amount of seconds to wait for the reload to happen. If there is a connection error or some other error, this duration is how long to wait for a response. Then the refresh is cancelled, with `Lwt.cancel`. If it cannot be cancelled, it goes on, and another one can start in the meantime. (default 20s) `?header` is a function defining what to display in the space revealed when pulling the page down, depending on the state of the gesture. IMPORTANT NOTE: Because of the way this module is implemented, that space needs a fixed height. If you want to give a custom display function, you also need to re-style the class \`ot-pull-refresh-head-container\` to override its height and top-margin. (default displays a spinner until success or failure) `content` is the html element from which the container is created. Finally, user needs to provide an `afterPull` function to refresh the container. It returns whether the refresh succeeded. An exception is a failure too.
+Creates a pull-to-refresh container from an html element. `?a` is the attribute array of the returned element `?app_only` specifies whether to activate the behavior only in the mobile app or also do it in a browser. Useful if you want refreshable contents in your page that should also work inside a mobile browser. (default true) `?scale` is the scaling factor of the drag motion. Higher values means the page will follow the motion of the finger more closely. (default 5\) `?dragThreshold` is a threshold. The container will be refreshed if the motion distance goes above the specified threshold (default 80px). `?refresh_timeout` is the maximum amount of seconds to wait for the reload to happen. If there is a connection error or some other error, this duration is how long to wait for a response. Then the refresh is cancelled, with `Lwt.cancel`. If it cannot be cancelled, it goes on, and another one can start in the meantime. (default 20s) `?header` is a function defining what to display in the space revealed when pulling the page down, depending on the state of the gesture. IMPORTANT NOTE: Because of the way this module is implemented, that space needs a fixed height. If you want to give a custom display function, you also need to re-style the class \`ot-pull-refresh-head-container\` to override its height (with the padding) and top-margin. (default displays a spinner until success or failure) `content` is the html element from which the container is created. Finally, user needs to provide an `afterPull` function to refresh the container. It returns whether the refresh succeeded. An exception is a failure too.
 
 
 ---
@@ -8041,7 +8041,7 @@ let demo () =
 
 #### Example: inputs
 
-Some of the inputs of the module, with their current value on the right. The signal of the last one waits until the user stops typing: use it for example to search on a server. The limits of the first one, `~min` and `~max`, are only for its two buttons: check the number that the user types.
+Some of the inputs of the module, with their current value on the right. The signal of the last one waits until the user stops typing: use it for example to search on a server. The value of the first one is an error if the number is not between `~min` and `~max`.
 
 [Live demo of the inputs of Ot.Form](../../../demo/index.html#form-inputs)
 
@@ -8222,7 +8222,7 @@ val debounced_input :
      * string Eliom.Shared.React.S.t
      * (string -> unit) Eliom.Client_value.t)
 ```
-A reactive input where the debounced signal updates only after `delay` seconds (default 0\.3) of inactivity. Returns `(input, (raw_signal, debounced_signal, setter))`. `raw_signal` updates on every keystroke; `debounced_signal` waits for the user to stop typing.
+A reactive input where the debounced signal updates only after `delay` seconds (default 0\.3) of inactivity. Returns `(input, (raw_signal, debounced_signal, setter))`. `raw_signal` updates on every keystroke; `debounced_signal` waits for the user to stop typing. `setter` changes the text and both signals, without delay.
 
 #### Enter key binding
 
@@ -8342,7 +8342,7 @@ val optional_int_input :
   [> `Div ] Eliom.Content.Html.elt
   * (int option, unit) result Eliom.Shared.React.S.t
 ```
-An integer input with \+/- buttons that can be empty (None). Displays `"-"` when empty.
+An integer input with \+/- buttons that can be empty (None). Displays `"-"` when empty. The bounds are the ones of [`int_input`](./#val-int_input).
 
 ```ocaml
 val int_input : 
@@ -8352,7 +8352,7 @@ val int_input :
   int ->
   [> `Div ] Eliom.Content.Html.elt * (int, unit) result Eliom.Shared.React.S.t
 ```
-An integer input with \+/- buttons. Always contains a value.
+An integer input with \+/- buttons. The value is `Error ()` if the text is not an integer between `min` (default: 0\) and `max` (default: no limit). On the server, `min_int` and `max_int` are too large for the client.
 
 #### Password input
 
@@ -12220,7 +12220,7 @@ let demo () =
   in
   [Ot.Pulltorefresh.make ~app_only:false ~scale:8. ~content refresh]
 ```
-`ot_pull_to_refresh.css` is required, with `ot_icons.css` and `ot_spinner.css` for the default spinner. It expects `box-sizing: border-box` on the elements with class `ot-pull-refresh-head-container`: the demo adds it.
+`ot_pull_to_refresh.css` is required, with `ot_icons.css` and `ot_spinner.css` for the default spinner.
 
 ```ocaml
 type state = 
@@ -12247,7 +12247,7 @@ val make :
   (unit -> bool Lwt.t) Eliom.Client_value.t ->
   [> `Div ] Eliom.Content.Html.elt
 ```
-Creates a pull-to-refresh container from an html element. `?a` is the attribute array of the returned element `?app_only` specifies whether to activate the behavior only in the mobile app or also do it in a browser. Useful if you want refreshable contents in your page that should also work inside a mobile browser. (default true) `?scale` is the scaling factor of the drag motion. Higher values means the page will follow the motion of the finger more closely. (default 5\) `?dragThreshold` is a threshold. The container will be refreshed if the motion distance goes above the specified threshold (default 80px). `?refresh_timeout` is the maximum amount of seconds to wait for the reload to happen. If there is a connection error or some other error, this duration is how long to wait for a response. Then the refresh is cancelled, with `Lwt.cancel`. If it cannot be cancelled, it goes on, and another one can start in the meantime. (default 20s) `?header` is a function defining what to display in the space revealed when pulling the page down, depending on the state of the gesture. IMPORTANT NOTE: Because of the way this module is implemented, that space needs a fixed height. If you want to give a custom display function, you also need to re-style the class \`ot-pull-refresh-head-container\` to override its height and top-margin. (default displays a spinner until success or failure) `content` is the html element from which the container is created. Finally, user needs to provide an `afterPull` function to refresh the container. It returns whether the refresh succeeded. An exception is a failure too.
+Creates a pull-to-refresh container from an html element. `?a` is the attribute array of the returned element `?app_only` specifies whether to activate the behavior only in the mobile app or also do it in a browser. Useful if you want refreshable contents in your page that should also work inside a mobile browser. (default true) `?scale` is the scaling factor of the drag motion. Higher values means the page will follow the motion of the finger more closely. (default 5\) `?dragThreshold` is a threshold. The container will be refreshed if the motion distance goes above the specified threshold (default 80px). `?refresh_timeout` is the maximum amount of seconds to wait for the reload to happen. If there is a connection error or some other error, this duration is how long to wait for a response. Then the refresh is cancelled, with `Lwt.cancel`. If it cannot be cancelled, it goes on, and another one can start in the meantime. (default 20s) `?header` is a function defining what to display in the space revealed when pulling the page down, depending on the state of the gesture. IMPORTANT NOTE: Because of the way this module is implemented, that space needs a fixed height. If you want to give a custom display function, you also need to re-style the class \`ot-pull-refresh-head-container\` to override its height (with the padding) and top-margin. (default displays a spinner until success or failure) `content` is the html element from which the container is created. Finally, user needs to provide an `afterPull` function to refresh the container. It returns whether the refresh succeeded. An exception is a failure too.
 
 
 ---
