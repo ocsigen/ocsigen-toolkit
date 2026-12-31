@@ -183,6 +183,57 @@ let%client variable_layout ~vertical container pages =
   ; visible
   }
 
+(* What the program can read *)
+type%client state =
+  { current : int
+  ; reached_page : int (* the current page at the end of the last move *)
+  ; visible_pages : int
+  ; swiped : float
+  }
+
+type%server signals
+
+(* One signal for each field of [state] *)
+type%client signals =
+  { current_s : int React.S.t
+  ; reached_page_s : int React.S.t
+  ; visible_pages_s : int React.S.t
+  ; swiped_s : float React.S.t
+  }
+
+(* The signal of a field, with its initial value: it is the same on both sides,
+   no need to set it again. *)
+let%shared shared_signal
+    (initial : int)
+    (signals : signals Eliom.Client_value.t)
+    (field : (signals -> int React.S.t) Eliom.Client_value.t) =
+  let default =
+    [%client
+      ( Some (~%field ~%signals, fun ?step:_ _ -> ())
+        : (int React.S.t * (?step:React.step -> int -> unit)) option
+      )]
+  in
+  fst (Eliom.Shared.React.S.create ~default ~reset_default:true initial)
+
+type%client page =
+  { node : Dom_html.element Js.t
+  ; mutable scroll : int (* its scroll position, with [full_height] *)
+  }
+
+let%client page_node {node; _} = node
+
+(* Class "ot-active" is on all the visible pages, and only on them. Same thing
+   for their bullets and their titles in the ribbon. *)
+let%client set_active nodes pos size =
+  let class_ = Js.string "ot-active" in
+  List.iteri
+    (fun i node ->
+      if i >= pos && i < pos + size
+      then node##.classList##add class_
+      else node##.classList##remove class_
+    )
+    nodes
+
 type%client motion =
   | Still
   | Swiped (* it follows a finger *)
@@ -220,16 +271,6 @@ let%shared make_gen
     | Some _, `Variable ->
         invalid_arg
           "Ot.Carousel.make: make_transform with pages of variable size"
-  in
-  let pos_signal, pos_set = Eliom.Shared.React.S.create position in
-  let pos_post, pos_post_set = Eliom.Shared.React.S.create position in
-  let swipe_pos_sig =
-    [%client
-      (React.S.create 0. : float React.S.t * (?step:React.step -> float -> unit))]
-  in
-  let swipe_pos = [%client (fst ~%swipe_pos_sig : float React.S.t)] in
-  let swipe_pos_set =
-    [%client (snd ~%swipe_pos_sig : ?step:React.step -> float -> unit)]
   in
   (* We wrap all pages in a div in order to add class carpage,
      for efficiency reasons in CSS (avoids selector ".ot-car2>*")*)
@@ -280,32 +321,29 @@ let%shared make_gen
         )
       [d2]
   in
-  let nb_visible_elements, set_nb_visible_elements =
-    Eliom.Shared.React.S.create 1
-  in
-  let _ =
+  let signals =
     [%client
       ( let vertical = ~%vertical in
         let d2' = To_dom.of_element ~%d2 in
         let d = To_dom.of_element ~%d in
-        (* The scroll position of each page: *)
-        let scroll_pages = List.map (fun _ -> ref 0) ~%pages in
         let loop = ~%loop in
-        let pages' = List.map To_dom.of_element ~%pages in
-        let nb_pages = List.length pages' in
-        let pos_signal = ~%pos_signal in
-        let pos_set = ~%pos_set in
+        let pages =
+          List.map (fun p -> {node = To_dom.of_element p; scroll = 0}) ~%pages
+        in
+        let nb_pages = List.length pages in
         let page_size = ~%page_size in
         let measure () =
           match page_size with
           | `Equal -> equal_layout ~vertical ~nb_pages d d2'
-          | `Variable -> variable_layout ~vertical d2' pages'
+          | `Variable -> variable_layout ~vertical d2' (List.map page_node pages)
         in
         let layout = ref (measure ()) in
         (* The place of the current page. Without [loop], place [i] is page [i].
            With [loop], there is a place for each integer, and page [i] is at
            places [i], [i + nb_pages], [i - nb_pages]... *)
         let place = ref ~%position in
+        (* The place at the end of the last move *)
+        let reached = ref !place in
         let page_at place =
           if loop then ((place mod nb_pages) + nb_pages) mod nb_pages else place
         in
@@ -322,19 +360,71 @@ let%shared make_gen
             else !place + forward
           else page
         in
+        let transform ?offset place =
+          match page_size with
+          | `Equal ->
+              let delta =
+                Option.map (fun x -> Float.(to_int (round x))) offset
+              in
+              ~%make_transform ~vertical ?delta place
+          | `Variable ->
+              Swipe.translate
+                (if vertical then `Y else `X)
+                (Option.value offset ~default:0. -. !layout.rest place)
+        in
+        let mobile =
+          Swipe.create d2' ~transform:(fun offset -> transform ~offset !place)
+        in
+        let motion = ref Still in
         (**********************
-       setting class active on visible pages (only)
+       state
        *)
-        let set_active () =
-          (* Adding class "ot-active" to all visible pages *)
-          List.iteri
-            (fun i page ->
-              Manip.Class.remove page "ot-active";
-              let pos = React.S.value pos_signal in
-              if i >= pos && i < pos + React.S.value ~%nb_visible_elements
-              then (* Page is visible *) Manip.Class.add page "ot-active"
-            )
-            ~%pages
+        let initial_state =
+          { current = !place
+          ; reached_page = !place
+          ; visible_pages = 1
+          ; swiped = 0.
+          }
+        in
+        (* The last state that the program was told *)
+        let published = ref initial_state in
+        let current_changes, set_current = React.E.create () in
+        let reached_changes, set_reached = React.E.create () in
+        let visible_changes, set_visible = React.E.create () in
+        let swiped_changes, set_swiped = React.E.create () in
+        let current_state () =
+          { current = page_at !place
+          ; reached_page = page_at !reached
+          ; visible_pages = !layout.visible !place
+          ; swiped =
+              ( match !motion with
+              | Swiped -> !layout.moved !place (Swipe.offset mobile)
+              | Still | Going_to _ -> 0.
+              )
+          }
+        in
+        let show_active {current; visible_pages; _} =
+          set_active (List.map page_node pages) current visible_pages
+        in
+        (* Tells the program and the style sheet what changed. The signals that
+           do not change are not in the React step: the program can create
+           elements that depend on them. *)
+        let publish () =
+          let state = current_state () and previous = !published in
+          published := state;
+          if
+            state.current <> previous.current
+            || state.visible_pages <> previous.visible_pages
+          then show_active state;
+          let step = React.Step.create () in
+          if state.current <> previous.current
+          then set_current ~step state.current;
+          if state.visible_pages <> previous.visible_pages
+          then set_visible ~step state.visible_pages;
+          if state.swiped <> previous.swiped then set_swiped ~step state.swiped;
+          React.Step.execute step;
+          if state.reached_page <> previous.reached_page
+          then set_reached state.reached_page
         in
         (********************** end *)
         (**********************
@@ -358,19 +448,18 @@ let%shared make_gen
               (fun dist ->
                 margins := true;
                 let delta = max 0 (dist - int_of_float (Size.client_top d)) in
-                let pos = React.S.value pos_signal in
-                Lib.List.iteri2
-                  (fun i coli scrolli ->
+                let pos = page_at !place in
+                List.iteri
+                  (fun i page ->
                     if i <> pos
                     then
-                      let coli' = To_dom.of_element coli in
-                      coli'##.style##.marginTop
-                      := Js.string (string_of_int (delta - !scrolli) ^ "px")
+                      (page_node page)##.style##.marginTop
+                      := Js.string (string_of_int (delta - page.scroll) ^ "px")
                     else
                       (* we save the scroll position of active column: *)
-                      scrolli := delta
+                      page.scroll <- delta
                   )
-                  ~%pages scroll_pages
+                  pages
               )
               dist
         in
@@ -393,37 +482,20 @@ let%shared make_gen
             (fun dist ->
               margins := false;
               let delta = -max 0 (dist - int_of_float (Size.client_top d)) in
-              let pos = React.S.value pos_signal in
-              Lib.List.iteri2
-                (fun i coli scrolli ->
-                  let coli' = To_dom.of_element coli in
-                  coli'##.style##.marginTop := Js.string "0px";
+              let pos = page_at !place in
+              List.iteri
+                (fun i page ->
+                  (page_node page)##.style##.marginTop := Js.string "0px";
                   if i = pos
                   then
                     (Js.Unsafe.coerce Dom_html.window)##scrollBy
-                      0 (!scrolli + delta)
+                      0 (page.scroll + delta)
                 )
-                ~%pages scroll_pages
+                pages
             )
             dist
         in
         (********************** end *)
-        let transform ?offset place =
-          match page_size with
-          | `Equal ->
-              let delta =
-                Option.map (fun x -> Float.(to_int (round x))) offset
-              in
-              ~%make_transform ~vertical ?delta place
-          | `Variable ->
-              Swipe.translate
-                (if vertical then `Y else `X)
-                (Option.value offset ~default:0. -. !layout.rest place)
-        in
-        let mobile =
-          Swipe.create d2' ~transform:(fun offset -> transform ~offset !place)
-        in
-        let motion = ref Still in
         (* The position on the screen, also during a move. The size is 0 if the
            carousel is not displayed. *)
         let displayed_position () =
@@ -446,23 +518,14 @@ let%shared make_gen
         let report_position () =
           if not !following then Option.iter follow_move ~%onmove
         in
-        let show_place new_place =
+        let set_place new_place =
           place := new_place;
-          d2'##.style##.transform := Js.string (transform new_place);
-          let step = React.Step.create () in
-          pos_set ~step (page_at new_place);
-          ~%set_nb_visible_elements ~step (!layout.visible new_place);
-          ~%swipe_pos_set ~step 0.;
-          React.Step.execute step;
-          set_active ()
-        in
-        let update_swipe_pos offset =
-          ~%swipe_pos_set (!layout.moved !place offset)
+          d2'##.style##.transform := Js.string (transform new_place)
         in
         (* The current page does not move on the screen, even if the size of the
            previous ones changed *)
         let relayout () =
-          ( match page_size with
+          match page_size with
           | `Equal -> layout := measure ()
           | `Variable when size_along ~vertical d2' = 0 ->
               (* Not displayed: the last known layout is still the right one *)
@@ -470,16 +533,8 @@ let%shared make_gen
           | `Variable ->
               Swipe.update mobile (fun () ->
                   layout := measure ();
-                  d2'##.style##.transform := Js.string (transform !place)
-              );
-              if !motion = Swiped then update_swipe_pos (Swipe.offset mobile)
-          );
-          let visible = !layout.visible !place in
-          if visible <> React.S.value ~%nb_visible_elements
-          then (
-            ~%set_nb_visible_elements visible;
-            set_active ()
-          )
+                  set_place !place
+              )
         in
         (* To call before all moves, by the program or by a finger *)
         let start_move new_motion =
@@ -494,14 +549,16 @@ let%shared make_gen
            valid one, for example if the images of the pages are not loaded
            yet. *)
         let wanted = ref ~%position in
-        (* When the size of the pages or of the carousel changed *)
+        (* To call when the size of the pages or of the carousel changed *)
         let settle () =
-          let new_place = valid_place !wanted in
-          if !motion = Still && new_place <> !place
+          if
+            page_size = `Variable && !motion = Still
+            && valid_place !wanted <> !place
           then (
-            Swipe.update mobile (fun () -> show_place new_place);
-            ~%pos_post_set (page_at new_place)
-          )
+            Swipe.update mobile (fun () -> set_place (valid_place !wanted));
+            reached := !place
+          );
+          publish ()
         in
         let go_to ?velocity new_place =
           start_move (Going_to new_place);
@@ -515,12 +572,24 @@ let%shared make_gen
               motion := Still;
               unset_top_margin ();
               Manip.Class.remove ~%d2 ot_swiping;
-              ~%pos_post_set (page_at new_place);
-              match page_size with `Equal -> () | `Variable -> settle ()
+              reached := !place;
+              settle ()
             )
             mobile
-            (fun () -> show_place new_place)
+            (fun () -> set_place new_place; publish ())
         in
+        let signals =
+          { current_s = React.S.hold initial_state.current current_changes
+          ; reached_page_s =
+              React.S.hold initial_state.reached_page reached_changes
+          ; visible_pages_s =
+              React.S.hold initial_state.visible_pages visible_changes
+          ; swiped_s = React.S.hold initial_state.swiped swiped_changes
+          }
+        in
+        (* Even if the program does not use the signals *)
+        Eliom.Lib.Dom_reference.retain d ~keep:signals;
+        let publish_later = Lib.after_react_step publish in
         ( match page_size with
         | `Equal ->
             (*VVV I recompute the size everytime we touch the carousel
@@ -530,7 +599,7 @@ let%shared make_gen
             Eliom.Lib.Dom_reference.retain d
               ~keep:
                 (React.S.map
-                   (fun _ -> relayout ())
+                   (fun _ -> relayout (); publish ())
                    (if vertical then Size.height else Size.width)
                 )
         | `Variable -> ()
@@ -538,12 +607,15 @@ let%shared make_gen
         Lwt.async (fun () ->
             let* () = Nodeready.nodeready d2' in
             List.iter
-              (fun page -> Manip.Class.remove page "ot-car-before")
-              ~%pages;
+              (fun page ->
+                (page_node page)##.classList##remove (Js.string "ot-car-before")
+              )
+              pages;
             relayout ();
-            show_place (valid_place !wanted);
+            set_place (valid_place !wanted);
+            reached := !place;
             report_position ();
-            ~%pos_post_set (React.S.value pos_signal);
+            publish ();
             ( match page_size with
             | `Equal -> ()
             | `Variable ->
@@ -551,7 +623,9 @@ let%shared make_gen
                   new%js ResizeObserver.resizeObserver
                     (Js.wrap_callback (fun _ _ -> relayout (); settle ()))
                 in
-                List.iter (fun elt -> observer##observe elt) (d2' :: pages');
+                List.iter
+                  (fun elt -> observer##observe elt)
+                  (d2' :: List.map page_node pages);
                 Eliom.Lib.Dom_reference.retain d ~keep:observer
             );
             Lwt.return_unit
@@ -567,8 +641,9 @@ let%shared make_gen
               else (
                 ( match page_size with
                 | `Equal ->
-                    (* The size can change without a resize of the window *)
-                    relayout ()
+                    (* The size can change without a resize of the window. This
+                       function can be called during a React step. *)
+                    relayout (); publish_later ()
                 | `Variable ->
                     (* The observer does it. [relayout] calls [Swipe.update],
                        which calls this function. *)
@@ -579,8 +654,8 @@ let%shared make_gen
                 min 0. (first_offset -. rest last), first_offset
               )
             )
-            ~onstart:(fun () -> start_move Swiped)
-            ~onmove:update_swipe_pos
+            ~onstart:(fun () -> start_move Swiped; publish ())
+            ~onmove:(fun _ -> publish ())
             ~onend:(fun ~velocity offset ->
               let inertia =
                 velocity *. ~%transition_duration *. ~%inertia /. 2.
@@ -634,15 +709,17 @@ let%shared make_gen
                    )
              )
              ~%update
-          )
-        : unit
+          );
+        signals
+        : signals
       )]
   in
   { elt = d
-  ; pos = pos_signal
-  ; pos_post
-  ; vis_elts = nb_visible_elements
-  ; swipe_pos
+  ; pos = shared_signal position signals [%client fun s -> s.current_s]
+  ; pos_post =
+      shared_signal position signals [%client fun s -> s.reached_page_s]
+  ; vis_elts = shared_signal 1 signals [%client fun s -> s.visible_pages_s]
+  ; swipe_pos = [%client (~%signals.swiped_s : float React.S.t)]
   }
 
 let%shared make

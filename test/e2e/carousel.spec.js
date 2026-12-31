@@ -577,6 +577,20 @@ test.describe("ribbon", () => {
   });
 });
 
+test("widgets created when the signals change", async ({ page }) => {
+  await open(page, "created-widgets");
+  for (const i of [1, 2]) {
+    await page.click("#next");
+    await expect(text(page, "pos_post")).toHaveText(String(i));
+  }
+  await expect(page.locator("#next")).toHaveClass(/ot-blurred/);
+  await expect(page.locator("#bullets2 li").nth(2)).toHaveClass(/ot-active/);
+  await page.evaluate(() => (document.querySelector(".ot-car2").style.width = "100%"));
+  await page.setViewportSize({ width: 500, height: 600 });
+  await expect(page.locator("#bullets1 li").nth(2)).toHaveClass(/ot-active/);
+  await expect(page.locator("#next")).not.toHaveClass(/ot-blurred/);
+});
+
 test.describe("moving carousel", () => {
   test.beforeEach(async ({ page }) => {
     await open(page, "carousel");

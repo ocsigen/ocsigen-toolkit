@@ -369,6 +369,36 @@ let ribbon_page () =
   ]
   @ state
 
+(* A button created again at the end of each move, and bullets created again when
+   the number of visible pages changes *)
+let created_widgets_page () =
+  let update, change = React.E.create () in
+  let {Ot.Carousel.elt; pos; pos_post; vis_elts; _} =
+    Ot.Carousel.make
+      ~a:[F.a_id "carousel"; F.a_class ["half"]]
+      ~update (List.mapi page colours)
+  in
+  let length = List.length colours in
+  let bullets size =
+    F.div
+      ~a:[F.a_id (Printf.sprintf "bullets%d" size)]
+      [Ot.Carousel.bullets ~change ~pos ~length ()]
+  in
+  let next _ =
+    F.div
+      [ Ot.Carousel.next
+          ~a:[F.a_id "next"]
+          ~change ~pos ~vis_elts ~length
+          [F.txt "next"]
+      ]
+  in
+  [ (elt :> Html_types.div_content elt)
+  ; R.node (React.S.map ~eq:( == ) next pos_post)
+  ; R.node (React.S.map ~eq:( == ) bullets vis_elts)
+  ; show_int "pos" pos
+  ; show_int "pos_post" pos_post
+  ]
+
 let drawer_page ?transition_duration ?opened ?wrap_close position =
   let closed, on_close = counter () in
   let openings, on_open = counter () in
@@ -688,6 +718,7 @@ let show_page () =
     | "#nested" -> nested_page ()
     | "#raising" -> raising_page ()
     | "#ribbon" -> ribbon_page ()
+    | "#created-widgets" -> created_widgets_page ()
     | "#wheel" -> wheel_page 30 ()
     | "#wheel-short" -> wheel_page 3 ()
     | "#wheel-loop" -> wheel_page ~loop:true 30 ()
