@@ -6,7 +6,8 @@
     margin-top: -85px;
     height: 85px;
     padding: 15px;
-  }
+    box-sizing: border-box;
+}
 
 .ot-pull-refresh-container .ot-pull-refresh-display-none {
     display: none ;

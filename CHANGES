@@ -152,6 +152,9 @@
 * Ot.Tip: with ot-tip-left and ot-tip-right, ot-tip-src was at the wrong side of
   the tip, far from the element. The default class, ot-tip-container, has the
   same style as ot-tip-menu: the tip was not next to the element.
+* Ot.Pulltorefresh: the default space above the content was 30px too high, and
+  its bottom was visible, without box-sizing: border-box in your style sheet.
+  If you change its height and its margin-top, the height includes the padding.
 
 ===== 5.0.0 (2026-11-26) =====
 * Module namespace modernization

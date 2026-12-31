@@ -41,9 +41,7 @@
     ]}
 
     [ot_pull_to_refresh.css] is required, with [ot_icons.css] and
-    [ot_spinner.css] for the default spinner. It expects
-    [box-sizing: border-box] on the elements with class
-    [ot-pull-refresh-head-container]: the demo adds it. *)
+    [ot_spinner.css] for the default spinner. *)
 
 (** Represents the state of the gesture behavior.
  `Pulling` happens while the motion hasn't reached the threshold.
@@ -93,7 +91,7 @@ val make :
    that space needs a fixed height.
    If you want to give a custom display function, you also need to
    re-style the class `ot-pull-refresh-head-container`
-   to override its height and top-margin.
+   to override its height (with the padding) and top-margin.
    (default displays a spinner until success or failure)
    [content] is the html element from which the container is created.
    Finally, user needs to provide an [afterPull] function to refresh the

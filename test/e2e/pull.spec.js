@@ -78,3 +78,10 @@ test("the page still scrolls", async ({ page, browserName }) => {
   await expect(refreshed(page)).toHaveText("0");
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
 });
+
+test("the default space above the content is hidden", async ({ page }) => {
+  const head = await page
+    .locator(".ot-pull-refresh-head-container")
+    .evaluate((e) => e.getBoundingClientRect().bottom);
+  expect(head).toBeLessThanOrEqual(0);
+});
