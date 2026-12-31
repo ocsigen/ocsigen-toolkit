@@ -185,27 +185,31 @@ let email name =
 let any_city name = Some {name; country = "-"}
 let focus_submit () = (Dom_html.getElementById "submit")##focus
 
-let page ?(content = []) i colour =
+let page ?(content = []) ?(style = "height: 150px") i colour =
   F.div
     ~a:
       [ F.a_id (Printf.sprintf "page%d" i)
-      ; F.a_style ("height: 150px; background: " ^ colour)
+      ; F.a_style (Printf.sprintf "%s; background: %s" style colour)
       ]
     content
 
-let carousel ?vertical ?disabled pages =
+let carousel ?vertical ?position ?disabled ?page_size pages =
   let update, change = React.E.create () in
-  let {Ot.Carousel.elt; pos; pos_post; swipe_pos; _} =
-    Ot.Carousel.make ~a:[F.a_id "carousel"] ?vertical ?disabled ~update pages
+  let {Ot.Carousel.elt; pos; pos_post; swipe_pos; vis_elts} =
+    Ot.Carousel.make
+      ~a:[F.a_id "carousel"]
+      ?vertical ?position ?disabled ?page_size ~update pages
   in
   ( elt
   , pos
   , change
   , [ show_int "pos" pos
     ; show_int "pos_post" pos_post
+    ; show_int "vis_elts" vis_elts
     ; show "swipe_pos" (React.S.map (Printf.sprintf "%.2f") swipe_pos)
     ; button "last" (fun () -> change (`Goto (List.length pages - 1)))
     ; button "next" (fun () -> change `Next)
+    ; button "prev" (fun () -> change `Prev)
     ] )
 
 let carousel_page ?vertical () =
@@ -238,11 +242,73 @@ let early_page () =
   change (`Goto 2);
   (elt :> Html_types.div_content elt) :: state
 
+(* Pages of different sizes in a carousel of 300px (150px if it is vertical) *)
+let variable_pages ?(vertical = false) sizes =
+  let property = if vertical then "height" else "width" in
+  let page i size =
+    let style = Printf.sprintf "%s: %dpx; min-height: 100%%" property size in
+    page ~style i (List.nth colours (i mod List.length colours))
+  in
+  List.mapi page sizes
+
+let variable_carousel ?vertical ?position sizes =
+  carousel ?vertical ?position ~page_size:`Variable
+    (variable_pages ?vertical sizes)
+
+let variable_page ?vertical ?position sizes =
+  let elt, _, change, state = variable_carousel ?vertical ?position sizes in
+  let goto i _ =
+    button (Printf.sprintf "goto%d" i) (fun () -> change (`Goto i))
+  in
+  ((elt :> Html_types.div_content elt) :: List.mapi goto sizes) @ state
+
+(* What the browser displays before the program starts, when the server generates
+   the page *)
+let static_page ~position sizes =
+  let elt, _, _, _ = variable_carousel ~position sizes in
+  let container = D.div [] in
+  Dom.appendChild
+    (To_dom.of_element container)
+    ((To_dom.of_element elt)##cloneNode Js._true);
+  [container]
+
+let sizes = [120; 260; 90; 200; 60; 100]
+
+(* Only the pages that were visible are loaded *)
+let lazy_page ?page_size ?make_page_attribute class_ =
+  let generator i colour () = Lwt.return (page i colour) in
+  let container = D.div [] in
+  let update, change = React.E.create () in
+  Lwt.async (fun () ->
+      Lwt.map
+        (fun {Ot.Carousel.elt; _} -> Manip.appendChild container elt)
+        (Ot.Carousel.make_lazy
+           ~a:[F.a_id "carousel"; F.a_class [class_]]
+           ?page_size ?make_page_attribute ~update
+           (List.mapi generator colours)
+        )
+  );
+  [container; button "next" (fun () -> change `Next)]
+
+(* It is not possible to choose the transformation with pages of variable size *)
+let transform_page () =
+  let message =
+    try
+      ignore
+        (Ot.Carousel.make ~page_size:`Variable
+           ~make_transform:(fun ~vertical:_ ?delta:_ _ -> "none")
+           (variable_pages sizes)
+        );
+      "no exception"
+    with Invalid_argument _ -> "Invalid_argument"
+  in
+  [F.p ~a:[F.a_id "message"] [F.txt message]]
+
 (* Two carousels: each one follows the other *)
-let synchronized_page () =
-  let elt, pos, change, state = carousel (List.mapi page colours) in
+let synchronized_page ?position ?page_size make_pages =
+  let elt, pos, change, state = carousel ?position ?page_size (make_pages ()) in
   let update, change' = React.E.create () in
-  let other = Ot.Carousel.make ~update (List.mapi page colours) in
+  let other = Ot.Carousel.make ?position ?page_size ~update (make_pages ()) in
   let follow pos change =
     React.E.map (fun pos -> change (`Goto pos)) (React.S.changes pos)
   in
@@ -670,7 +736,26 @@ let show_page () =
     | "#arrow-keys" -> arrow_keys_page ()
     | "#arrow-keys-vertical" -> arrow_keys_page ~vertical:true ()
     | "#early" -> early_page ()
-    | "#synchronized" -> synchronized_page ()
+    | "#variable" -> variable_page sizes
+    | "#variable-position" -> variable_page ~position:2 sizes
+    | "#variable-too-far" -> variable_page ~position:10 sizes
+    | "#variable-negative" -> variable_page ~position:(-1) sizes
+    | "#variable-transform" -> transform_page ()
+    | "#variable-lazy" ->
+        lazy_page ~page_size:`Variable
+          ~make_page_attribute:(fun ~vertical:_ _ ->
+            [F.a_style "flex-basis: 40%"]
+          )
+          "variable"
+    | "#variable-synchronized" ->
+        synchronized_page ~position:2 ~page_size:`Variable (fun () ->
+            variable_pages sizes
+        )
+    | "#variable-static" -> static_page ~position:2 sizes
+    | "#variable-vertical" -> variable_page ~vertical:true [60; 100; 30; 120; 80]
+    | "#variable-empty" -> variable_page []
+    | "#lazy" -> lazy_page "half"
+    | "#synchronized" -> synchronized_page (fun () -> List.mapi page colours)
     | "#nested" -> nested_page ()
     | "#raising" -> raising_page ()
     | "#ribbon" -> ribbon_page ()

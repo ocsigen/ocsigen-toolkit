@@ -29,7 +29,7 @@ type%client swipe =
   ; mutable position : float (* its current offset *)
   ; mutable history : (float * float) list
         (* its last offsets with their time in ms, last one first *)
-  ; resting_transform : Js.js_string Js.t
+  ; mutable resting_transform : Js.js_string Js.t
   ; transition : Js.js_string Js.t
   }
 
@@ -66,6 +66,20 @@ let%client draw t offset =
   t.elt##.style##.transform := Js.string (t.transform offset)
 
 let%client no_transition t = t.elt##.style##.transition := Js.string "none"
+
+(* [f] changes the style. A transition of the style sheet of the application
+   would run at the same time as the animation. Reading the style applies the
+   changes now. *)
+let%client without_transition t f =
+  let style = t.elt##.style in
+  let transition = style##.transition in
+  no_transition t;
+  Fun.protect
+    ~finally:(fun () -> style##.transition := transition)
+    (fun () ->
+      f ();
+      ignore (Dom_html.window##getComputedStyle t.elt)##.transform
+    )
 
 (* Forgets the animation or the swipe: the element is at its resting position *)
 let%client stop t =
@@ -115,38 +129,30 @@ let%client timing ~duration ~velocity start =
   let y1 = x1 *. speed *. duration in
   duration, Printf.sprintf "cubic-bezier(%.2f, %.3f, 0, 1)" x1 y1
 
+(* The resting position is only in the style: the animation goes from [from] to
+   what the style says. *)
+let%client keyframes from =
+  object%js
+    val transform = Js.array [|Js.string from|]
+    val offset = Js.float 0.
+  end
+
 let%client animate t ~duration ~velocity ~from start =
   let duration, easing = timing ~duration ~velocity start in
-  t.elt##animate_options
-    object%js
-      val transform = Js.array [|Js.string from|]
-      val offset = Js.float 0.
-    end
+  t.elt##animate_options (keyframes from)
     (Dom_html.makeKeyframeAnimationOptions
        ~duration:(Js.float (duration *. 1000.))
        ~easing:(Js.string easing) ()
     )
 
-(* The resting position is only in the style: the animation goes from the
-   current position to what the style says. *)
 let%client move ?(duration = 0.3) ?(velocity = 0.) ?(onend = ignore) ~by t f =
   let offset = offset t in
   let from = t.transform offset in
   let start = offset -. by in
   stop t;
-  let style = t.elt##.style in
-  (* A transition of the style sheet of the application would run at the same
-     time as the animation. Reading the style applies the changes now. *)
-  let transition = style##.transition in
-  no_transition t;
-  Fun.protect
-    ~finally:(fun () -> style##.transition := transition)
-    (fun () ->
-      f ();
-      ignore (Dom_html.window##getComputedStyle t.elt)##.transform
-    );
+  without_transition t f;
   let finish () =
-    style##.willChange := Js.string "";
+    t.elt##.style##.willChange := Js.string "";
     onend ()
   in
   if start = 0. || duration <= 0. || reduced_motion ()
@@ -235,6 +241,36 @@ let%client is_followed {swipeable = {t; _}; swipe; _} =
 
 let%client limits {enabled; range; _} =
   if enabled () then Some (range ()) else None
+
+let%client update t f =
+  without_transition t (fun () ->
+      match t.state with
+      | Resting -> f ()
+      | Moving {animation; start} ->
+          f ();
+          (* The progress of the animation does not change *)
+          Js.Opt.iter animation##.effect_ (fun effect_ ->
+              let effect_ : Dom_html.keyframeEffect Js.t =
+                Js.Unsafe.coerce effect_
+              in
+              effect_##setKeyframes (keyframes (t.transform start))
+          )
+      | Swiped swipe ->
+          let style = t.elt##.style in
+          style##.transform := swipe.resting_transform;
+          f ();
+          swipe.resting_transform <- style##.transform;
+          draw t swipe.position
+  );
+  match !current with
+  | Some {phase = Taken {followers; _}; _} ->
+      List.iter
+        (fun ({swipeable; _} as follower) ->
+          if swipeable.t == t && is_followed follower
+          then follower.limits <- Some (swipeable.range ())
+        )
+        followers
+  | Some {phase = Undecided; _} | None -> ()
 
 (* The history up to the first position older than [velocity_time] *)
 let%client rec recent ~time = function

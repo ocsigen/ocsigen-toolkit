@@ -25,6 +25,25 @@
         flex-grow: 0 ;
 }
 
+/* Pages of variable size: the one of their content, or flex-basis. Without
+   min-width, a large content would make the page larger than flex-basis. */
+.ot-carousel.ot-variable.ot-horizontal > .ot-car2 > .ot-carpage {
+    width: auto ;
+    min-width: 0 ;
+    max-width: 100% ;
+}
+
+.ot-carousel.ot-variable.ot-vertical > .ot-car2 > .ot-carpage {
+    height: auto ;
+    min-height: 0 ;
+    max-height: 100% ;
+}
+
+/* The pages before the initial one, until the client program starts */
+.ot-carousel.ot-variable > .ot-car2 > .ot-carpage.ot-car-before {
+    display: none ;
+}
+
 .ot-carousel.ot-horizontal {
     touch-action: pan-y;
 }

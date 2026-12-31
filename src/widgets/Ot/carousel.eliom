@@ -20,8 +20,6 @@
  *)
 (*
    TODO:
- - Make it possible to have a non integer number of visible pages,
-   (with last page aligned to the right of carousel).
  - Make it possible to change the number of pages dynamically
  - Circular carousel (swipe to first page after last page): only for the wheel
    for now
@@ -64,10 +62,137 @@ type%shared 'a t =
   ; swipe_pos : float React.S.t Eliom.Client_value.t
   }
 
+(* The places of the pages, computed from the sizes measured by the browser *)
+type%client layout =
+  { last : int (* the last position *)
+  ; rest : int -> float
+        (* the distance in pixels between the first position and this one *)
+  ; moved : int -> float -> float
+        (* [moved pos offset] is the number of pages between [pos] and a place at
+           [offset] pixels from it. It is positive after [pos], for a negative
+           offset. *)
+  ; visible : int -> int
+        (* the number of fully visible pages at this position, at least 1 *)
+  }
+
+let%client size_along ~vertical elt =
+  if vertical then elt##.offsetHeight else elt##.offsetWidth
+
+(* All the pages have the size of [container] *)
+let%client equal_layout ~vertical ~nb_pages carousel container =
+  let size = size_along ~vertical container in
+  let visible =
+    if size = 0
+    then 1
+    else
+      (* +1 below is to avoid rounding error observed on Chrome for MacOS: *)
+      (* We consider that 1 element is visible when less than 1 is visible
+         (for example if we want margins between elements) *)
+      max 1 (truncate (float (size_along ~vertical carousel + 1) /. float size))
+  in
+  { last = max 0 (nb_pages - visible)
+  ; rest = (fun pos -> float (pos * size))
+  ; moved = (fun _ offset -> -.offset /. float size)
+  ; visible = (fun _ -> visible)
+  }
+
+(* The beginning and the end of each page, from the beginning of the first one.
+   The browser gives no place to a page that is not displayed: it is at the end
+   of the previous one. *)
+let%client page_bounds ~vertical pages =
+  let start page = if vertical then page##.offsetTop else page##.offsetLeft in
+  let _, bounds =
+    List.fold_left
+      (fun (origin, bounds) page ->
+        let size = size_along ~vertical page in
+        let previous_end = match bounds with [] -> 0 | (_, e) :: _ -> e in
+        match origin with
+        | _ when size = 0 -> origin, (previous_end, previous_end) :: bounds
+        | None -> Some (start page), (0, size) :: bounds
+        | Some origin' ->
+            let start = start page - origin' in
+            origin, (start, start + size) :: bounds
+      )
+      (None, []) pages
+  in
+  Array.of_list (List.rev bounds)
+
+(* Each page has its own size. The first one is at the beginning of [container],
+   and the last one at its end. The sizes are rounded by the browser, hence the
+   tolerance of 1 pixel. *)
+let%client variable_layout ~vertical container pages =
+  let bounds = page_bounds ~vertical pages in
+  let starts = Array.map fst bounds and ends = Array.map snd bounds in
+  let nb_pages = Array.length bounds in
+  let size = size_along ~vertical container in
+  let max_rest =
+    if nb_pages = 0
+    then 0
+    else if size = 0
+    then (* The carousel is not displayed: all positions are possible *) max_int
+    else max 0 (ends.(nb_pages - 1) - size)
+  in
+  (* The initial position given by the program can be wrong *)
+  let existing pos = max 0 (min pos (nb_pages - 1)) in
+  let rest pos =
+    if nb_pages = 0 then 0 else min starts.(existing pos) max_rest
+  in
+  let rec find_last pos =
+    if pos >= nb_pages - 1 || starts.(pos) >= max_rest - 1
+    then pos
+    else find_last (pos + 1)
+  in
+  let last = find_last 0 in
+  let ratio distance length =
+    if length <= 0 then 0. else distance /. float length
+  in
+  (* The place at [distance] pixels from the first position, as a number of
+     pages. It is linear between two positions. If several positions are at the
+     same place, because of pages of size 0, [current] is preferred. *)
+  let position_at ~current distance =
+    let rec find pos =
+      let next = float (rest (pos + 1)) in
+      if pos < last && (next < distance || (next = distance && pos < current))
+      then find (pos + 1)
+      else pos
+    in
+    let pos = find 0 in
+    let length =
+      if pos < last
+      then rest (pos + 1) - rest pos
+      else if nb_pages = 0
+      then 0
+      else ends.(pos) - starts.(pos)
+    in
+    float pos +. ratio (distance -. float (rest pos)) length
+  in
+  let visible pos =
+    let pos = existing pos in
+    let limit = rest pos + size + 1 in
+    let rec count n =
+      if pos + n < nb_pages && ends.(pos + n) <= limit then count (n + 1) else n
+    in
+    if size = 0 then 1 else max 1 (count 0)
+  in
+  { last
+  ; rest = (fun pos -> float (rest pos))
+  ; moved =
+      (fun pos offset ->
+        position_at ~current:pos (float (rest pos) -. offset) -. float pos
+      )
+  ; visible
+  }
+
+type%client motion =
+  | Still
+  | Swiped (* it follows a finger *)
+  | Going_to of int (* it goes by itself to this place *)
+
 (* See [make]. If [loop] is true, the first page comes after the last one:
    [make_transform] must show each page again every [n] positions, where [n] is
-   the number of pages. [onmove] gets the position on the screen when the carousel
-   enters the page, then in each frame while it moves and once after that. *)
+   the number of pages, and all the pages must have the same size. [onmove]
+   gets the position on the screen when the carousel enters the page, then in
+   each frame while it moves and once after that. *)
 let%shared make_gen
     ~loop
     ?(onmove : (float -> unit) Eliom.Client_value.t option)
@@ -83,10 +208,19 @@ let%shared make_gen
        )
     ?(disabled = Eliom.Shared.React.S.const false)
     ?(full_height = `No)
-    ?(make_transform = [%shared default_make_transform])
+    ?(page_size : [`Equal | `Variable] = `Equal)
+    ?make_transform
     ?(make_page_attribute = [%shared fun ~vertical:_ _ -> []])
     l =
   let a = (a :> Html_types.div_attrib attrib list) in
+  let make_transform =
+    match make_transform, page_size with
+    | None, _ -> [%shared default_make_transform]
+    | Some f, `Equal -> f
+    | Some _, `Variable ->
+        invalid_arg
+          "Ot.Carousel.make: make_transform with pages of variable size"
+  in
   let pos_signal, pos_set = Eliom.Shared.React.S.create position in
   let pos_post, pos_post_set = Eliom.Shared.React.S.create position in
   let swipe_pos_sig =
@@ -105,6 +239,12 @@ let%shared make_gen
         let clss =
           if i >= position && i < position + 1
           then ["ot-carpage"; "ot-active"]
+          else if page_size = `Variable && i < position
+          then
+            (* The place of the initial page is not known before the browser
+               measures the pages. Without the previous ones, it is the first
+               one. *)
+            ["ot-carpage"; "ot-car-before"]
           else ["ot-carpage"]
         in
         D.div
@@ -117,7 +257,7 @@ let%shared make_gen
       l
   in
   let initial_translation =
-    if position = 0
+    if position = 0 || page_size = `Variable
     then []
     else
       [ a_style
@@ -132,14 +272,14 @@ let%shared make_gen
       ~a:
         (a_class
            ("ot-carousel"
-           :: (if vertical then "ot-vertical" else "ot-horizontal")
-           :: (if full_height = `No then [] else ["ot-full-height"])
+            :: (if vertical then "ot-vertical" else "ot-horizontal")
+            :: (if full_height = `No then [] else ["ot-full-height"])
+           @ match page_size with `Equal -> [] | `Variable -> ["ot-variable"]
            )
         :: a
         )
       [d2]
   in
-  let maxi = List.length pages - 1 in
   let nb_visible_elements, set_nb_visible_elements =
     Eliom.Shared.React.S.create 1
   in
@@ -150,38 +290,18 @@ let%shared make_gen
         let d = To_dom.of_element ~%d in
         (* The scroll position of each page: *)
         let scroll_pages = List.map (fun _ -> ref 0) ~%pages in
-        let width_element () =
-          if vertical then d2'##.offsetHeight else d2'##.offsetWidth
-        in
-        let comp_nb_visible_elements () =
-          (* Number of fully visible pages *)
-          (* Returns at least 1 *)
-          (* We suppose that all elements have the same width *)
-          let width_element = width_element () in
-          if width_element = 0
-          then 1
-          else
-            let width_carousel =
-              if vertical then d##.offsetHeight else d##.offsetWidth
-            in
-            (* +1 below is to avoid rounding error observed on Chrome for MacOS: *)
-            (* We consider that 1 element is visible when less than 1 is visible
-           (for example if we want margins between elements) *)
-            max 1 (truncate (float (width_carousel + 1) /. float width_element))
-        in
-        let update_nb_visible_elements () =
-          ~%set_nb_visible_elements (comp_nb_visible_elements ())
-        in
-        Lwt.async (fun () ->
-            let* () = Nodeready.nodeready d2' in
-            update_nb_visible_elements ();
-            Lwt.return_unit
-        );
-        let maxi () = ~%maxi - React.S.value ~%nb_visible_elements + 1 in
         let loop = ~%loop in
-        let nb_pages = ~%maxi + 1 in
+        let pages' = List.map To_dom.of_element ~%pages in
+        let nb_pages = List.length pages' in
         let pos_signal = ~%pos_signal in
         let pos_set = ~%pos_set in
+        let page_size = ~%page_size in
+        let measure () =
+          match page_size with
+          | `Equal -> equal_layout ~vertical ~nb_pages d d2'
+          | `Variable -> variable_layout ~vertical d2' pages'
+        in
+        let layout = ref (measure ()) in
         (* The place of the current page. Without [loop], place [i] is page [i].
            With [loop], there is a place for each integer, and page [i] is at
            places [i], [i + nb_pages], [i - nb_pages]... *)
@@ -190,7 +310,7 @@ let%shared make_gen
           if loop then ((place mod nb_pages) + nb_pages) mod nb_pages else place
         in
         let valid_place place =
-          if loop then place else max 0 (min place (maxi ()))
+          if loop then place else max 0 (min place !layout.last)
         in
         (* The place of [page] that is the nearest to the current one *)
         let nearest_place page =
@@ -288,27 +408,35 @@ let%shared make_gen
             dist
         in
         (********************** end *)
-        let mobile =
-          Swipe.create d2' ~transform:(fun offset ->
-              ~%make_transform ~vertical
-                ~delta:Float.(to_int (round offset))
-                !place
-          )
+        let transform ?offset place =
+          match page_size with
+          | `Equal ->
+              let delta =
+                Option.map (fun x -> Float.(to_int (round x))) offset
+              in
+              ~%make_transform ~vertical ?delta place
+          | `Variable ->
+              Swipe.translate
+                (if vertical then `Y else `X)
+                (Option.value offset ~default:0. -. !layout.rest place)
         in
+        let mobile =
+          Swipe.create d2' ~transform:(fun offset -> transform ~offset !place)
+        in
+        let motion = ref Still in
         (* The position on the screen, also during a move. The size is 0 if the
            carousel is not displayed. *)
         let displayed_position () =
           match Swipe.offset mobile with
           | 0. -> float !place
-          | offset -> float !place -. (offset /. float (width_element ()))
+          | offset -> float !place +. !layout.moved !place offset
         in
-        let moving = ref false in
         (* Whether [follow_move] will be called in the next frame *)
         let following = ref false in
         let rec follow_move onmove =
           onmove (displayed_position ());
-          following := !moving;
-          if !moving
+          following := !motion <> Still;
+          if !following
           then
             ignore
               (Dom_html.window##requestAnimationFrame
@@ -320,90 +448,155 @@ let%shared make_gen
         in
         let show_place new_place =
           place := new_place;
-          d2'##.style##.transform
-          := Js.string (~%make_transform ~vertical new_place);
+          d2'##.style##.transform := Js.string (transform new_place);
           let step = React.Step.create () in
           pos_set ~step (page_at new_place);
+          ~%set_nb_visible_elements ~step (!layout.visible new_place);
           ~%swipe_pos_set ~step 0.;
           React.Step.execute step;
           set_active ()
         in
+        let update_swipe_pos offset =
+          ~%swipe_pos_set (!layout.moved !place offset)
+        in
+        (* The current page does not move on the screen, even if the size of the
+           previous ones changed *)
+        let relayout () =
+          ( match page_size with
+          | `Equal -> layout := measure ()
+          | `Variable when size_along ~vertical d2' = 0 ->
+              (* Not displayed: the last known layout is still the right one *)
+              ()
+          | `Variable ->
+              Swipe.update mobile (fun () ->
+                  layout := measure ();
+                  d2'##.style##.transform := Js.string (transform !place)
+              );
+              if !motion = Swiped then update_swipe_pos (Swipe.offset mobile)
+          );
+          let visible = !layout.visible !place in
+          if visible <> React.S.value ~%nb_visible_elements
+          then (
+            ~%set_nb_visible_elements visible;
+            set_active ()
+          )
+        in
         (* To call before all moves, by the program or by a finger *)
-        let start_move () =
-          update_nb_visible_elements ();
+        let start_move new_motion =
+          motion := new_motion;
           Manip.Class.add ~%d2 ot_swiping;
           set_top_margin ();
-          moving := true;
+          (* After the margins: a scroll bar can appear *)
+          relayout ();
           report_position ()
         in
-        (* The place where the carousel goes by itself *)
-        let target = ref None in
+        (* The last place asked by the user or the program. It is not always a
+           valid one, for example if the images of the pages are not loaded
+           yet. *)
+        let wanted = ref ~%position in
+        (* When the size of the pages or of the carousel changed *)
+        let settle () =
+          let new_place = valid_place !wanted in
+          if !motion = Still && new_place <> !place
+          then (
+            Swipe.update mobile (fun () -> show_place new_place);
+            ~%pos_post_set (page_at new_place)
+          )
+        in
         let go_to ?velocity new_place =
-          start_move ();
+          start_move (Going_to new_place);
+          wanted :=
+            if loop then new_place else max 0 (min new_place (nb_pages - 1));
           let new_place = valid_place new_place in
-          target := Some new_place;
-          let pages = !place - new_place in
+          motion := Going_to new_place;
           Swipe.move ~duration:~%transition_duration ?velocity
-            ~by:(float (pages * width_element ()))
+            ~by:(!layout.rest !place -. !layout.rest new_place)
             ~onend:(fun () ->
-              target := None;
-              moving := false;
+              motion := Still;
               unset_top_margin ();
               Manip.Class.remove ~%d2 ot_swiping;
-              ~%pos_post_set (page_at new_place)
+              ~%pos_post_set (page_at new_place);
+              match page_size with `Equal -> () | `Variable -> settle ()
             )
             mobile
             (fun () -> show_place new_place)
         in
-        (*VVV I recompute the size everytime we touch the carousel
-        and when the window is resized (?).
-        Should be: every time the carousel size or content size changes
-        and/or: provide a function to recompute size *)
-        Eliom.Lib.Dom_reference.retain d
-          ~keep:
-            (React.S.map
-               (fun _ -> update_nb_visible_elements ())
-               (if vertical then Size.height else Size.width)
-            );
+        ( match page_size with
+        | `Equal ->
+            (*VVV I recompute the size everytime we touch the carousel
+            and when the window is resized (?).
+            Should be: every time the carousel size or content size changes
+            and/or: provide a function to recompute size *)
+            Eliom.Lib.Dom_reference.retain d
+              ~keep:
+                (React.S.map
+                   (fun _ -> relayout ())
+                   (if vertical then Size.height else Size.width)
+                )
+        | `Variable -> ()
+        );
         Lwt.async (fun () ->
             let* () = Nodeready.nodeready d2' in
-            show_place (valid_place !place);
+            List.iter
+              (fun page -> Manip.Class.remove page "ot-car-before")
+              ~%pages;
+            relayout ();
+            show_place (valid_place !wanted);
             report_position ();
             ~%pos_post_set (React.S.value pos_signal);
+            ( match page_size with
+            | `Equal -> ()
+            | `Variable ->
+                let observer =
+                  new%js ResizeObserver.resizeObserver
+                    (Js.wrap_callback (fun _ _ -> relayout (); settle ()))
+                in
+                List.iter (fun elt -> observer##observe elt) (d2' :: pages');
+                Eliom.Lib.Dom_reference.retain d ~keep:observer
+            );
             Lwt.return_unit
         );
-        ( if ~%swipeable
-          then
-            let width () = float (width_element ()) in
-            Swipe.gesture
-              ~axis:(if vertical then `Y else `X)
-              ~enabled:(fun () -> not (React.S.value ~%disabled))
-              ~range:(fun () ->
-                if loop || ~%allow_overswipe
-                then neg_infinity, infinity
-                else (
-                  (* The size can change without a resize of the window *)
-                  update_nb_visible_elements ();
-                  let width = width () in
-                  ( width *. float (min 0 (!place - maxi ()))
-                  , width *. float !place )
-                )
+        if ~%swipeable
+        then
+          Swipe.gesture
+            ~axis:(if vertical then `Y else `X)
+            ~enabled:(fun () -> not (React.S.value ~%disabled))
+            ~range:(fun () ->
+              if loop || ~%allow_overswipe
+              then neg_infinity, infinity
+              else (
+                ( match page_size with
+                | `Equal ->
+                    (* The size can change without a resize of the window *)
+                    relayout ()
+                | `Variable ->
+                    (* The observer does it. [relayout] calls [Swipe.update],
+                       which calls this function. *)
+                    ()
+                );
+                let {rest; last; _} = !layout in
+                let first_offset = rest !place in
+                min 0. (first_offset -. rest last), first_offset
               )
-              ~onstart:(fun () ->
-                target := None;
-                start_move ()
-              )
-              ~onmove:(fun offset -> ~%swipe_pos_set (-.offset /. width ()))
-              ~onend:(fun ~velocity offset ->
-                let inertia =
-                  velocity *. ~%transition_duration *. ~%inertia /. 2.
-                in
-                let pages = Float.round ((offset +. inertia) /. width ()) in
-                go_to ~velocity (!place - int_of_float pages)
-              )
-              ~oncancel:(fun _ -> go_to !place)
-              d mobile
-        );
+            )
+            ~onstart:(fun () -> start_move Swiped)
+            ~onmove:update_swipe_pos
+            ~onend:(fun ~velocity offset ->
+              let inertia =
+                velocity *. ~%transition_duration *. ~%inertia /. 2.
+              in
+              relayout ();
+              let pages =
+                Float.round (!layout.moved !place (offset +. inertia))
+              in
+              let new_place = valid_place (!place + int_of_float pages) in
+              (* Several positions can be at the same place, because of pages of
+                 size 0 *)
+              let same_place = !layout.rest new_place = !layout.rest !place in
+              go_to ~velocity (if same_place then !place else new_place)
+            )
+            ~oncancel:(fun _ -> go_to !place)
+            d mobile;
         ignore
           (Option.map
              (fun update ->
@@ -414,12 +607,21 @@ let%shared make_gen
                            match v with
                            | `Goto page ->
                                let new_place = nearest_place page in
-                               (* Do not restart the move, for example if the
-                                  event comes from the change of [pos] *)
-                               if !target <> Some (valid_place new_place)
-                               then go_to new_place
+                               (* The event can come from the change of
+                                  [pos], for example if another carousel follows
+                                  this one: do not restart the move, nor forget
+                                  the place wanted. It is not possible to
+                                  distinguish it from a request of the user. *)
+                               let already_there =
+                                 match !motion, page_size with
+                                 | Going_to target, _ ->
+                                     target = valid_place new_place
+                                 | Still, `Variable -> new_place = !place
+                                 | Still, `Equal | Swiped, _ -> false
+                               in
+                               if not already_there then go_to new_place
                            | `Next ->
-                               if loop || !place < maxi ()
+                               if loop || !place < !layout.last
                                then go_to (!place + 1)
                            | `Prev ->
                                if loop || !place > 0 then go_to (!place - 1)
@@ -454,12 +656,13 @@ let%shared make
     ?update
     ?disabled
     ?full_height
+    ?page_size
     ?make_transform
     ?make_page_attribute
     l =
   make_gen ~loop:false ?a ?vertical ?position ?transition_duration ?inertia
-    ?swipeable ?allow_overswipe ?update ?disabled ?full_height ?make_transform
-    ?make_page_attribute l
+    ?swipeable ?allow_overswipe ?update ?disabled ?full_height ?page_size
+    ?make_transform ?make_page_attribute l
 
 let%shared spinner () = D.div ~a:[a_class ["ot-icon-animation-spinning"]] []
 
@@ -528,6 +731,7 @@ let%shared make_lazy
     ?update
     ?disabled
     ?full_height
+    ?page_size
     ?make_transform
     ?make_page_attribute
     ?(spinner = spinner)
@@ -555,10 +759,15 @@ let%shared make_lazy
   in
   let carousel =
     make ?a ?vertical ~position ?transition_duration ?inertia ?swipeable
-      ?allow_overswipe ?update ?disabled ?full_height ?make_transform
+      ?allow_overswipe ?update ?disabled ?full_height ?page_size ?make_transform
       ?make_page_attribute contents
   in
   Lwt.wakeup wakener carousel.elt;
+  (* Pages of variable size are often partly visible: at most one before the
+     fully visible ones, and one after. *)
+  let partly_visible =
+    match page_size with Some `Variable -> 1 | Some `Equal | None -> 0
+  in
   (* generate initial content (client-side) *)
   (* replace spinners with content when switched to for the first time *)
   let _ =
@@ -569,19 +778,25 @@ let%shared make_lazy
           Eliom.Lib.Dom_reference.retain
             (To_dom.of_element ~%(carousel.elt))
             ~keep:
-              (~%carousel.pos
-              |> React.S.map @@ fun i ->
-                 let spinner_and_generator =
-                   List.nth ~%spinners_and_generators i
-                 in
-                 Lwt.async @@ fun () ->
-                 match !spinner_and_generator with
-                 | Some (spinner, gen_content) ->
-                     spinner_and_generator := None;
-                     let* content = generate_content gen_content in
-                     Manip.replaceSelf spinner content;
-                     Lwt.return_unit
-                 | None -> Lwt.return ()
+              (React.S.l2
+                 (fun pos visible ->
+                   List.iteri
+                     (fun i spinner_and_generator ->
+                       match !spinner_and_generator with
+                       | Some (spinner, gen_content)
+                         when i >= pos - ~%partly_visible
+                              && i < pos + visible + ~%partly_visible ->
+                           spinner_and_generator := None;
+                           Lwt.async (fun () ->
+                               let* content = generate_content gen_content in
+                               Manip.replaceSelf spinner content;
+                               Lwt.return_unit
+                           )
+                       | _ -> ()
+                     )
+                     ~%spinners_and_generators
+                 )
+                 ~%carousel.pos ~%carousel.vis_elts
               )
         : unit
       )]
