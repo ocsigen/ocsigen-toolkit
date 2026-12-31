@@ -6,7 +6,41 @@ A list that loads more elements when the user gets near its end.
 
 #### Example
 
-`get_items position` returns the elements that follow the first `position` ones. It can be called from both sides (for example an RPC). The first elements come with the page. The next ones are loaded by the client:
+Scroll this list: it has 100 messages, loaded 20 at a time.
+
+[Live demo of Ot.Infinite_scroll](../../../demo/index.html#infinite-scroll)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#infinite-scroll)
+
+The function `load` returns the next elements, or an empty list at the end. Here the list is empty at the beginning, and the client loads the first elements too.
+
+```ocaml
+open Eliom.Content.Html
+open Lwt.Syntax
+
+let total = 100
+let step = 20
+
+let demo () =
+  let loaded = ref 0 in
+  let load () =
+    if !loaded >= total
+    then Lwt.return_nil
+    else
+      (* In a real application, this is a request to a server *)
+      let+ () = Js_of_ocaml_lwt.Lwt_js.sleep 0.7 in
+      let first = !loaded + 1 in
+      loaded := !loaded + step;
+      List.init step (fun i ->
+          F.p [F.txt (Printf.sprintf "Message %d" (first + i))]
+      )
+  in
+  [Ot.Infinite_scroll.make [] load]
+```
+
+#### In a client-server application
+
+The first elements can come with the page. `get_items position` returns the elements that follow the first `position` ones. It can be called from both sides (for example an RPC). The next elements are loaded by the client:
 
 ```ocaml
   let%shared display_item item = Eliom.Content.Html.F.(p [txt item])

@@ -62,7 +62,7 @@ let%shared popup_button () =
 - [`Ot.Autocomplete`](./ocsigen-toolkit.server/Ot-Autocomplete.md): text input that suggests values while the user is typing, for one or several values
 - [`Ot.Buttons`](./ocsigen-toolkit.server/Ot-Buttons.md): provides a dropdown menu widget
 - [`Ot.Calendar`](./ocsigen-toolkit.server/Ot-Calendar.md): calendar widget, allowing the user to pick dates
-- [`Ot.Carousel`](./ocsigen-toolkit.server/Ot-Carousel.md): container for blocks, only one of which is displayed at a time, with various ways to move between them (buttons, swipe, keyboard arrows)
+- [`Ot.Carousel`](./ocsigen-toolkit.server/Ot-Carousel.md): container for blocks, displayed one or several at a time, with various ways to move between them (buttons, swipe, keyboard arrows)
 - [`Ot.Tongue`](./ocsigen-toolkit.server/Ot-Tongue.md): swipable element appearing from one side of the screen
 - [`Ot.Color_picker`](./ocsigen-toolkit.server/Ot-Color_picker.md): color picker widget
 - [`Ot.Drawer`](./ocsigen-toolkit.server/Ot-Drawer.md): a drawer menu that typically appears on an edge of the screen. It can appear/disappear via buttons or by swiping.

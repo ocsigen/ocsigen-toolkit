@@ -95,7 +95,7 @@
 </div>
 <div class="page-toc">
   <h3>On this page</h3>
-  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#infinite-scroll">Infinite scroll</a><ul><li><a href="#example">Example</a></li><li><a href="#loading">Loading</a></li><li><a href="#style">Style</a></li></ul></li></ul></nav>
+  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#infinite-scroll">Infinite scroll</a><ul><li><a href="#example">Example</a></li><li><a href="#in-a-client-server-application">In a client-server application</a></li><li><a href="#loading">Loading</a></li><li><a href="#style">Style</a></li></ul></li></ul></nav>
 </div>
 <nav class="api-nav manual-nav">
 <h3>Ocsigen Toolkit</h3>
@@ -164,7 +164,7 @@
 </div>
 <div class="page-toc">
   <h3>On this page</h3>
-  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#infinite-scroll">Infinite scroll</a><ul><li><a href="#example">Example</a></li><li><a href="#loading">Loading</a></li><li><a href="#style">Style</a></li></ul></li></ul></nav>
+  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#infinite-scroll">Infinite scroll</a><ul><li><a href="#example">Example</a></li><li><a href="#in-a-client-server-application">In a client-server application</a></li><li><a href="#loading">Loading</a></li><li><a href="#style">Style</a></li></ul></li></ul></nav>
 </div>
 <nav class="api-nav manual-nav">
 <h3>Ocsigen Toolkit</h3>
@@ -219,7 +219,27 @@
 <p><a href="../../../ocsigen-toolkit.server/Ot/Infinite_scroll/index.html">See this page in the Server API</a>.</p>
 </div>
 <header class="odoc-preamble"><h1>Module <code><span>Ot.Infinite_scroll</span></code></h1></header>
-        <div class="odoc-content"><h3 id="infinite-scroll">Infinite scroll</h3><p>A list that loads more elements when the user gets near its end.</p><h4 id="example">Example</h4><p><code>get_items position</code> returns the elements that follow the first <code>position</code> ones. It can be called from both sides (for example an RPC). The first elements come with the page. The next ones are loaded by the client:</p><pre class="language-ocaml"><code>  let%shared display_item item = Eliom.Content.Html.F.(p [txt item])
+        <div class="odoc-content"><h3 id="infinite-scroll">Infinite scroll</h3><p>A list that loads more elements when the user gets near its end.</p><h4 id="example">Example</h4><p>Scroll this list: it has 100 messages, loaded 20 at a time.</p><iframe src="../../../demo/index.html#infinite-scroll" title="Live demo of Ot.Infinite_scroll" width="375" height="280" loading="lazy"></iframe><p><a href="https://ocsigen.org/ocsigen-toolkit/dev/demo/#infinite-scroll">Open the demo in its own page</a></p><p>The function <code>load</code> returns the next elements, or an empty list at the end. Here the list is empty at the beginning, and the client loads the first elements too.</p><pre class="language-ocaml"><code>open Eliom.Content.Html
+open Lwt.Syntax
+
+let total = 100
+let step = 20
+
+let demo () =
+  let loaded = ref 0 in
+  let load () =
+    if !loaded &gt;= total
+    then Lwt.return_nil
+    else
+      (* In a real application, this is a request to a server *)
+      let+ () = Js_of_ocaml_lwt.Lwt_js.sleep 0.7 in
+      let first = !loaded + 1 in
+      loaded := !loaded + step;
+      List.init step (fun i -&gt;
+          F.p [F.txt (Printf.sprintf &quot;Message %d&quot; (first + i))]
+      )
+  in
+  [Ot.Infinite_scroll.make [] load]</code></pre><h4 id="in-a-client-server-application">In a client-server application</h4><p>The first elements can come with the page. <code>get_items position</code> returns the elements that follow the first <code>position</code> ones. It can be called from both sides (for example an RPC). The next elements are loaded by the client:</p><pre class="language-ocaml"><code>  let%shared display_item item = Eliom.Content.Html.F.(p [txt item])
 
   let%shared item_list () =
     let%lwt items = get_items 0 in

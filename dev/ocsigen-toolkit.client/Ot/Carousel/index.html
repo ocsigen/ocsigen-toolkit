@@ -95,7 +95,7 @@
 </div>
 <div class="page-toc">
   <h3>On this page</h3>
-  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#carousel">Carousel</a><ul><li><a href="#buttons-and-bullets">Buttons and bullets</a></li><li><a href="#tabs">Tabs</a></li><li><a href="#wheel">Wheel</a></li></ul></li><li><a href="#reference">Reference</a></li></ul></nav>
+  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#carousel">Carousel</a><ul><li><a href="#buttons-and-bullets">Buttons and bullets</a></li><li><a href="#pages-of-different-sizes">Pages of different sizes</a></li><li><a href="#a-list-of-pages-that-changes">A list of pages that changes</a></li><li><a href="#tabs">Tabs</a></li><li><a href="#wheel">Wheel</a></li></ul></li><li><a href="#reference">Reference</a></li></ul></nav>
 </div>
 <nav class="api-nav manual-nav">
 <h3>Ocsigen Toolkit</h3>
@@ -164,7 +164,7 @@
 </div>
 <div class="page-toc">
   <h3>On this page</h3>
-  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#carousel">Carousel</a><ul><li><a href="#buttons-and-bullets">Buttons and bullets</a></li><li><a href="#tabs">Tabs</a></li><li><a href="#wheel">Wheel</a></li></ul></li><li><a href="#reference">Reference</a></li></ul></nav>
+  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#carousel">Carousel</a><ul><li><a href="#buttons-and-bullets">Buttons and bullets</a></li><li><a href="#pages-of-different-sizes">Pages of different sizes</a></li><li><a href="#a-list-of-pages-that-changes">A list of pages that changes</a></li><li><a href="#tabs">Tabs</a></li><li><a href="#wheel">Wheel</a></li></ul></li><li><a href="#reference">Reference</a></li></ul></nav>
 </div>
 <nav class="api-nav manual-nav">
 <h3>Ocsigen Toolkit</h3>
@@ -219,7 +219,7 @@
 <p><a href="../../../ocsigen-toolkit.server/Ot/Carousel/index.html">See this page in the Server API</a>.</p>
 </div>
 <header class="odoc-preamble"><h1>Module <code><span>Ot.Carousel</span></code></h1></header>
-        <div class="odoc-content"><h3 id="carousel">Carousel</h3><p>This is a widget containing blocks. One or several blocks are displayed at a time, depending on the size of the carousel. User can display the next/previous items by pressing buttons, by swiping on touch screens, or by pressing arrow keys.</p><p>It is possible to put a carousel inside another carousel.</p><p>A carousel can be horizontal or vertical.</p><p>This module also defines two other widgets related to the carousel:</p><ul><li>bullets displays the current position in the carousel (as a set of bullets),</li></ul><ul><li>ribbon: display a swipeable horizontal menu to navigate the carousel.</li></ul><p>You can use all these widgets in client or server OCaml side programs. They need the style sheet <code>ot_carousel.css</code>, loaded before yours.</p><p>Here are three examples.</p><h4 id="buttons-and-bullets">Buttons and bullets</h4><p>The buttons and the bullets are separate widgets, to place where you want. They follow the position of the carousel, the signal <code>pos</code>, and move it through a React event. The arrow keys move it too: click in the demo first.</p><iframe src="../../../demo/index.html#carousel" title="Live demo of Ot.Carousel with buttons and bullets" width="375" height="264" loading="lazy"></iframe><p><a href="https://ocsigen.org/ocsigen-toolkit/dev/demo/#carousel">Open the demo in its own page</a>, or see <a href="https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/carousel.css">its style sheet</a>.</p><pre class="language-ocaml"><code>open Eliom.Content.Html
+        <div class="odoc-content"><h3 id="carousel">Carousel</h3><p>This is a widget containing blocks. One or several blocks are displayed at a time, depending on the size of the carousel. User can display the next/previous items by pressing buttons, by swiping on touch screens, or by pressing arrow keys.</p><p>It is possible to put a carousel inside another carousel.</p><p>A carousel can be horizontal or vertical.</p><p>This module also defines two other widgets related to the carousel:</p><ul><li>bullets displays the current position in the carousel (as a set of bullets),</li></ul><ul><li>ribbon: display a swipeable horizontal menu to navigate the carousel.</li></ul><p>You can use all these widgets in client or server OCaml side programs. They need the style sheet <code>ot_carousel.css</code>, loaded before yours.</p><p>Here are some examples.</p><h4 id="buttons-and-bullets">Buttons and bullets</h4><p>The buttons and the bullets are separate widgets, to place where you want. They follow the position of the carousel, the signal <code>pos</code>, and move it through a React event. The arrow keys move it too: click in the demo first.</p><iframe src="../../../demo/index.html#carousel" title="Live demo of Ot.Carousel with buttons and bullets" width="375" height="264" loading="lazy"></iframe><p><a href="https://ocsigen.org/ocsigen-toolkit/dev/demo/#carousel">Open the demo in its own page</a>, or see <a href="https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/carousel.css">its style sheet</a>.</p><pre class="language-ocaml"><code>open Eliom.Content.Html
 
 let page color =
   F.div ~a:[F.a_style (&quot;background-color: &quot; ^ color)] [F.txt color]
@@ -250,7 +250,83 @@ let demo () =
   in
   (* The arrow keys work when the focus is in the box *)
   Lwt.async (fun () -&gt; Ot.Carousel.bind_arrow_keys ~change (To_dom.of_div box));
-  [box]</code></pre><p>By default a carousel is 200 pixels wide and 150 pixels high. The style sheet of the demo changes this size, lays out the controls, and draws the arrows. The bullets are white: they need a dark background.</p><h4 id="tabs">Tabs</h4><p><a href="#val-ribbon"><code>ribbon</code></a> displays the titles of the pages, with a cursor that follows the finger during a swipe. With the parameter <code>full_height</code>, and <code>height: auto</code> in the style sheet, the pages have no scroll bar of their own: the window scrolls, and each tab keeps its position. The arrow keys work here too.</p><iframe src="../../../demo/index.html#carousel-tabs" title="Live demo of Ot.Carousel with tabs" width="375" height="300" loading="lazy"></iframe><p><a href="https://ocsigen.org/ocsigen-toolkit/dev/demo/#carousel-tabs">Open the demo in its own page</a>, or see <a href="https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/carousel_tabs.css">its style sheet</a>.</p><pre class="language-ocaml"><code>open Eliom.Content.Html
+  [box]</code></pre><p>By default a carousel is 200 pixels wide and 150 pixels high. The style sheet of the demo changes this size, lays out the controls, and draws the arrows. The bullets are white: they need a dark background.</p><h4 id="pages-of-different-sizes">Pages of different sizes</h4><p>By default, all the pages have the same size: the one of the carousel, unless you change it in CSS. With <code>~page_size:`Variable</code>, each page has the size of its content, or the one that you give in CSS: see <a href="#val-make"><code>make</code></a>. If the pages do not all fit in the carousel, the last one stops at its end, without empty space after it.</p><iframe src="../../../demo/index.html#carousel-sizes" title="Live demo of Ot.Carousel with pages of different sizes" width="375" height="264" loading="lazy"></iframe><p><a href="https://ocsigen.org/ocsigen-toolkit/dev/demo/#carousel-sizes">Open the demo in its own page</a>. It uses the style sheet of the first demo.</p><pre class="language-ocaml"><code>open Eliom.Content.Html
+
+let photos =
+  [ &quot;Landscape&quot;, 250, &quot;darkgreen&quot;
+  ; &quot;Portrait&quot;, 110, &quot;firebrick&quot;
+  ; &quot;Square&quot;, 170, &quot;steelblue&quot;
+  ; &quot;Portrait&quot;, 110, &quot;indigo&quot;
+  ; &quot;Panorama&quot;, 320, &quot;teal&quot;
+  ; &quot;Square&quot;, 170, &quot;sienna&quot;
+  ; &quot;Landscape&quot;, 250, &quot;darkslategray&quot;
+  ]
+
+let page (name, width, color) =
+  let style = Printf.sprintf &quot;width: %dpx; background-color: %s&quot; width color in
+  F.div ~a:[F.a_style style] [F.txt name]
+
+let demo () =
+  let length = List.length photos in
+  let update, change = React.E.create () in
+  let {Ot.Carousel.elt; pos; vis_elts; _} =
+    Ot.Carousel.make
+      ~a:[F.a_class [&quot;demo-carousel&quot;]]
+      ~page_size:`Variable ~update (List.map page photos)
+  in
+  [ elt
+  ; F.div
+      ~a:[F.a_class [&quot;demo-carousel-controls&quot;]]
+      [ Ot.Carousel.previous ~a:[F.a_aria &quot;label&quot; [&quot;Previous&quot;]] ~change ~pos []
+      ; Ot.Carousel.bullets ~change ~pos ~length ~size:vis_elts ()
+      ; Ot.Carousel.next
+          ~a:[F.a_aria &quot;label&quot; [&quot;Next&quot;]]
+          ~change ~pos ~vis_elts ~length []
+      ]
+  ]</code></pre><h4 id="a-list-of-pages-that-changes">A list of pages that changes</h4><p><a href="Reactive/index.html"><code>Reactive</code></a> takes a reactive list of pages. You can add and remove pages, even during a swipe. The current page stays the same: in the demo, add a page before it and look at the bullets. If you remove the current page, the next one takes its place, or the previous one at the end of the list.</p><iframe src="../../../demo/index.html#carousel-reactive" title="Live demo of Ot.Carousel.Reactive" width="375" height="310" loading="lazy"></iframe><p><a href="https://ocsigen.org/ocsigen-toolkit/dev/demo/#carousel-reactive">Open the demo in its own page</a>. It uses the style sheet of the first demo.</p><p>The bullets and the button to go to the next page also come from this module, because they depend on the number of pages.</p><pre class="language-ocaml"><code>open Eliom.Content.Html
+module RList = ReactiveData.RList
+
+let colors = [|&quot;firebrick&quot;; &quot;darkgreen&quot;; &quot;steelblue&quot;; &quot;indigo&quot;|]
+
+let page number =
+  let color = colors.(number mod Array.length colors) in
+  F.div
+    ~a:[F.a_style (&quot;background-color: &quot; ^ color)]
+    [F.txt (Printf.sprintf &quot;Page %d&quot; number)]
+
+let demo () =
+  let numbers, handle = RList.create [1; 2; 3] in
+  let length = React.S.map List.length (RList.signal numbers) in
+  let update, change = React.E.create () in
+  let {Ot.Carousel.elt; pos; vis_elts; _} =
+    Ot.Carousel.Reactive.make
+      ~a:[F.a_class [&quot;demo-carousel&quot;]]
+      ~update (RList.map page numbers)
+  in
+  (* The buttons only change the list *)
+  let last = ref 3 in
+  let add insert = incr last; insert !last handle in
+  let remove () =
+    if RList.value numbers &lt;&gt; [] then RList.remove (React.S.value pos) handle
+  in
+  let button label action =
+    F.button ~a:[F.a_onclick (fun _ -&gt; action ())] [F.txt label]
+  in
+  [ elt
+  ; F.div
+      ~a:[F.a_class [&quot;demo-carousel-controls&quot;]]
+      [ Ot.Carousel.previous ~a:[F.a_aria &quot;label&quot; [&quot;Previous&quot;]] ~change ~pos []
+      ; Ot.Carousel.Reactive.bullets ~change ~pos ~length ~size:vis_elts ()
+      ; Ot.Carousel.Reactive.next
+          ~a:[F.a_aria &quot;label&quot; [&quot;Next&quot;]]
+          ~change ~pos ~vis_elts ~length []
+      ]
+  ; F.p
+      [ button &quot;Add first&quot; (fun () -&gt; add RList.cons)
+      ; button &quot;Add last&quot; (fun () -&gt; add RList.snoc)
+      ; button &quot;Remove&quot; remove
+      ]
+  ]</code></pre><h4 id="tabs">Tabs</h4><p><a href="#val-ribbon"><code>ribbon</code></a> displays the titles of the pages, with a cursor that follows the finger during a swipe. With the parameter <code>full_height</code>, and <code>height: auto</code> in the style sheet, the pages have no scroll bar of their own: the window scrolls, and each tab keeps its position. The arrow keys work here, as in the first demo.</p><iframe src="../../../demo/index.html#carousel-tabs" title="Live demo of Ot.Carousel with tabs" width="375" height="300" loading="lazy"></iframe><p><a href="https://ocsigen.org/ocsigen-toolkit/dev/demo/#carousel-tabs">Open the demo in its own page</a>, or see <a href="https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/carousel_tabs.css">its style sheet</a>.</p><pre class="language-ocaml"><code>open Eliom.Content.Html
 
 let tabs =
   [ ( &quot;Ingredients&quot;

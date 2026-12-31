@@ -27,6 +27,8 @@ module Form : sig ... end
 ```ocaml
 module Icons : sig ... end
 ```
+Helpers to build `<i>` icon elements styled by the toolkit's CSS.
+
 ```ocaml
 module Infinite_scroll : sig ... end
 ```

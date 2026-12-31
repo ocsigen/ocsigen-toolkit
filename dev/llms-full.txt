@@ -69,7 +69,7 @@ let%shared popup_button () =
 - [`Ot.Autocomplete`](./ocsigen-toolkit.server/Ot-Autocomplete.md): text input that suggests values while the user is typing, for one or several values
 - [`Ot.Buttons`](./ocsigen-toolkit.server/Ot-Buttons.md): provides a dropdown menu widget
 - [`Ot.Calendar`](./ocsigen-toolkit.server/Ot-Calendar.md): calendar widget, allowing the user to pick dates
-- [`Ot.Carousel`](./ocsigen-toolkit.server/Ot-Carousel.md): container for blocks, only one of which is displayed at a time, with various ways to move between them (buttons, swipe, keyboard arrows)
+- [`Ot.Carousel`](./ocsigen-toolkit.server/Ot-Carousel.md): container for blocks, displayed one or several at a time, with various ways to move between them (buttons, swipe, keyboard arrows)
 - [`Ot.Tongue`](./ocsigen-toolkit.server/Ot-Tongue.md): swipable element appearing from one side of the screen
 - [`Ot.Color_picker`](./ocsigen-toolkit.server/Ot-Color_picker.md): color picker widget
 - [`Ot.Drawer`](./ocsigen-toolkit.server/Ot-Drawer.md): a drawer menu that typically appears on an edge of the screen. It can appear/disappear via buttons or by swiping.
@@ -563,7 +563,7 @@ This module also defines two other widgets related to the carousel:
 - ribbon: display a swipeable horizontal menu to navigate the carousel.
 You can use all these widgets in client or server OCaml side programs. They need the style sheet `ot_carousel.css`, loaded before yours.
 
-Here are three examples.
+Here are some examples.
 
 #### Buttons and bullets
 
@@ -609,9 +609,111 @@ let demo () =
 ```
 By default a carousel is 200 pixels wide and 150 pixels high. The style sheet of the demo changes this size, lays out the controls, and draws the arrows. The bullets are white: they need a dark background.
 
+#### Pages of different sizes
+
+By default, all the pages have the same size: the one of the carousel, unless you change it in CSS. With `~page_size:`Variable`, each page has the size of its content, or the one that you give in CSS: see [`make`](./#val-make). If the pages do not all fit in the carousel, the last one stops at its end, without empty space after it.
+
+[Live demo of Ot.Carousel with pages of different sizes](../../../demo/index.html#carousel-sizes)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#carousel-sizes). It uses the style sheet of the first demo.
+
+```ocaml
+open Eliom.Content.Html
+
+let photos =
+  [ "Landscape", 250, "darkgreen"
+  ; "Portrait", 110, "firebrick"
+  ; "Square", 170, "steelblue"
+  ; "Portrait", 110, "indigo"
+  ; "Panorama", 320, "teal"
+  ; "Square", 170, "sienna"
+  ; "Landscape", 250, "darkslategray"
+  ]
+
+let page (name, width, color) =
+  let style = Printf.sprintf "width: %dpx; background-color: %s" width color in
+  F.div ~a:[F.a_style style] [F.txt name]
+
+let demo () =
+  let length = List.length photos in
+  let update, change = React.E.create () in
+  let {Ot.Carousel.elt; pos; vis_elts; _} =
+    Ot.Carousel.make
+      ~a:[F.a_class ["demo-carousel"]]
+      ~page_size:`Variable ~update (List.map page photos)
+  in
+  [ elt
+  ; F.div
+      ~a:[F.a_class ["demo-carousel-controls"]]
+      [ Ot.Carousel.previous ~a:[F.a_aria "label" ["Previous"]] ~change ~pos []
+      ; Ot.Carousel.bullets ~change ~pos ~length ~size:vis_elts ()
+      ; Ot.Carousel.next
+          ~a:[F.a_aria "label" ["Next"]]
+          ~change ~pos ~vis_elts ~length []
+      ]
+  ]
+```
+
+#### A list of pages that changes
+
+[`Reactive`](./Ot-Carousel-Reactive.md) takes a reactive list of pages. You can add and remove pages, even during a swipe. The current page stays the same: in the demo, add a page before it and look at the bullets. If you remove the current page, the next one takes its place, or the previous one at the end of the list.
+
+[Live demo of Ot.Carousel.Reactive](../../../demo/index.html#carousel-reactive)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#carousel-reactive). It uses the style sheet of the first demo.
+
+The bullets and the button to go to the next page also come from this module, because they depend on the number of pages.
+
+```ocaml
+open Eliom.Content.Html
+module RList = ReactiveData.RList
+
+let colors = [|"firebrick"; "darkgreen"; "steelblue"; "indigo"|]
+
+let page number =
+  let color = colors.(number mod Array.length colors) in
+  F.div
+    ~a:[F.a_style ("background-color: " ^ color)]
+    [F.txt (Printf.sprintf "Page %d" number)]
+
+let demo () =
+  let numbers, handle = RList.create [1; 2; 3] in
+  let length = React.S.map List.length (RList.signal numbers) in
+  let update, change = React.E.create () in
+  let {Ot.Carousel.elt; pos; vis_elts; _} =
+    Ot.Carousel.Reactive.make
+      ~a:[F.a_class ["demo-carousel"]]
+      ~update (RList.map page numbers)
+  in
+  (* The buttons only change the list *)
+  let last = ref 3 in
+  let add insert = incr last; insert !last handle in
+  let remove () =
+    if RList.value numbers <> [] then RList.remove (React.S.value pos) handle
+  in
+  let button label action =
+    F.button ~a:[F.a_onclick (fun _ -> action ())] [F.txt label]
+  in
+  [ elt
+  ; F.div
+      ~a:[F.a_class ["demo-carousel-controls"]]
+      [ Ot.Carousel.previous ~a:[F.a_aria "label" ["Previous"]] ~change ~pos []
+      ; Ot.Carousel.Reactive.bullets ~change ~pos ~length ~size:vis_elts ()
+      ; Ot.Carousel.Reactive.next
+          ~a:[F.a_aria "label" ["Next"]]
+          ~change ~pos ~vis_elts ~length []
+      ]
+  ; F.p
+      [ button "Add first" (fun () -> add RList.cons)
+      ; button "Add last" (fun () -> add RList.snoc)
+      ; button "Remove" remove
+      ]
+  ]
+```
+
 #### Tabs
 
-[`ribbon`](./#val-ribbon) displays the titles of the pages, with a cursor that follows the finger during a swipe. With the parameter `full_height`, and `height: auto` in the style sheet, the pages have no scroll bar of their own: the window scrolls, and each tab keeps its position. The arrow keys work here too.
+[`ribbon`](./#val-ribbon) displays the titles of the pages, with a cursor that follows the finger during a swipe. With the parameter `full_height`, and `height: auto` in the style sheet, the pages have no scroll bar of their own: the window scrolls, and each tab keeps its position. The arrow keys work here, as in the first demo.
 
 [Live demo of Ot.Carousel with tabs](../../../demo/index.html#carousel-tabs)
 
@@ -4920,6 +5022,36 @@ Question mark / help icon (CSS class `ot-icon-question`).
 
 # Module `Ot.Icons`
 
+Helpers to build `<i>` icon elements styled by the toolkit's CSS.
+
+Each icon is rendered as an empty `<i class="ot-icon ...">` element whose CSS classes select the actual glyph. The toolkit ships an `ot_icons.css` stylesheet that defines all the `ot-icon-*` and `ot-*` classes used by the predefined icons below. Include that file (or your own equivalent) in your application for the icons to actually render.
+
+Use [`Ot.Icons.F`](./Ot-Icons-F.md) for static HTML and [`Ot.Icons.D`](./Ot-Icons-D.md) for HTML with DOM identity (typically when you need to refer to the produced element from client code), the same way Eliom exposes [`Eliom.Content.Html.F`](../../../eliom/dev/eliom.server/Eliom-Content-Html-F.md) and [`Eliom.Content.Html.D`](../../../eliom/dev/eliom.server/Eliom-Content-Html-D.md).
+
+[Live demo of Ot.Icons](../../../demo/index.html#icons)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#icons), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/icons.css).
+
+```ocaml
+open Eliom.Content.Html
+
+let icons =
+  [ "user", Ot.Icons.F.user ()
+  ; "config", Ot.Icons.F.config ()
+  ; "question", Ot.Icons.F.question ()
+  ; "close", Ot.Icons.F.close ()
+  ; "signout", Ot.Icons.F.signout ()
+  ; "shutdown", Ot.Icons.F.shutdown ()
+  ; "spinner", Ot.Icons.F.spinner ()
+  ; "plus", Ot.Icons.F.plus ()
+  ]
+
+let demo () =
+  let show (name, icon) = F.div [icon; F.div [F.txt name]] in
+  [F.div ~a:[F.a_class ["demo-icons"]] (List.map show icons)]
+```
+The image of the spinner is in another style sheet, `ot_spinner.css`.
+
 ```ocaml
 module type S = sig ... end
 ```
@@ -4959,7 +5091,41 @@ A list that loads more elements when the user gets near its end.
 
 #### Example
 
-`get_items position` returns the elements that follow the first `position` ones. It can be called from both sides (for example an RPC). The first elements come with the page. The next ones are loaded by the client:
+Scroll this list: it has 100 messages, loaded 20 at a time.
+
+[Live demo of Ot.Infinite_scroll](../../../demo/index.html#infinite-scroll)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#infinite-scroll)
+
+The function `load` returns the next elements, or an empty list at the end. Here the list is empty at the beginning, and the client loads the first elements too.
+
+```ocaml
+open Eliom.Content.Html
+open Lwt.Syntax
+
+let total = 100
+let step = 20
+
+let demo () =
+  let loaded = ref 0 in
+  let load () =
+    if !loaded >= total
+    then Lwt.return_nil
+    else
+      (* In a real application, this is a request to a server *)
+      let+ () = Js_of_ocaml_lwt.Lwt_js.sleep 0.7 in
+      let first = !loaded + 1 in
+      loaded := !loaded + step;
+      List.init step (fun i ->
+          F.p [F.txt (Printf.sprintf "Message %d" (first + i))]
+      )
+  in
+  [Ot.Infinite_scroll.make [] load]
+```
+
+#### In a client-server application
+
+The first elements can come with the page. `get_items position` returns the elements that follow the first `position` ones. It can be called from both sides (for example an RPC). The next elements are loaded by the client:
 
 ```ocaml
   let%shared display_item item = Eliom.Content.Html.F.(p [txt item])
@@ -6748,6 +6914,8 @@ module Form : sig ... end
 ```ocaml
 module Icons : sig ... end
 ```
+Helpers to build `<i>` icon elements styled by the toolkit's CSS.
+
 ```ocaml
 module Infinite_scroll : sig ... end
 ```
@@ -7253,7 +7421,7 @@ This module also defines two other widgets related to the carousel:
 - ribbon: display a swipeable horizontal menu to navigate the carousel.
 You can use all these widgets in client or server OCaml side programs. They need the style sheet `ot_carousel.css`, loaded before yours.
 
-Here are three examples.
+Here are some examples.
 
 #### Buttons and bullets
 
@@ -7299,9 +7467,111 @@ let demo () =
 ```
 By default a carousel is 200 pixels wide and 150 pixels high. The style sheet of the demo changes this size, lays out the controls, and draws the arrows. The bullets are white: they need a dark background.
 
+#### Pages of different sizes
+
+By default, all the pages have the same size: the one of the carousel, unless you change it in CSS. With `~page_size:`Variable`, each page has the size of its content, or the one that you give in CSS: see [`make`](./#val-make). If the pages do not all fit in the carousel, the last one stops at its end, without empty space after it.
+
+[Live demo of Ot.Carousel with pages of different sizes](../../../demo/index.html#carousel-sizes)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#carousel-sizes). It uses the style sheet of the first demo.
+
+```ocaml
+open Eliom.Content.Html
+
+let photos =
+  [ "Landscape", 250, "darkgreen"
+  ; "Portrait", 110, "firebrick"
+  ; "Square", 170, "steelblue"
+  ; "Portrait", 110, "indigo"
+  ; "Panorama", 320, "teal"
+  ; "Square", 170, "sienna"
+  ; "Landscape", 250, "darkslategray"
+  ]
+
+let page (name, width, color) =
+  let style = Printf.sprintf "width: %dpx; background-color: %s" width color in
+  F.div ~a:[F.a_style style] [F.txt name]
+
+let demo () =
+  let length = List.length photos in
+  let update, change = React.E.create () in
+  let {Ot.Carousel.elt; pos; vis_elts; _} =
+    Ot.Carousel.make
+      ~a:[F.a_class ["demo-carousel"]]
+      ~page_size:`Variable ~update (List.map page photos)
+  in
+  [ elt
+  ; F.div
+      ~a:[F.a_class ["demo-carousel-controls"]]
+      [ Ot.Carousel.previous ~a:[F.a_aria "label" ["Previous"]] ~change ~pos []
+      ; Ot.Carousel.bullets ~change ~pos ~length ~size:vis_elts ()
+      ; Ot.Carousel.next
+          ~a:[F.a_aria "label" ["Next"]]
+          ~change ~pos ~vis_elts ~length []
+      ]
+  ]
+```
+
+#### A list of pages that changes
+
+[`Reactive`](./Ot-Carousel-Reactive.md) takes a reactive list of pages. You can add and remove pages, even during a swipe. The current page stays the same: in the demo, add a page before it and look at the bullets. If you remove the current page, the next one takes its place, or the previous one at the end of the list.
+
+[Live demo of Ot.Carousel.Reactive](../../../demo/index.html#carousel-reactive)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#carousel-reactive). It uses the style sheet of the first demo.
+
+The bullets and the button to go to the next page also come from this module, because they depend on the number of pages.
+
+```ocaml
+open Eliom.Content.Html
+module RList = ReactiveData.RList
+
+let colors = [|"firebrick"; "darkgreen"; "steelblue"; "indigo"|]
+
+let page number =
+  let color = colors.(number mod Array.length colors) in
+  F.div
+    ~a:[F.a_style ("background-color: " ^ color)]
+    [F.txt (Printf.sprintf "Page %d" number)]
+
+let demo () =
+  let numbers, handle = RList.create [1; 2; 3] in
+  let length = React.S.map List.length (RList.signal numbers) in
+  let update, change = React.E.create () in
+  let {Ot.Carousel.elt; pos; vis_elts; _} =
+    Ot.Carousel.Reactive.make
+      ~a:[F.a_class ["demo-carousel"]]
+      ~update (RList.map page numbers)
+  in
+  (* The buttons only change the list *)
+  let last = ref 3 in
+  let add insert = incr last; insert !last handle in
+  let remove () =
+    if RList.value numbers <> [] then RList.remove (React.S.value pos) handle
+  in
+  let button label action =
+    F.button ~a:[F.a_onclick (fun _ -> action ())] [F.txt label]
+  in
+  [ elt
+  ; F.div
+      ~a:[F.a_class ["demo-carousel-controls"]]
+      [ Ot.Carousel.previous ~a:[F.a_aria "label" ["Previous"]] ~change ~pos []
+      ; Ot.Carousel.Reactive.bullets ~change ~pos ~length ~size:vis_elts ()
+      ; Ot.Carousel.Reactive.next
+          ~a:[F.a_aria "label" ["Next"]]
+          ~change ~pos ~vis_elts ~length []
+      ]
+  ; F.p
+      [ button "Add first" (fun () -> add RList.cons)
+      ; button "Add last" (fun () -> add RList.snoc)
+      ; button "Remove" remove
+      ]
+  ]
+```
+
 #### Tabs
 
-[`ribbon`](./#val-ribbon) displays the titles of the pages, with a cursor that follows the finger during a swipe. With the parameter `full_height`, and `height: auto` in the style sheet, the pages have no scroll bar of their own: the window scrolls, and each tab keeps its position. The arrow keys work here too.
+[`ribbon`](./#val-ribbon) displays the titles of the pages, with a cursor that follows the finger during a swipe. With the parameter `full_height`, and `height: auto` in the style sheet, the pages have no scroll bar of their own: the window scrolls, and each tab keeps its position. The arrow keys work here, as in the first demo.
 
 [Live demo of Ot.Carousel with tabs](../../../demo/index.html#carousel-tabs)
 
@@ -11494,7 +11764,41 @@ A list that loads more elements when the user gets near its end.
 
 #### Example
 
-`get_items position` returns the elements that follow the first `position` ones. It can be called from both sides (for example an RPC). The first elements come with the page. The next ones are loaded by the client:
+Scroll this list: it has 100 messages, loaded 20 at a time.
+
+[Live demo of Ot.Infinite_scroll](../../../demo/index.html#infinite-scroll)
+
+[Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#infinite-scroll)
+
+The function `load` returns the next elements, or an empty list at the end. Here the list is empty at the beginning, and the client loads the first elements too.
+
+```ocaml
+open Eliom.Content.Html
+open Lwt.Syntax
+
+let total = 100
+let step = 20
+
+let demo () =
+  let loaded = ref 0 in
+  let load () =
+    if !loaded >= total
+    then Lwt.return_nil
+    else
+      (* In a real application, this is a request to a server *)
+      let+ () = Js_of_ocaml_lwt.Lwt_js.sleep 0.7 in
+      let first = !loaded + 1 in
+      loaded := !loaded + step;
+      List.init step (fun i ->
+          F.p [F.txt (Printf.sprintf "Message %d" (first + i))]
+      )
+  in
+  [Ot.Infinite_scroll.make [] load]
+```
+
+#### In a client-server application
+
+The first elements can come with the page. `get_items position` returns the elements that follow the first `position` ones. It can be called from both sides (for example an RPC). The next elements are loaded by the client:
 
 ```ocaml
   let%shared display_item item = Eliom.Content.Html.F.(p [txt item])
