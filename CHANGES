@@ -33,6 +33,10 @@
 * Ot.Carousel: new parameter page_size of make and make_lazy. With `Variable, the
   pages can have different sizes. If you have your own copy of ot_carousel.css,
   add the rules of class ot-variable.
+* Ot.Carousel.Reactive: carousel, ribbon, bullets and next button for a list of
+  pages that changes. Pages can be added, removed and moved at any time, even
+  during a swipe: the current page stays the same, and the other ones slide to
+  their new place.
 * Ot.Carousel.make_lazy: load all the visible pages. Only the first one was
   loaded.
 * Ot.Carousel: when the number of visible pages changes, for example after a

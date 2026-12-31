@@ -577,6 +577,38 @@ test.describe("ribbon", () => {
   });
 });
 
+test("a ribbon, with a negative initial position", async ({ page }) => {
+  // The exceptions of Lwt.async are only in the console
+  const exceptions = [];
+  page.on("console", (message) => {
+    if (message.text().startsWith("Lwt.async")) exceptions.push(message.text());
+  });
+  await open(page, "ribbon-negative-position");
+  const titles = page.locator(".ot-car-ribbon-list-item");
+  await expect(text(page, "pos")).toHaveText("0");
+  await expect(titles.first()).toHaveClass(/ot-active/);
+  const x = async () => (await box(page, ".ot-car-ribbon-list")).x;
+  const initial = await x();
+  await page.click("#last");
+  await expect(titles.last()).toHaveClass(/ot-active/);
+  await expect(async () => expect(await x()).toBeLessThan(initial - 100)).toPass();
+  expect(exceptions).toEqual([]);
+});
+
+test("widgets created when the signals change", async ({ page }) => {
+  await open(page, "created-widgets");
+  for (const i of [1, 2]) {
+    await page.click("#next");
+    await expect(text(page, "pos_post")).toHaveText(String(i));
+  }
+  await expect(page.locator("#next")).toHaveClass(/ot-blurred/);
+  await expect(page.locator("#bullets2 li").nth(2)).toHaveClass(/ot-active/);
+  await page.evaluate(() => (document.querySelector(".ot-car2").style.width = "100%"));
+  await page.setViewportSize({ width: 500, height: 600 });
+  await expect(page.locator("#bullets1 li").nth(2)).toHaveClass(/ot-active/);
+  await expect(page.locator("#next")).not.toHaveClass(/ot-blurred/);
+});
+
 test.describe("moving carousel", () => {
   test.beforeEach(async ({ page }) => {
     await open(page, "carousel");
