@@ -152,9 +152,7 @@
     height: 25px;
     line-height: 25px;
     vertical-align: middle;
-    transition: opacity 2s;
-    opacity: 1;
 }
 .ot-carousel.ot-wheel .ot-carpage.ot-hidden-wheel-face {
-    opacity: 0;
+    visibility: hidden;
 }

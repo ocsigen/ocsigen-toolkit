@@ -66,9 +66,11 @@ type%shared 'a t =
 
 (* See [make]. If [loop] is true, the first page comes after the last one:
    [make_transform] must show each page again every [n] positions, where [n] is
-   the number of pages. *)
+   the number of pages. [onmove] gets the position on the screen when the carousel
+   enters the page, then in each frame while it moves and once after that. *)
 let%shared make_gen
     ~loop
+    ?(onmove : (float -> unit) Eliom.Client_value.t option)
     ?(a = [])
     ?(vertical = false)
     ?(position = 0)
@@ -293,6 +295,29 @@ let%shared make_gen
                 !place
           )
         in
+        (* The position on the screen, also during a move. The size is 0 if the
+           carousel is not displayed. *)
+        let displayed_position () =
+          match Swipe.offset mobile with
+          | 0. -> float !place
+          | offset -> float !place -. (offset /. float (width_element ()))
+        in
+        let moving = ref false in
+        (* Whether [follow_move] will be called in the next frame *)
+        let following = ref false in
+        let rec follow_move onmove =
+          onmove (displayed_position ());
+          following := !moving;
+          if !moving
+          then
+            ignore
+              (Dom_html.window##requestAnimationFrame
+                 (Js.wrap_callback (fun _ -> follow_move onmove))
+              )
+        in
+        let report_position () =
+          if not !following then Option.iter follow_move ~%onmove
+        in
         let show_place new_place =
           place := new_place;
           d2'##.style##.transform
@@ -307,7 +332,9 @@ let%shared make_gen
         let start_move () =
           update_nb_visible_elements ();
           Manip.Class.add ~%d2 ot_swiping;
-          set_top_margin ()
+          set_top_margin ();
+          moving := true;
+          report_position ()
         in
         (* The place where the carousel goes by itself *)
         let target = ref None in
@@ -320,6 +347,7 @@ let%shared make_gen
             ~by:(float (pages * width_element ()))
             ~onend:(fun () ->
               target := None;
+              moving := false;
               unset_top_margin ();
               Manip.Class.remove ~%d2 ot_swiping;
               ~%pos_post_set (page_at new_place)
@@ -340,6 +368,7 @@ let%shared make_gen
         Lwt.async (fun () ->
             let* () = Nodeready.nodeready d2' in
             show_place (valid_place !place);
+            report_position ();
             ~%pos_post_set (React.S.value pos_signal);
             Lwt.return_unit
         );
@@ -1002,27 +1031,21 @@ let%shared wheel_page_style z faces ~vertical page_number =
   a_style
     (Printf.sprintf "transform: rotate%s(%.3fdeg) translateZ(%dpx)" v angle z)
 
-(* If there are more pages than faces, several pages have the same place: the
-   ones that are more than half a turn from the current position are hidden. *)
-let%shared wheel_page_visibility pos faces page_number =
-  let cls =
-    Eliom.Shared.React.S.map
-      [%shared
-        fun (pos, swipe_pos) ->
-          let faces = ~%faces in
-          let page_number = ~%page_number in
-          [ ( if
-                float page_number
-                <= float pos +. swipe_pos -. (float faces /. 2.)
-                || float page_number
-                   > float pos +. swipe_pos +. (float faces /. 2.)
-              then "ot-hidden-wheel-face"
-              else ""
-            )
-          ]]
-      pos
-  in
-  R.a_class cls
+(* The pages that are more than half a turn from the position on the screen are
+   hidden: another one can have the same place. It changes at the back of the
+   wheel, where the pages are not visible. *)
+let%shared wheel_page_visibility displayed_position faces page_number =
+  R.a_class
+    (Eliom.Shared.React.S.map
+       [%shared
+         fun position ->
+           let half_turn = float ~%faces /. 2. in
+           let distance = float ~%page_number -. position in
+           if distance <= -.half_turn || distance > half_turn
+           then ["ot-hidden-wheel-face"]
+           else []]
+       displayed_position
+    )
 
 (* With fewer pages than this, a wheel that loops would show only the current
    one *)
@@ -1047,7 +1070,6 @@ let%shared wheel
   let a = a_class ["ot-wheel"] :: a in
   let nb_pages = List.length content in
   let loop = loop && nb_pages >= wheel_min_loop in
-  let may_hide_pages = Option.is_some faces && not loop in
   let faces =
     match faces with
     | _ when loop -> nb_pages
@@ -1055,17 +1077,30 @@ let%shared wheel
     | None ->
         (* At least a quarter of the turn is empty: as the wheel shows less than
            a quarter of a turn on each side of the current page, the last page
-           is not seen before the first one, except with [allow_overswipe]. *)
+           is not seen before the first one. *)
         max wheel_min_faces (((4 * nb_pages) + 2) / 3)
+  in
+  (* The two ends of the list can be visible at the same time, or several pages
+     have the same place *)
+  let may_hide_pages =
+    (not loop) && (allow_overswipe = Some true || 4 * nb_pages > 3 * faces)
   in
   let z =
     int_of_float (float face_size /. (2. *. tan (3.14159 /. float faces)))
   in
-  (* I create another signal equal to pos
-     because I need pos before it is created :( *)
-  let pos2, set_pos2 = Eliom.Shared.React.S.create (position, 0.) in
+  let displayed_position, set_displayed_position =
+    Eliom.Shared.React.S.create (float position)
+  in
+  let onmove =
+    if may_hide_pages
+    then
+      Some
+        [%client
+          (fun position -> ~%set_displayed_position position : float -> unit)]
+    else None
+  in
   let c =
-    make_gen ~loop ~a ~vertical ~position ?transition_duration ?inertia
+    make_gen ~loop ?onmove ~a ~vertical ~position ?transition_duration ?inertia
       ?allow_overswipe ?update ?disabled
       ~make_transform:[%shared wheel_make_transform ~%z ~%faces ~%face_size]
       ~make_page_attribute:
@@ -1073,21 +1108,12 @@ let%shared wheel
           fun ~vertical page_number ->
             let style = wheel_page_style ~%z ~%faces ~vertical page_number in
             if ~%may_hide_pages
-            then [wheel_page_visibility ~%pos2 ~%faces page_number; style]
+            then
+              [ wheel_page_visibility ~%displayed_position ~%faces page_number
+              ; style
+              ]
             else [style]]
       content
-  in
-  let _ =
-    [%client
-      ( Eliom.Lib.Dom_reference.retain
-          (To_dom.of_element ~%(c.elt))
-          ~keep:
-            (React.S.l2
-               (fun pos sp -> ~%set_pos2 (pos, sp))
-               ~%(c.pos) ~%(c.swipe_pos)
-            )
-        : unit
-      )]
   in
   c.elt, c.pos, c.swipe_pos
 

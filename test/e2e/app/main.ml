@@ -88,12 +88,12 @@ let nested_page () =
   :: state
 
 (* A wheel with [length] elements, 100px below the top of the page *)
-let wheel_page ?loop ?faces length () =
+let wheel_page ?loop ?allow_overswipe ?faces length () =
   let update, change = React.E.create () in
   let elt, pos, swipe_pos =
     Ot.Carousel.wheel
       ~a:[F.a_id "carousel"]
-      ?loop ?faces ~update
+      ?loop ?allow_overswipe ?faces ~update
       (List.init length (fun i -> F.div [F.txt (Printf.sprintf "face %d" i)]))
   in
   let vis_elts = React.S.const 1 in
@@ -314,6 +314,7 @@ let show_page () =
     | "#wheel-loop" -> wheel_page ~loop:true 30 ()
     | "#wheel-loop-short" -> wheel_page ~loop:true 3 ()
     | "#wheel-faces" -> wheel_page ~faces:20 40 ()
+    | "#wheel-overswipe" -> wheel_page ~allow_overswipe:true 30 ()
     | "#drawer-left" -> drawer_page `Left
     | "#drawer-right" -> drawer_page `Right
     | "#drawer-top" -> drawer_page `Top
