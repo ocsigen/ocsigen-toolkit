@@ -23,7 +23,8 @@
  - Make it possible to have a non integer number of visible pages,
    (with last page aligned to the right of carousel).
  - Make it possible to change the number of pages dynamically
- - Circular carousel (swipe to first page after last page)
+ - Circular carousel (swipe to first page after last page): only for the wheel
+   for now
  - Wheel: do not take face_size as parameter but compute it
    (what if generated server side?)
 
@@ -63,7 +64,11 @@ type%shared 'a t =
   ; swipe_pos : float React.S.t Eliom.Client_value.t
   }
 
-let%shared make
+(* See [make]. If [loop] is true, the first page comes after the last one:
+   [make_transform] must show each page again every [n] positions, where [n] is
+   the number of pages. *)
+let%shared make_gen
+    ~loop
     ?(a = [])
     ?(vertical = false)
     ?(position = 0)
@@ -171,8 +176,30 @@ let%shared make
             Lwt.return_unit
         );
         let maxi () = ~%maxi - React.S.value ~%nb_visible_elements + 1 in
+        let loop = ~%loop in
+        let nb_pages = ~%maxi + 1 in
         let pos_signal = ~%pos_signal in
         let pos_set = ~%pos_set in
+        (* The place of the current page. Without [loop], place [i] is page [i].
+           With [loop], there is a place for each integer, and page [i] is at
+           places [i], [i + nb_pages], [i - nb_pages]... *)
+        let place = ref ~%position in
+        let page_at place =
+          if loop then ((place mod nb_pages) + nb_pages) mod nb_pages else place
+        in
+        let valid_place place =
+          if loop then place else max 0 (min place (maxi ()))
+        in
+        (* The place of [page] that is the nearest to the current one *)
+        let nearest_place page =
+          if loop
+          then
+            let forward = page_at (page - !place) in
+            if 2 * forward > nb_pages
+            then !place + forward - nb_pages
+            else !place + forward
+          else page
+        in
         (**********************
        setting class active on visible pages (only)
        *)
@@ -263,41 +290,42 @@ let%shared make
           Swipe.create d2' ~transform:(fun offset ->
               ~%make_transform ~vertical
                 ~delta:Float.(to_int (round offset))
-                (React.S.value pos_signal)
+                !place
           )
         in
-        let show_page pos =
-          d2'##.style##.transform := Js.string (~%make_transform ~vertical pos);
+        let show_place new_place =
+          place := new_place;
+          d2'##.style##.transform
+          := Js.string (~%make_transform ~vertical new_place);
           let step = React.Step.create () in
-          pos_set ~step pos;
+          pos_set ~step (page_at new_place);
           ~%swipe_pos_set ~step 0.;
           React.Step.execute step;
           set_active ()
         in
-        let valid_position pos = max 0 (min pos (maxi ())) in
         (* To call before all moves, by the program or by a finger *)
         let start_move () =
           update_nb_visible_elements ();
           Manip.Class.add ~%d2 ot_swiping;
           set_top_margin ()
         in
-        (* The page where the carousel goes by itself *)
+        (* The place where the carousel goes by itself *)
         let target = ref None in
-        let go_to ?velocity pos =
+        let go_to ?velocity new_place =
           start_move ();
-          let pos = valid_position pos in
-          target := Some pos;
-          let pages = React.S.value pos_signal - pos in
+          let new_place = valid_place new_place in
+          target := Some new_place;
+          let pages = !place - new_place in
           Swipe.move ~duration:~%transition_duration ?velocity
             ~by:(float (pages * width_element ()))
             ~onend:(fun () ->
               target := None;
               unset_top_margin ();
               Manip.Class.remove ~%d2 ot_swiping;
-              ~%pos_post_set pos
+              ~%pos_post_set (page_at new_place)
             )
             mobile
-            (fun () -> show_page pos)
+            (fun () -> show_place new_place)
         in
         (*VVV I recompute the size everytime we touch the carousel
         and when the window is resized (?).
@@ -311,8 +339,9 @@ let%shared make
             );
         Lwt.async (fun () ->
             let* () = Nodeready.nodeready d2' in
-            let pos = valid_position ~%position in
-            show_page pos; ~%pos_post_set pos; Lwt.return_unit
+            show_place (valid_place !place);
+            ~%pos_post_set (React.S.value pos_signal);
+            Lwt.return_unit
         );
         ( if ~%swipeable
           then
@@ -321,13 +350,14 @@ let%shared make
               ~axis:(if vertical then `Y else `X)
               ~enabled:(fun () -> not (React.S.value ~%disabled))
               ~range:(fun () ->
-                if ~%allow_overswipe
+                if loop || ~%allow_overswipe
                 then neg_infinity, infinity
                 else (
                   (* The size can change without a resize of the window *)
                   update_nb_visible_elements ();
-                  let pos = React.S.value pos_signal and width = width () in
-                  width *. float (min 0 (pos - maxi ())), width *. float pos
+                  let width = width () in
+                  ( width *. float (min 0 (!place - maxi ()))
+                  , width *. float !place )
                 )
               )
               ~onstart:(fun () ->
@@ -340,9 +370,9 @@ let%shared make
                   velocity *. ~%transition_duration *. ~%inertia /. 2.
                 in
                 let pages = Float.round ((offset +. inertia) /. width ()) in
-                go_to ~velocity (React.S.value pos_signal - int_of_float pages)
+                go_to ~velocity (!place - int_of_float pages)
               )
-              ~oncancel:(fun _ -> go_to (React.S.value pos_signal))
+              ~oncancel:(fun _ -> go_to !place)
               d mobile
         );
         ignore
@@ -352,15 +382,18 @@ let%shared make
                  ~keep:
                    (React.E.map
                       (Lib.after_react_step (fun v ->
-                           let pos = React.S.value pos_signal in
                            match v with
-                           | `Goto pos ->
+                           | `Goto page ->
+                               let new_place = nearest_place page in
                                (* Do not restart the move, for example if the
                                   event comes from the change of [pos] *)
-                               if !target <> Some (valid_position pos)
-                               then go_to pos
-                           | `Next -> if pos < maxi () then go_to (pos + 1)
-                           | `Prev -> if pos > 0 then go_to (pos - 1)
+                               if !target <> Some (valid_place new_place)
+                               then go_to new_place
+                           | `Next ->
+                               if loop || !place < maxi ()
+                               then go_to (!place + 1)
+                           | `Prev ->
+                               if loop || !place > 0 then go_to (!place - 1)
                        )
                       )
                       (React.E.filter
@@ -380,6 +413,24 @@ let%shared make
   ; vis_elts = nb_visible_elements
   ; swipe_pos
   }
+
+let%shared make
+    ?a
+    ?vertical
+    ?position
+    ?transition_duration
+    ?inertia
+    ?swipeable
+    ?allow_overswipe
+    ?update
+    ?disabled
+    ?full_height
+    ?make_transform
+    ?make_page_attribute
+    l =
+  make_gen ~loop:false ?a ?vertical ?position ?transition_duration ?inertia
+    ?swipeable ?allow_overswipe ?update ?disabled ?full_height ?make_transform
+    ?make_page_attribute l
 
 let%shared spinner () = D.div ~a:[a_class ["ot-icon-animation-spinning"]] []
 
@@ -822,6 +873,7 @@ let%shared previous
     ?(a = [])
     ~(change : ([> `Prev | `Goto of int] -> unit) Eliom.Client_value.t)
     ?(offset = Eliom.Shared.React.S.const 1)
+    ?(loop = false)
     ~pos
     content =
   let change =
@@ -829,7 +881,11 @@ let%shared previous
   in
   Form.button_no_value ~button_type:`Button
     ~a:
-      (R.a_class (Eliom.Shared.React.S.map [%shared fun p -> blur (p = 0)] pos)
+      (R.a_class
+         (Eliom.Shared.React.S.map
+            [%shared fun p -> blur ((not ~%loop) && p = 0)]
+            pos
+         )
       :: a_class ["ot-car-prev"]
       :: a_onclick
            [%client
@@ -848,6 +904,7 @@ let%shared next
     ?(a = [])
     ~(change : ([> `Next | `Goto of int] -> unit) Eliom.Client_value.t)
     ?(offset = Eliom.Shared.React.S.const 1)
+    ?(loop = false)
     ~pos
     ~vis_elts
     ~length
@@ -859,7 +916,7 @@ let%shared next
     ~a:
       (R.a_class
          (Eliom.Shared.React.S.l2
-            [%shared fun p s -> blur (p + s >= ~%length)]
+            [%shared fun p s -> blur ((not ~%loop) && p + s >= ~%length)]
             pos vis_elts
          )
       :: a_class ["ot-car-next"]
@@ -939,12 +996,15 @@ let%shared wheel_make_transform z faces face_size ~vertical ?(delta = 0) pos =
   then Printf.sprintf "translateZ(%dpx) rotateX(%.3fdeg)" (-z) angle
   else Printf.sprintf "translateZ(%dpx) rotateY(%.3fdeg)" (-z) angle
 
-let%shared wheel_page_attribute pos z faces ~vertical page_number =
+let%shared wheel_page_style z faces ~vertical page_number =
   let v = if vertical then "X" else "Y" in
   let angle = -.float page_number *. 360. /. float faces in
-  let style =
-    Printf.sprintf "transform: rotate%s(%.3fdeg) translateZ(%dpx)" v angle z
-  in
+  a_style
+    (Printf.sprintf "transform: rotate%s(%.3fdeg) translateZ(%dpx)" v angle z)
+
+(* If there are more pages than faces, several pages have the same place: the
+   ones that are more than half a turn from the current position are hidden. *)
+let%shared wheel_page_visibility pos faces page_number =
   let cls =
     Eliom.Shared.React.S.map
       [%shared
@@ -962,7 +1022,14 @@ let%shared wheel_page_attribute pos z faces ~vertical page_number =
           ]]
       pos
   in
-  [R.a_class cls; a_style style]
+  R.a_class cls
+
+(* With fewer pages than this, a wheel that loops would show only the current
+   one *)
+let%shared wheel_min_loop = 5
+
+(* With fewer faces, the wheel is too small to look like a cylinder *)
+let%shared wheel_min_faces = 12
 
 let%shared wheel
     ?(a = [])
@@ -973,10 +1040,24 @@ let%shared wheel
     ?allow_overswipe
     ?update
     ?disabled
-    ?(faces = 20)
+    ?(loop = false)
+    ?faces
     ?(face_size = 25)
     content =
   let a = a_class ["ot-wheel"] :: a in
+  let nb_pages = List.length content in
+  let loop = loop && nb_pages >= wheel_min_loop in
+  let may_hide_pages = Option.is_some faces && not loop in
+  let faces =
+    match faces with
+    | _ when loop -> nb_pages
+    | Some faces -> faces
+    | None ->
+        (* At least a quarter of the turn is empty: as the wheel shows less than
+           a quarter of a turn on each side of the current page, the last page
+           is not seen before the first one, except with [allow_overswipe]. *)
+        max wheel_min_faces (((4 * nb_pages) + 2) / 3)
+  in
   let z =
     int_of_float (float face_size /. (2. *. tan (3.14159 /. float faces)))
   in
@@ -984,10 +1065,16 @@ let%shared wheel
      because I need pos before it is created :( *)
   let pos2, set_pos2 = Eliom.Shared.React.S.create (position, 0.) in
   let c =
-    make ~a ~vertical ~position ?transition_duration ?inertia ?allow_overswipe
-      ?update ?disabled
+    make_gen ~loop ~a ~vertical ~position ?transition_duration ?inertia
+      ?allow_overswipe ?update ?disabled
       ~make_transform:[%shared wheel_make_transform ~%z ~%faces ~%face_size]
-      ~make_page_attribute:[%shared wheel_page_attribute ~%pos2 ~%z ~%faces]
+      ~make_page_attribute:
+        [%shared
+          fun ~vertical page_number ->
+            let style = wheel_page_style ~%z ~%faces ~vertical page_number in
+            if ~%may_hide_pages
+            then [wheel_page_visibility ~%pos2 ~%faces page_number; style]
+            else [style]]
       content
   in
   let _ =
