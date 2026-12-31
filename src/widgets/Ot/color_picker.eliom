@@ -46,17 +46,20 @@ let rgb_to_css (r, g, b) =
   Printf.sprintf "rgb(%d, %d, %d)" (int_of_float r) (int_of_float g)
     (int_of_float b)
 
+(* The nearest of [dim] values that divide the interval from 0 to 1 *)
+let nearest dim x = Float.to_int (Float.round (x *. float_of_int dim))
+
 let display_hue_selector ~setter (sel_hue, sel_sat, sel_ltn) =
   let dim = 111 in
   let irange = Array.init dim (fun x -> x) in
   let step = 360.0 /. float_of_int dim in
+  (* The colors are on a circle *)
+  let selected = nearest dim (float_of_int sel_hue /. 360.) mod dim in
   let cells =
     Array.map
       (fun i ->
         let hue = float_of_int i *. step in
-        let is_selected =
-          hue >= float_of_int sel_hue && hue -. step < float_of_int sel_hue
-        in
+        let is_selected = i = selected in
         let bgcolor =
           Printf.sprintf "hsl(%.3f, %.3f%%, %.3f%%)" hue 100.0 50.0
         in
@@ -92,6 +95,8 @@ let display_sl_grid ~setter (sel_hue, sel_sat, sel_ltn) =
   let dim = 51 in
   let irange = Array.init (dim * dim) (fun x -> x) in
   let rows = Array.init dim (fun _ -> []) in
+  let selected_row = min (dim - 1) (nearest dim sel_sat)
+  and selected_col = min (dim - 1) (nearest dim (1. -. sel_ltn)) in
   let () =
     Array.iter
       (fun i ->
@@ -99,7 +104,7 @@ let display_sl_grid ~setter (sel_hue, sel_sat, sel_ltn) =
         let col = i mod dim in
         let saturation = float_of_int row /. float_of_int dim in
         let lightness = 1.0 -. (float_of_int col /. float_of_int dim) in
-        let is_selected = saturation = sel_sat && lightness = sel_ltn in
+        let is_selected = row = selected_row && col = selected_col in
         let style' =
           Printf.sprintf
             "display: inline-block; background-color: %s; height: 100%%"

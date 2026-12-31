@@ -578,6 +578,18 @@ let range_page () =
   let range, value = Ot.Range.make ~f:(Printf.sprintf "item %d") ~lb:3 6 in
   [range; show_int "value" value]
 
+let color_picker_page () =
+  let update, set = React.E.create () in
+  let picker, color = Ot.Color_picker.make ~hsv:(210, 0.8, 0.8) ~update () in
+  let text (hue, saturation, value) =
+    Printf.sprintf "%d %.2f %.2f" hue saturation value
+  in
+  [ picker
+  ; show "color" (React.S.map text color)
+  ; button "red" (fun () -> set (359, 1., 1.))
+  ; button "black" (fun () -> set (0, 0., 0.))
+  ]
+
 (* Buttons that open popups. "answers" shows the answers of the prompts. It is at
    the end: above the screen, a new line would move the scroll position. *)
 let popup_page () =
@@ -1151,6 +1163,7 @@ let show_page () =
     | "#buttons" -> buttons_page ()
     | "#tip" -> tip_page ()
     | "#range" -> range_page ()
+    | "#color-picker" -> color_picker_page ()
     | "#popup" -> popup_page ()
     | "#tongue" -> tongue_page ()
     | "#tongue-top" -> tongue_page ~side:`Top ()

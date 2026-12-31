@@ -157,6 +157,8 @@
   If you change its height and its margin-top, the height includes the padding.
 * Ot.Range: with ~f and ~lb, the text was not the one of the value, or an exception
   was raised.
+* Ot.Color_picker: the current color always has a mark, on the nearest cell. The
+  initial color often had none.
 
 ===== 5.0.0 (2026-11-26) =====
 * Module namespace modernization
