@@ -149,6 +149,9 @@
   its page is already dead (the user has left it, for example). Before, it never
   returned.
 * Ot.Buttons.dropdown: one touch outside closes the menu. It needed two.
+* Ot.Tip: with ot-tip-left and ot-tip-right, ot-tip-src was at the wrong side of
+  the tip, far from the element. The default class, ot-tip-container, has the
+  same style as ot-tip-menu: the tip was not next to the element.
 
 ===== 5.0.0 (2026-11-26) =====
 * Module namespace modernization

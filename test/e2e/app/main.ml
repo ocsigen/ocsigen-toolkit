@@ -555,6 +555,25 @@ let buttons_page () =
       [F.txt "Open the menu"]
   ]
 
+(* One button for each side of the tip *)
+let tip_page () =
+  let tip id side =
+    let show ev =
+      Js.Opt.iter ev##.currentTarget (fun origin ->
+          ignore
+            (Ot.Tip.display ~side ~origin
+               ~content:(fun _ -> [F.div [F.txt "A short text"]])
+               ()
+            )
+      )
+    in
+    F.button ~a:[F.a_id id; F.a_onclick show] [F.txt "?"]
+  in
+  [ F.div
+      ~a:[F.a_style "padding: 100px 180px"]
+      [tip "left" `Left; tip "right" `Right; tip "center" `Center]
+  ]
+
 (* Buttons that open popups. "answers" shows the answers of the prompts. It is at
    the end: above the screen, a new line would move the scroll position. *)
 let popup_page () =
@@ -1126,6 +1145,7 @@ let show_page () =
     | "#drawer-locked" -> drawer_page ~wrap_close:(fun _ -> ignore) `Left
     | "#drawer-slow" -> drawer_page ~transition_duration:2. `Left
     | "#buttons" -> buttons_page ()
+    | "#tip" -> tip_page ()
     | "#popup" -> popup_page ()
     | "#tongue" -> tongue_page ()
     | "#tongue-top" -> tongue_page ~side:`Top ()
