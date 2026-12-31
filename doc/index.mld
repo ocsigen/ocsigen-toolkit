@@ -7,6 +7,12 @@ particularly suited to mobile, client-server applications.
 
 Ocsigen Toolkit is part of the {{:https://ocsigen.org}Ocsigen project}.
 
+{%wodoc:@ class=callout%}
+
+New to Ocsigen? Start with the {{!/ocsigen/page-index}Ocsigen tutorial}.
+Its {{!/ocsigen/page-tutowidgets}mini-tutorial on client-server widgets} shows
+how to write widgets like those of Ocsigen Toolkit.
+
 {1 Installation and getting started}
 
 You can install Ocsigen Toolkit via OPAM:
