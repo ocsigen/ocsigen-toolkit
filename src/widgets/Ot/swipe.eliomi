@@ -72,7 +72,30 @@
       [list; F.button ~a:[F.a_onclick fill] [F.txt "Fill the list again"]]
     ]}
 
-    The toolkit has no style sheet for this module. *)
+    The toolkit has no style sheet for this module.
+
+    {3 In a client-server application}
+
+    The element can also be created in shared code. For example, this card can be
+    swiped to the left to show what is behind it:
+
+    {[
+      let%shared card content =
+        let card = D.div ~a:[D.a_class ["card"]] content in
+        let _move_to =
+          Ot.Swipe.bind
+            ~min:[%client fun () -> -100.]
+            ~max:[%client fun () -> 0.]
+            ~compute_final_pos:
+              [%client
+                fun ~velocity x ->
+                  if x +. (0.2 *. velocity) < -50. then -100. else 0.]
+            card
+        in
+        card
+    ]} *)
+
+(** {2 Moving an element} *)
 
 type axis = [`X | `Y]
 
@@ -115,7 +138,40 @@ val bind :
     of the animation. The module sets the CSS property [transform] of the
     element: do not use it for something else. *)
 
-(** {2 Writing a widget} *)
+(** {2 Writing a widget}
+
+    If {!bind} is not enough, use the functions [create], [gesture] and [move].
+    They exist only in the client API.
+
+    For example, take a panel fixed at the bottom of the screen, such as a menu or
+    a notification. The user closes it by swiping it down. If the finger goes down
+    by more than half of the panel, or fast enough, the panel leaves the screen,
+    and [on_close] is called, for example to remove it from the page. Otherwise it
+    comes back to its place:
+
+    {[
+      let%client close_with_swipe panel on_close =
+        let panel = To_dom.of_element panel in
+        let swipe =
+          Ot.Swipe.create panel ~transform:(Ot.Swipe.translate `Y)
+        in
+        let closed = ref false in
+        Ot.Swipe.gesture ~axis:`Y
+          ~enabled:(fun () -> not !closed)
+          ~range:(fun () -> 0., infinity) (* only down *)
+          ~onend:(fun ~velocity y ->
+            let height = float panel##.offsetHeight in
+            (* Where it would be 0.2 seconds later at this speed *)
+            if y +. (0.2 *. velocity) > height /. 2.
+            then (
+              closed := true;
+              Ot.Swipe.move ~velocity ~by:height ~onend:on_close swipe
+                (fun () ->
+                  (* Its new place is below the screen *)
+                  panel##.style##.transform :=
+                    Js.string (Ot.Swipe.translate `Y height))))
+          panel swipe
+    ]} *)
 
 type t
 (** An element that a finger or the program moves along an axis.
