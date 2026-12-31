@@ -13,6 +13,70 @@ New to Ocsigen? Start with the {{!/ocsigen/page-index}Ocsigen tutorial}.
 Its {{!/ocsigen/page-tutowidgets}mini-tutorial on client-server widgets} shows
 how to write widgets like those of Ocsigen Toolkit.
 
+{1:sample A small sample of the widgets}
+
+{b These six demos are only a small sample}: Ocsigen Toolkit has
+{{!overview}many more widgets}, and the documentation of almost all of them has a
+live demo. Click on a title to read the documentation, with the code of the demo.
+
+{%wodoc:div class=demo-sample style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,375px),1fr));gap:0 1.5rem"%}
+
+{%wodoc:div class=demo%}
+
+{{!Ot.Carousel.section-tabs}Tabs}
+
+{%wodoc:iframe src="demo/index.html#carousel-tabs" title="Live demo of Ot.Carousel with tabs" width=375 height=300 loading=lazy%}
+
+{%wodoc:end%}
+
+{%wodoc:div class=demo%}
+
+{{!Ot.Carousel.section-"pages-of-different-sizes"}Carousel with various sizes}
+
+{%wodoc:iframe src="demo/index.html#carousel-sizes" title="Live demo of Ot.Carousel with pages of different sizes" width=375 height=264 loading=lazy%}
+
+{%wodoc:end%}
+
+{%wodoc:div class=demo%}
+
+{{!Ot.Carousel.section-wheel}Wheel}
+
+{%wodoc:iframe src="demo/index.html#carousel-wheel" title="Live demo of Ot.Carousel, wheel" width=375 height=292 loading=lazy%}
+
+{%wodoc:end%}
+
+{%wodoc:div class=demo%}
+
+{{!Ot.Color_picker}Color picker}
+
+{%wodoc:iframe src="demo/index.html#color-picker" title="Live demo of Ot.Color_picker" width=375 height=275 loading=lazy%}
+
+{%wodoc:end%}
+
+{%wodoc:div class=demo%}
+
+{{!Ot.Calendar}Calendar}
+
+{%wodoc:iframe src="demo/index.html#calendar" title="Live demo of Ot.Calendar" width=375 height=425 loading=lazy%}
+
+{%wodoc:end%}
+
+{%wodoc:div class=demo%}
+
+{{!Ot.Time_picker}Time picker}
+
+{%wodoc:iframe src="demo/index.html#time-picker" title="Live demo of Ot.Time_picker" width=375 height=520 loading=lazy%}
+
+{%wodoc:end%}
+
+{%wodoc:end%}
+
+{%wodoc:@ class=callout%}
+
+{b And many more}: popups, drawers, menus, forms, autocompletion, infinite scroll,
+pull to refresh... See {{!overview}the list of all the widgets}, or
+{{:https://ocsigen.org/ocsigen-toolkit/dev/demo/}all the live demos}.
+
 {1 Installation and getting started}
 
 You can install Ocsigen Toolkit via OPAM:
@@ -30,10 +94,6 @@ template for quickly getting started with Ocsigen. The template
 provides various runnable examples of Ocsigen Toolkit widgets. See the
 {{!/ocsigen-start/page-index}Ocsigen Start
 manual} for details.
-
-{b Try the widgets}: the documentation of almost all of them has a live demo.
-Follow the links {{!overview}below}, or see
-{{:https://ocsigen.org/ocsigen-toolkit/dev/demo/}the list of the demos}.
 
 You can also see the widgets in action in
 {{:https://ocsigen.org/ocsigen-start/demo/}Ocsigen Start's demo application}
