@@ -219,18 +219,21 @@
 <p><a href="../../../ocsigen-toolkit.server/Ot/Toggle/index.html">See this page in the Server API</a>.</p>
 </div>
 <header class="odoc-preamble"><h1>Module <code><span>Ot.Toggle</span></code></h1></header>
-        <div class="odoc-content"><h3 id="binary-toggle-widget">Binary toggle widget</h3><p>A switch between two positions. <a href="#val-make"><code>make</code></a> returns the element and its state, a React signal: the rest of the page can follow it. The switch does not work with the keyboard.</p><iframe src="../../../demo/index.html#toggle" title="Live demo of Ot.Toggle" width="375" height="110" loading="lazy"></iframe><p><a href="https://ocsigen.org/ocsigen-toolkit/dev/demo/#toggle">Open the demo in its own page</a>, or see <a href="https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/toggle.css">its style sheet</a>.</p><pre class="language-ocaml"><code>open Eliom.Content.Html
+        <div class="odoc-content"><h3 id="binary-toggle-widget">Binary toggle widget</h3><p>A switch between two positions. <a href="#val-make"><code>make</code></a> returns the element and its state, a React signal: the rest of the page can follow it. With the keyboard, Tab goes to the current position, and the arrows change it.</p><iframe src="../../../demo/index.html#toggle" title="Live demo of Ot.Toggle" width="375" height="110" loading="lazy"></iframe><p><a href="https://ocsigen.org/ocsigen-toolkit/dev/demo/#toggle">Open the demo in its own page</a>, or see <a href="https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/toggle.css">its style sheet</a>.</p><pre class="language-ocaml"><code>open Eliom.Content.Html
 
 let demo () =
-  let toggle, on = Ot.Toggle.make ~up_txt:&quot;On&quot; ~down_txt:&quot;Off&quot; () in
+  let toggle, on =
+    Ot.Toggle.make ~up_txt:&quot;On&quot; ~down_txt:&quot;Off&quot; ~label:&quot;Light&quot; ()
+  in
   let state = React.S.map (fun on -&gt; if on then &quot;on&quot; else &quot;off&quot;) on in
   [toggle; F.p [F.txt &quot;The light is &quot;; R.txt state; F.txt &quot;.&quot;]]</code></pre><p>The style of the toggle is in <code>ot_datetime.css</code>, with the time picker. The text of the inactive position is white, for a dark background. On a light one, choose another color, as the demo does.</p><div class="odoc-spec"><div class="spec value anchored" id="val-make"><code><span><span class="keyword">val</span> make : 
   <span><span class="optlabel">?init_up</span>:bool <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?up_txt</span>:string <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?down_txt</span>:string <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?label</span>:string <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?update</span>:<span><span>bool <a href="https://ocaml.org/p/react/1.2.2/doc/React/E/index.html#type-t">React.E.t</a></span> <a href="../../../../../eliom/dev/eliom.client/Eliom/Client_value/index.html#type-t">Eliom.Client_value.t</a></span> <span class="arrow">&#45;&gt;</span></span>
   <span>unit <span class="arrow">&#45;&gt;</span></span>
-  <span><span>[&gt; `Div ]</span> <a href="../../../../../eliom/dev/eliom.client/Eliom/Content/Html/index.html#type-elt">Eliom.Content.Html.elt</a></span> * <span>bool <a href="../../../../../eliom/dev/eliom.client/Eliom/Shared/React/S/index.html#type-t">Eliom.Shared.React.S.t</a></span></span></code></div><div class="spec-doc"><p><code>make ?init_up ?up_txt ?down_txt ()</code> produces a binary toggle. If <code>init_up</code> is true, the toggle is originally up (default: down). The buttons for the &quot;up&quot; and &quot;down&quot; positions are marked with <code>up_txt</code> and <code>down_txt</code>. The first part of the output is the toggle, and the second part is a Boolean reactive signal, where true means &quot;up&quot;.</p></div></div></div>
+  <span><span>[&gt; `Div ]</span> <a href="../../../../../eliom/dev/eliom.client/Eliom/Content/Html/index.html#type-elt">Eliom.Content.Html.elt</a></span> * <span>bool <a href="../../../../../eliom/dev/eliom.client/Eliom/Shared/React/S/index.html#type-t">Eliom.Shared.React.S.t</a></span></span></code></div><div class="spec-doc"><p><code>make ?init_up ?up_txt ?down_txt ?label ()</code> produces a binary toggle. If <code>init_up</code> is true, the toggle is originally up (default: down). The buttons for the &quot;up&quot; and &quot;down&quot; positions are marked with <code>up_txt</code> and <code>down_txt</code>. <code>label</code> is the name of the toggle for screen readers: what the user chooses between these two positions. The event <code>update</code> changes the position from the program. The first part of the output is the toggle, and the second part is a Boolean reactive signal, where true means &quot;up&quot;.</p></div></div></div>
       </article>
     </div>
   </div>

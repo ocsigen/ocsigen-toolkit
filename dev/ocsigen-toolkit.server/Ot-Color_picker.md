@@ -2,7 +2,7 @@
 
 ### Color picker
 
-[`make`](./#val-make) returns the color picker and the color that the user chooses, a React signal. The color is given by its hue, its saturation and its value, and [`hsv_to_rgb`](./#val-hsv_to_rgb) converts it. The widget does not work with the keyboard.
+[`make`](./#val-make) returns the color picker and the color that the user chooses, a React signal. The color is given by its hue, its saturation and its value, and [`hsv_to_rgb`](./#val-hsv_to_rgb) converts it. With the keyboard, Tab goes to the hue, then to the square, and the arrows move the mark: ten times faster with Shift. Page Up, Page Down, Home and End also move it.
 
 [Live demo of Ot.Color_picker](../../../demo/index.html#color-picker)
 
@@ -42,8 +42,9 @@ val make :
   ?a:[< Html_types.div_attrib Class ] Eliom.Content.Html.attrib list ->
   ?hsv:(int * float * float) ->
   ?update:(int * float * float) React.E.t Eliom.Client_value.t ->
+  ?labels:(string * string * string) ->
   unit ->
   [> `Div ] Eliom.Content.Html.D.elt
   * (int * float * float) Eliom.Shared.React.S.t
 ```
-`make ()` produces a color picker. `?a` is an optional parameter to add html attributes to main element, by default it is the empty list `?hsv` hue, saturation and value of the initial color displayed by the color picker `?update` is an optional React event that allows to change the selected color from outside
+`make ()` produces a color picker. `?a` is an optional parameter to add html attributes to main element, by default it is the empty list `?hsv` hue, saturation and value of the initial color displayed by the color picker `?update` is an optional React event that allows to change the selected color from outside `?labels` are the names of the hue, of the saturation and of the value for screen readers (default: `("Hue", "Saturation", "Value")`)

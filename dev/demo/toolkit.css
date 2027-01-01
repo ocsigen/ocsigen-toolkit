@@ -137,6 +137,8 @@
     opacity: 0;
     left: 0; right: 0; top: 0; bottom: 0;
     visibility: hidden;
+    /* It must not take the mouse while it disappears */
+    pointer-events: none;
     transition: opacity .1s, visibility .1s;
     z-index: 1
 }
@@ -164,6 +166,7 @@
 .ot-dropdown:hover > .ot-dropdown-background {
     visibility: visible;
     opacity: 0.2;
+    pointer-events: auto;
 }
 
 .ot-dropdown > .ot-dropdown-background:hover {
@@ -180,6 +183,31 @@
 .ot-dropdown-background:hover ~ .ot-dropdown-menu {
     visibility: hidden;
     opacity: 0;
+}
+
+/* Opened with the keyboard. These rules come after the previous ones: the hidden
+   background keeps :hover until the next move of the mouse. And it must not take
+   the mouse: it would close the menu. */
+.ot-dropdown-button[aria-expanded="true"] ~ .ot-dropdown-background {
+    visibility: visible;
+    opacity: 0.2;
+    pointer-events: none;
+}
+
+.ot-dropdown-button[aria-expanded="true"] ~ .ot-dropdown-menu {
+    visibility: visible;
+    opacity: 1;
+}
+
+/* Closed with the keyboard: a menu that disappears slowly could still take the
+   focus */
+.ot-dropdown-button:focus-visible ~ .ot-dropdown-menu {
+    transition-duration: 0s;
+}
+
+/* The menu cuts what is out of it */
+.ot-dropdown-menu :focus-visible {
+    outline-offset: -2px;
 }
 /* Ocsigen widget: carousel */
 
@@ -400,6 +428,11 @@
   display: flex;
   flex-direction: column;
   height: 200px;
+}
+
+.ot-color-picker > :focus-visible {
+  outline: 2px solid #4a90d9;
+  outline-offset: 2px;
 }
 div.ot-toggle {
     display: inline;
@@ -1553,6 +1586,18 @@ html.ot-drawer-open, html.ot-drawer-open > body {
 
 .ot-no-file .ot-pup-ctrls {
     border: none;
+}
+
+/* Tab does not go to the cropping area if there is no picture */
+.ot-no-file .ot-pup-crop-container {
+    visibility: hidden;
+}
+
+/* Two colors, to be visible on all the pictures */
+.ot-pup-ctrls:focus-visible,
+.ot-pup-ctrl:focus-visible {
+    outline: 2px solid #4a90d9;
+    box-shadow: 0 0 0 4px white;
 }
 
 .ot-pup-ctrl { position: absolute ; }

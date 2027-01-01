@@ -340,7 +340,9 @@ The returned element also has class `ot-autocomplete-multiple`, and `ot-autocomp
 
 ### Button with a menu
 
-The menu opens when the mouse is over the button, or with a tap on a touch screen. It uses only CSS: there is no way to open it with the keyboard.
+The menu opens when the mouse is over the button, or with a tap on a touch screen.
+
+With the keyboard, Enter, Space or Down opens the menu when the button has the focus. Tab and the arrows go to its links, buttons and form fields. In a form field, the arrows keep their usual effect. Escape closes the menu, and it also closes when the focus leaves it, or when the user chooses a link or a button. To keep it open after a choice, for example if the menu contains a calendar, stop the propagation of the event `click`.
 
 [Live demo of Ot.Buttons](../../../demo/index.html#buttons)
 
@@ -370,7 +372,7 @@ val dropdown :
   Html_types.div_content Eliom.Content.Html.elt list ->
   Html_types.div_content Eliom.Content.Html.elt
 ```
-`dropdown ~menu content` creates a dropdown button with `content` as the button's content and `menu` as the menu's content.
+`dropdown ~menu content` creates a dropdown button with `content` as the button's content and `menu` as the menu's content. `content` is already in an element with the role of a button: it should not contain another button or a link.
 
 
 ---
@@ -1040,7 +1042,7 @@ Change the default function used to display error messages
 
 ### Color picker
 
-[`make`](./#val-make) returns the color picker and the color that the user chooses, a React signal. The color is given by its hue, its saturation and its value, and [`hsv_to_rgb`](./#val-hsv_to_rgb) converts it. The widget does not work with the keyboard.
+[`make`](./#val-make) returns the color picker and the color that the user chooses, a React signal. The color is given by its hue, its saturation and its value, and [`hsv_to_rgb`](./#val-hsv_to_rgb) converts it. With the keyboard, Tab goes to the hue, then to the square, and the arrows move the mark: ten times faster with Shift. Page Up, Page Down, Home and End also move it.
 
 [Live demo of Ot.Color_picker](../../../demo/index.html#color-picker)
 
@@ -1080,11 +1082,12 @@ val make :
   ?a:[< Html_types.div_attrib Class ] Eliom.Content.Html.attrib list ->
   ?hsv:(int * float * float) ->
   ?update:(int * float * float) React.E.t Eliom.Client_value.t ->
+  ?labels:(string * string * string) ->
   unit ->
   [> `Div ] Eliom.Content.Html.D.elt
   * (int * float * float) Eliom.Shared.React.S.t
 ```
-`make ()` produces a color picker. `?a` is an optional parameter to add html attributes to main element, by default it is the empty list `?hsv` hue, saturation and value of the initial color displayed by the color picker `?update` is an optional React event that allows to change the selected color from outside
+`make ()` produces a color picker. `?a` is an optional parameter to add html attributes to main element, by default it is the empty list `?hsv` hue, saturation and value of the initial color displayed by the color picker `?update` is an optional React event that allows to change the selected color from outside `?labels` are the names of the hue, of the saturation and of the value for screen readers (default: `("Hue", "Saturation", "Value")`)
 
 
 ---
@@ -5543,13 +5546,15 @@ val install_global_handler_withURI :
 
 ### Picture uploader widget
 
-`Picture_uploader` allows the user to see a picture before sending it to the server. Also, controllers can be added to allow the user to specify a cropping area, with a mouse or a finger. No cropping is actually done on the client side, it MUST be handled on server side: the function that sends the file receives the whole file, and the part to remove on each side, in percent.
+`Picture_uploader` allows the user to see a picture before sending it to the server. Also, controllers can be added to allow the user to specify a cropping area, with a mouse, a finger or the keyboard. No cropping is actually done on the client side, it MUST be handled on server side: the function that sends the file receives the whole file, and the part to remove on each side, in percent.
 
 [Live demo of Ot.Picture_uploader](../../../demo/index.html#picture-uploader)
 
 [Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#picture-uploader), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/picture_uploader.css).
 
 This demo uses [`mk_form`](./#val-mk_form). It does not send anything: it shows what an application would send. To send the file to an Eliom service, use the functions `mk_service` and `ocaml_service_upload`. `~crop:(Some 1.)` asks for a square.
+
+With the keyboard, Tab goes to the cropping area, then to its four edges, if there is a picture. The arrows move them by one percent of the picture, or by ten percent with Shift. On an edge, Page Up and Page Down also move by ten percent, and Home and End go as far as possible.
 
 ```ocaml
 open Js_of_ocaml
@@ -5621,16 +5626,28 @@ type ('a, 'b) service =
 a service that implements a function with type `'a -> 'b`
 
 ```ocaml
+type crop_names = {
+  n_area : string;
+  n_top : string;
+  n_right : string;
+  n_bottom : string;
+  n_left : string;
+}
+```
+The names of the cropping area and of its four edges, for screen readers. The defaults are `"Crop area"`, `"Top edge"`, `"Right edge"`, `"Bottom edge"` and `"Left edge"`.
+
+```ocaml
 val ocaml_service_upload : service:('a, 'b) service -> arg:'a -> 'b upload
 ```
 ```ocaml
 val cropper : 
   image:Js_of_ocaml.Dom_html.element Js_of_ocaml.Js.t Eliom.Client_value.t ->
   ?ratio:float ->
+  ?names:crop_names ->
   unit ->
   (unit -> unit) * cropping * [> `Div ] Eliom.Content.Html.elt
 ```
-` let (reset, cropping, cropper_dom) = cropper ~image () ` ` reset ` is function to call to reset the current cropper status ` cropping ` are current cropping parameters ` cropper_dom ` is the div containing cropping controllers
+` let (reset, cropping, cropper_dom) = cropper ~image () ` ` reset ` is function to call to reset the current cropper status ` cropping ` are current cropping parameters ` cropper_dom ` is the div containing cropping controllers ` ?names ` are the names of these controllers, for screen readers
 
 ```ocaml
 val bind_input : 
@@ -5708,6 +5725,7 @@ Create a button with `ot-pup-sumit` clas
 val mk_form : 
   ?after_submit:(unit -> unit Lwt.t) ->
   ?crop:float option ->
+  ?crop_names:crop_names ->
   ?input:
     ([< Html_types.label_attrib Class ] Eliom.Content.Html.attrib list
      * [< Html_types.label_content_fun ] Eliom.Content.Html.elt list) ->
@@ -5717,7 +5735,7 @@ val mk_form :
   unit upload ->
   [> `Form ] Eliom.Content.Html.elt Lwt.t
 ```
-Ready-to-use form. Customizable with `input`, the input button content, `submit`, the submit button content. If `crop` is present, cropping is enable, with the optional ratio it is. The last argument determines the method by which the file is uploaded.
+Ready-to-use form. Customizable with `input`, the input button content, `submit`, the submit button content. If `crop` is present, cropping is enable, with the optional ratio it is. `crop_names` are the names of the cropping area and of its edges, for screen readers. The last argument determines the method by which the file is uploaded.
 
 
 ---
@@ -5936,7 +5954,7 @@ Creates a pull-to-refresh container from an html element. `?a` is the attribute 
 
 ### Range selection widget
 
-The user chooses a value in a list, with two buttons. After the last value, the widget goes back to the first one. The buttons do not work with the keyboard.
+The user chooses a value in a list, with two buttons. After the last value, the widget goes back to the first one. With the keyboard, Tab goes to the value, Up and Down do the same as the buttons, and Home and End go to the first and to the last value.
 
 [Live demo of Ot.Range](../../../demo/index.html#range)
 
@@ -5957,8 +5975,8 @@ let days =
 
 let demo () =
   let range, day =
-    Ot.Range.make ~txt_up:"▲" ~txt_down:"▼" ~f:(Array.get days)
-      (Array.length days)
+    Ot.Range.make ~txt_up:"▲" ~txt_down:"▼" ~f:(Array.get days) ~label:"Day"
+      ~label_up:"Next day" ~label_down:"Previous day" (Array.length days)
   in
   [ range
   ; F.p
@@ -5973,10 +5991,15 @@ val make :
   ?txt_down:string ->
   ?f:(int -> string) ->
   ?lb:int ->
+  ?label:string ->
+  ?label_up:string ->
+  ?label_down:string ->
   int ->
   [> `Div ] Eliom.Content.Html.elt * int Eliom.Shared.React.S.t
 ```
-`make ?txt_up ?txt_down ~f ~lb ub` produces a widget for picking one of the values in `[lb, ub)` via "up" and "down" buttons marked with the text `txt_up` and `txt_down`. `f i` provides the text displayed for the `i`\-th value, for `i` in `[lb, ub)`.
+`make ?txt_up ?txt_down ?f ?lb ub` produces a widget for picking one of the values in `[lb, ub)` via "up" and "down" buttons marked with the text `txt_up` and `txt_down`. `f i` provides the text displayed for the `i`\-th value, for `i` in `[lb, ub)`.
+
+`label`, `label_up` and `label_down` are the names of the value and of the two buttons for screen readers. Without them, the value has no name, and the buttons have the one that is displayed: give them if it is only a symbol.
 
 
 ---
@@ -6796,7 +6819,7 @@ val display :
 
 ### Binary toggle widget
 
-A switch between two positions. [`make`](./#val-make) returns the element and its state, a React signal: the rest of the page can follow it. The switch does not work with the keyboard.
+A switch between two positions. [`make`](./#val-make) returns the element and its state, a React signal: the rest of the page can follow it. With the keyboard, Tab goes to the current position, and the arrows change it.
 
 [Live demo of Ot.Toggle](../../../demo/index.html#toggle)
 
@@ -6806,7 +6829,9 @@ A switch between two positions. [`make`](./#val-make) returns the element and it
 open Eliom.Content.Html
 
 let demo () =
-  let toggle, on = Ot.Toggle.make ~up_txt:"On" ~down_txt:"Off" () in
+  let toggle, on =
+    Ot.Toggle.make ~up_txt:"On" ~down_txt:"Off" ~label:"Light" ()
+  in
   let state = React.S.map (fun on -> if on then "on" else "off") on in
   [toggle; F.p [F.txt "The light is "; R.txt state; F.txt "."]]
 ```
@@ -6817,11 +6842,12 @@ val make :
   ?init_up:bool ->
   ?up_txt:string ->
   ?down_txt:string ->
+  ?label:string ->
   ?update:bool React.E.t Eliom.Client_value.t ->
   unit ->
   [> `Div ] Eliom.Content.Html.elt * bool Eliom.Shared.React.S.t
 ```
-`make ?init_up ?up_txt ?down_txt ()` produces a binary toggle. If `init_up` is true, the toggle is originally up (default: down). The buttons for the "up" and "down" positions are marked with `up_txt` and `down_txt`. The first part of the output is the toggle, and the second part is a Boolean reactive signal, where true means "up".
+`make ?init_up ?up_txt ?down_txt ?label ()` produces a binary toggle. If `init_up` is true, the toggle is originally up (default: down). The buttons for the "up" and "down" positions are marked with `up_txt` and `down_txt`. `label` is the name of the toggle for screen readers: what the user chooses between these two positions. The event `update` changes the position from the program. The first part of the output is the toggle, and the second part is a Boolean reactive signal, where true means "up".
 
 
 ---
@@ -7204,7 +7230,9 @@ The returned element also has class `ot-autocomplete-multiple`, and `ot-autocomp
 
 ### Button with a menu
 
-The menu opens when the mouse is over the button, or with a tap on a touch screen. It uses only CSS: there is no way to open it with the keyboard.
+The menu opens when the mouse is over the button, or with a tap on a touch screen.
+
+With the keyboard, Enter, Space or Down opens the menu when the button has the focus. Tab and the arrows go to its links, buttons and form fields. In a form field, the arrows keep their usual effect. Escape closes the menu, and it also closes when the focus leaves it, or when the user chooses a link or a button. To keep it open after a choice, for example if the menu contains a calendar, stop the propagation of the event `click`.
 
 [Live demo of Ot.Buttons](../../../demo/index.html#buttons)
 
@@ -7234,7 +7262,7 @@ val dropdown :
   Html_types.div_content Eliom.Content.Html.elt list ->
   Html_types.div_content Eliom.Content.Html.elt
 ```
-`dropdown ~menu content` creates a dropdown button with `content` as the button's content and `menu` as the menu's content.
+`dropdown ~menu content` creates a dropdown button with `content` as the button's content and `menu` as the menu's content. `content` is already in an element with the role of a button: it should not contain another button or a link.
 
 
 ---
@@ -7885,7 +7913,7 @@ Carousel whose pages can change while it is used: the user closes one of them, n
 
 ### Color picker
 
-[`make`](./#val-make) returns the color picker and the color that the user chooses, a React signal. The color is given by its hue, its saturation and its value, and [`hsv_to_rgb`](./#val-hsv_to_rgb) converts it. The widget does not work with the keyboard.
+[`make`](./#val-make) returns the color picker and the color that the user chooses, a React signal. The color is given by its hue, its saturation and its value, and [`hsv_to_rgb`](./#val-hsv_to_rgb) converts it. With the keyboard, Tab goes to the hue, then to the square, and the arrows move the mark: ten times faster with Shift. Page Up, Page Down, Home and End also move it.
 
 [Live demo of Ot.Color_picker](../../../demo/index.html#color-picker)
 
@@ -7925,11 +7953,12 @@ val make :
   ?a:[< Html_types.div_attrib Class ] Eliom.Content.Html.attrib list ->
   ?hsv:(int * float * float) ->
   ?update:(int * float * float) React.E.t Eliom.Client_value.t ->
+  ?labels:(string * string * string) ->
   unit ->
   [> `Div ] Eliom.Content.Html.D.elt
   * (int * float * float) Eliom.Shared.React.S.t
 ```
-`make ()` produces a color picker. `?a` is an optional parameter to add html attributes to main element, by default it is the empty list `?hsv` hue, saturation and value of the initial color displayed by the color picker `?update` is an optional React event that allows to change the selected color from outside
+`make ()` produces a color picker. `?a` is an optional parameter to add html attributes to main element, by default it is the empty list `?hsv` hue, saturation and value of the initial color displayed by the color picker `?update` is an optional React event that allows to change the selected color from outside `?labels` are the names of the hue, of the saturation and of the value for screen readers (default: `("Hue", "Saturation", "Value")`)
 
 
 ---
@@ -12029,13 +12058,15 @@ There is no live demo, because the demos of this documentation are programs with
 
 ### Picture uploader widget
 
-`Picture_uploader` allows the user to see a picture before sending it to the server. Also, controllers can be added to allow the user to specify a cropping area, with a mouse or a finger. No cropping is actually done on the client side, it MUST be handled on server side: the function that sends the file receives the whole file, and the part to remove on each side, in percent.
+`Picture_uploader` allows the user to see a picture before sending it to the server. Also, controllers can be added to allow the user to specify a cropping area, with a mouse, a finger or the keyboard. No cropping is actually done on the client side, it MUST be handled on server side: the function that sends the file receives the whole file, and the part to remove on each side, in percent.
 
 [Live demo of Ot.Picture_uploader](../../../demo/index.html#picture-uploader)
 
 [Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#picture-uploader), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/picture_uploader.css).
 
 This demo uses [`mk_form`](./#val-mk_form). It does not send anything: it shows what an application would send. To send the file to an Eliom service, use the functions `mk_service` and `ocaml_service_upload`. `~crop:(Some 1.)` asks for a square.
+
+With the keyboard, Tab goes to the cropping area, then to its four edges, if there is a picture. The arrows move them by one percent of the picture, or by ten percent with Shift. On an edge, Page Up and Page Down also move by ten percent, and Home and End go as far as possible.
 
 ```ocaml
 open Js_of_ocaml
@@ -12107,6 +12138,17 @@ type ('a, 'b) service =
 a service that implements a function with type `'a -> 'b`
 
 ```ocaml
+type crop_names = {
+  n_area : string;
+  n_top : string;
+  n_right : string;
+  n_bottom : string;
+  n_left : string;
+}
+```
+The names of the cropping area and of its four edges, for screen readers. The defaults are `"Crop area"`, `"Top edge"`, `"Right edge"`, `"Bottom edge"` and `"Left edge"`.
+
+```ocaml
 val input : 
   ?a:[< Html_types.label_attrib Class ] Eliom.Content.Html.attrib list ->
   [< Html_types.label_content_fun ] Eliom.Content.Html.elt list ->
@@ -12134,6 +12176,7 @@ Create a button with `ot-pup-sumit` clas
 val mk_form : 
   ?after_submit:(unit -> unit Lwt.t) ->
   ?crop:float option ->
+  ?crop_names:crop_names ->
   ?input:
     ([< Html_types.label_attrib Class ] Eliom.Content.Html.attrib list
      * [< Html_types.label_content_fun ] Eliom.Content.Html.elt list) ->
@@ -12143,7 +12186,7 @@ val mk_form :
   unit upload ->
   [> `Form ] Eliom.Content.Html.elt Lwt.t
 ```
-Ready-to-use form. Customizable with `input`, the input button content, `submit`, the submit button content. If `crop` is present, cropping is enable, with the optional ratio it is. The last argument determines the method by which the file is uploaded.
+Ready-to-use form. Customizable with `input`, the input button content, `submit`, the submit button content. If `crop` is present, cropping is enable, with the optional ratio it is. `crop_names` are the names of the cropping area and of its edges, for screen readers. The last argument determines the method by which the file is uploaded.
 
 ```ocaml
 val mk_service : string -> 'a Deriving_Json.t -> ('a, 'b) service
@@ -12288,7 +12331,7 @@ Creates a pull-to-refresh container from an html element. `?a` is the attribute 
 
 ### Range selection widget
 
-The user chooses a value in a list, with two buttons. After the last value, the widget goes back to the first one. The buttons do not work with the keyboard.
+The user chooses a value in a list, with two buttons. After the last value, the widget goes back to the first one. With the keyboard, Tab goes to the value, Up and Down do the same as the buttons, and Home and End go to the first and to the last value.
 
 [Live demo of Ot.Range](../../../demo/index.html#range)
 
@@ -12309,8 +12352,8 @@ let days =
 
 let demo () =
   let range, day =
-    Ot.Range.make ~txt_up:"▲" ~txt_down:"▼" ~f:(Array.get days)
-      (Array.length days)
+    Ot.Range.make ~txt_up:"▲" ~txt_down:"▼" ~f:(Array.get days) ~label:"Day"
+      ~label_up:"Next day" ~label_down:"Previous day" (Array.length days)
   in
   [ range
   ; F.p
@@ -12325,10 +12368,15 @@ val make :
   ?txt_down:string ->
   ?f:(int -> string) ->
   ?lb:int ->
+  ?label:string ->
+  ?label_up:string ->
+  ?label_down:string ->
   int ->
   [> `Div ] Eliom.Content.Html.elt * int Eliom.Shared.React.S.t
 ```
-`make ?txt_up ?txt_down ~f ~lb ub` produces a widget for picking one of the values in `[lb, ub)` via "up" and "down" buttons marked with the text `txt_up` and `txt_down`. `f i` provides the text displayed for the `i`\-th value, for `i` in `[lb, ub)`.
+`make ?txt_up ?txt_down ?f ?lb ub` produces a widget for picking one of the values in `[lb, ub)` via "up" and "down" buttons marked with the text `txt_up` and `txt_down`. `f i` provides the text displayed for the `i`\-th value, for `i` in `[lb, ub)`.
+
+`label`, `label_up` and `label_down` are the names of the value and of the two buttons for screen readers. Without them, the value has no name, and the buttons have the one that is displayed: give them if it is only a symbol.
 
 
 ---
@@ -12697,7 +12745,7 @@ let demo () =
 
 ### Binary toggle widget
 
-A switch between two positions. [`make`](./#val-make) returns the element and its state, a React signal: the rest of the page can follow it. The switch does not work with the keyboard.
+A switch between two positions. [`make`](./#val-make) returns the element and its state, a React signal: the rest of the page can follow it. With the keyboard, Tab goes to the current position, and the arrows change it.
 
 [Live demo of Ot.Toggle](../../../demo/index.html#toggle)
 
@@ -12707,7 +12755,9 @@ A switch between two positions. [`make`](./#val-make) returns the element and it
 open Eliom.Content.Html
 
 let demo () =
-  let toggle, on = Ot.Toggle.make ~up_txt:"On" ~down_txt:"Off" () in
+  let toggle, on =
+    Ot.Toggle.make ~up_txt:"On" ~down_txt:"Off" ~label:"Light" ()
+  in
   let state = React.S.map (fun on -> if on then "on" else "off") on in
   [toggle; F.p [F.txt "The light is "; R.txt state; F.txt "."]]
 ```
@@ -12718,11 +12768,12 @@ val make :
   ?init_up:bool ->
   ?up_txt:string ->
   ?down_txt:string ->
+  ?label:string ->
   ?update:bool React.E.t Eliom.Client_value.t ->
   unit ->
   [> `Div ] Eliom.Content.Html.elt * bool Eliom.Shared.React.S.t
 ```
-`make ?init_up ?up_txt ?down_txt ()` produces a binary toggle. If `init_up` is true, the toggle is originally up (default: down). The buttons for the "up" and "down" positions are marked with `up_txt` and `down_txt`. The first part of the output is the toggle, and the second part is a Boolean reactive signal, where true means "up".
+`make ?init_up ?up_txt ?down_txt ?label ()` produces a binary toggle. If `init_up` is true, the toggle is originally up (default: down). The buttons for the "up" and "down" positions are marked with `up_txt` and `down_txt`. `label` is the name of the toggle for screen readers: what the user chooses between these two positions. The event `update` changes the position from the program. The first part of the output is the toggle, and the second part is a Boolean reactive signal, where true means "up".
 
 
 ---
