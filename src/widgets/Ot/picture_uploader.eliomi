@@ -40,7 +40,7 @@ open Js_of_ocaml
     This demo uses {!mk_form}. It does not send anything: it shows what an
     application would send. To send the file to an Eliom service, use the
     functions [mk_service] and [ocaml_service_upload]. [~crop:(Some 1.)] asks for
-    a square.
+    a square: at the start, the largest one, in the middle of the picture.
 
     With the keyboard, Tab goes to the cropping area, then to its four edges, if
     there is a picture. The arrows move them by one percent of the picture, or
@@ -141,6 +141,8 @@ val cropper :
     [ reset ] is function to call to reset the current cropper status
     [ cropping ] are current cropping parameters
     [ cropper_dom ] is the div containing cropping controllers
+    [ ?ratio ] is the height of the cropping area divided by its width. At the start,
+    the area is then the largest possible one, in the middle of the picture.
     [ ?names ] are the names of these controllers, for screen readers *)
 
 val bind_input :

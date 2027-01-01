@@ -87,6 +87,24 @@ let%client on_animation_frame f =
         );
     last := Some x
 
+(* The size of the picture on the screen. If it is not displayed, for example in a
+   hidden form, its own size: only the proportions matter then. 0 if it is
+   unknown. *)
+let%client picture_size (image : Dom_html.element Js.t) =
+  let box = image##getBoundingClientRect in
+  let width = Js.to_float box##.right -. Js.to_float box##.left
+  and height = Js.to_float box##.bottom -. Js.to_float box##.top in
+  if width > 0. && height > 0.
+  then width, height
+  else
+    Js.Opt.case
+      (Dom_html.CoerceTo.img image)
+      (fun () -> 0., 0.)
+      (fun img -> float img##.naturalWidth, float img##.naturalHeight)
+
+(* 0 if [total] is unknown *)
+let%client percent x total = if total > 0. then 100. *. x /. total else 0.
+
 [%%shared
 type crop_names =
   { n_area : string
@@ -113,8 +131,19 @@ let%shared cropper
   let right, set_right = Eliom.Shared.React.S.create 0. in
   let top, set_top = Eliom.Shared.React.S.create 0. in
   let bottom, set_bottom = Eliom.Shared.React.S.create 0. in
-  let img_w, set_img_w = Eliom.Shared.React.S.create 0. in
-  let img_h, set_img_h = Eliom.Shared.React.S.create 0. in
+  (* In one step: the area is not valid between two changes *)
+  let set_sides =
+    [%client
+      ( fun ~top ~right ~bottom ~left ->
+          let step = React.Step.create () in
+          ~%set_top ~step top;
+          ~%set_right ~step right;
+          ~%set_bottom ~step bottom;
+          ~%set_left ~step left;
+          React.Step.execute step
+        : top:float -> right:float -> bottom:float -> left:float -> unit
+      )]
+  in
   (* Tab goes to the area, then to its four edges, when there is a picture *)
   let has_picture, set_has_picture = Eliom.Shared.React.S.create false in
   let tabindex =
@@ -175,6 +204,10 @@ let%shared cropper
   let bl_f = mk_filter "bl" in
   let l_f = mk_filter "l" in
   let tl_f = mk_filter "tl" in
+  (* Moves the area, as the area itself. Chromium sends a touch to the closest
+     element that can be clicked, and never to one that contains it: without this
+     element, a finger in the middle of a small area moved an edge. *)
+  let middle = D.div ~a:[a_class ["ot-pup-middle"]] [] in
   let crop =
     D.div
       ~a:
@@ -183,7 +216,7 @@ let%shared cropper
         ; R.a_tabindex tabindex
         ; a_aria "label" [names.n_area]
         ]
-      [t_c; tr_c; r_c; br_c; b_c; bl_c; l_c; tl_c]
+      [middle; t_c; tr_c; r_c; br_c; b_c; bl_c; l_c; tl_c]
   in
   let _ =
     [%client
@@ -291,22 +324,15 @@ let%shared cropper
           in
           (* Not [update_left]...: they take into account the other side, which also
              moves *)
-          let left = React.S.value ~%left +. dx
-          and right = React.S.value ~%right -. dx
-          and top = React.S.value ~%top +. dy
-          and bottom = React.S.value ~%bottom -. dy in
-          (* In one step: the area is not valid between two changes *)
-          let step = React.Step.create () in
-          ~%set_left ~step left;
-          ~%set_right ~step right;
-          ~%set_top ~step top;
-          ~%set_bottom ~step bottom;
-          React.Step.execute step
+          ~%set_sides
+            ~top:(React.S.value ~%top +. dy)
+            ~right:(React.S.value ~%right -. dx)
+            ~bottom:(React.S.value ~%bottom -. dy)
+            ~left:(React.S.value ~%left +. dx)
         in
         let move_listener cx cy =
-          move
-            ((cx -. !x) /. React.S.value ~%img_w)
-            ((cy -. !y) /. React.S.value ~%img_h);
+          let width, height = picture_size ~%image in
+          move (percent (cx -. !x) width) (percent (cy -. !y) height);
           x := cx;
           y := cy;
           Js.bool true
@@ -314,7 +340,8 @@ let%shared cropper
         (* With a ratio: how much the height changes, in percent, when the width
            changes by one percent *)
         let height_per_width ratio =
-          ratio *. (React.S.value ~%img_w /. React.S.value ~%img_h)
+          let width, height = picture_size ~%image in
+          percent (ratio *. width /. 100.) height
         in
         (* With a ratio: the part of the change that goes to each side (top,
            right, bottom, left) *)
@@ -338,13 +365,16 @@ let%shared cropper
         let mk_listener_ratio ?x_axis ?y_axis ~dir ~ratio () cx cy =
           let cx = match x_axis with None -> !x | _ -> cx in
           let cy = match y_axis with None -> !y | _ -> cy in
+          let width, _ = picture_size ~%image in
           let dx =
-            (match x_axis with Some f -> f (cx -. !x) | None -> cx -. !x)
-            /. React.S.value ~%img_w
+            percent
+              (match x_axis with Some f -> f (cx -. !x) | None -> cx -. !x)
+              width
           in
           let dy =
-            (match y_axis with Some f -> f (cy -. !y) | None -> cy -. !y)
-            /. ratio /. React.S.value ~%img_w
+            percent
+              (match y_axis with Some f -> f (cy -. !y) | None -> cy -. !y)
+              (ratio *. width)
           in
           let dx = if abs_float dx > abs_float dy then dx else dy in
           let dy = dx *. height_per_width ratio in
@@ -366,8 +396,9 @@ let%shared cropper
           let cy, move_y =
             match move_y with Some f -> cy, f | None -> !y, fun _ -> ()
           in
-          let dx = (cx -. !x) /. React.S.value ~%img_w in
-          let dy = (cy -. !y) /. React.S.value ~%img_h in
+          let width, height = picture_size ~%image in
+          let dx = percent (cx -. !x) width in
+          let dy = percent (cy -. !y) height in
           if dx <> 0.
           then (
             move_x dx;
@@ -516,8 +547,18 @@ let%shared cropper
               (fun ev -> Js.to_float ev##.clientY)
               (x, y)
           )
-          [~%crop; ~%t_c; ~%tr_c; ~%r_c; ~%br_c; ~%b_c; ~%bl_c; ~%l_c; ~%tl_c]
-          listeners;
+          [ ~%middle
+          ; ~%crop
+          ; ~%t_c
+          ; ~%tr_c
+          ; ~%r_c
+          ; ~%br_c
+          ; ~%b_c
+          ; ~%bl_c
+          ; ~%l_c
+          ; ~%tl_c
+          ]
+          (move_listener :: listeners);
         List.iter2
           (fun x y ->
             List.iter
@@ -540,7 +581,7 @@ let%shared cropper
               )
               x
           )
-          [ [~%crop]
+          [ [~%crop; ~%middle]
           ; [~%t_f; ~%t_c]
           ; [~%tr_f; ~%tr_c]
           ; [~%r_f; ~%r_c]
@@ -557,24 +598,20 @@ let%shared cropper
   let reset =
     [%client
       ( fun () ->
-          let bb = ~%image##getBoundingClientRect in
-          let bb_w = Js.to_float bb##.right -. Js.to_float bb##.left in
-          let bb_h = Js.to_float bb##.bottom -. Js.to_float bb##.top in
+          let width, height = picture_size ~%image in
           let w, h =
             match ~%ratio with
             | Some ratio ->
-                if ratio *. bb_w <= bb_h
-                then bb_w, ratio *. bb_w
-                else bb_h /. ratio, bb_h
-            | None -> bb_w, bb_h
+                if ratio *. width <= height
+                then width, ratio *. width
+                else height /. ratio, height
+            | None -> width, height
           in
+          (* In the middle of the picture *)
+          let x = percent ((width -. w) /. 2.) width
+          and y = percent ((height -. h) /. 2.) height in
           ~%set_has_picture true;
-          ~%set_img_w (bb_w /. 100.);
-          ~%set_img_h (bb_h /. 100.);
-          ~%set_top 0.;
-          ~%set_right ((bb_w -. w) /. (bb_w /. 100.));
-          ~%set_bottom ((bb_h -. h) /. (bb_h /. 100.));
-          ~%set_left 0.
+          ~%set_sides ~top:y ~right:x ~bottom:y ~left:x
         : unit -> unit
       )]
   in
@@ -584,7 +621,7 @@ let%shared cropper
       top right bottom left
   , div
       ~a:[a_class ["ot-pup-crop-container"]]
-      [t_f; tr_f; r_f; br_f; b_f; bl_f; l_f; t_f; tl_f; crop] )
+      [t_f; tr_f; r_f; br_f; b_f; bl_f; l_f; tl_f; crop] )
 
 let%shared input ?(a = []) content =
   let content = (content :> Html_types.label_content_fun elt list) in
