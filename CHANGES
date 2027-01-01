@@ -167,6 +167,9 @@
   more.
 * Ot.Picture_uploader: with a ratio, the cropping area starts in the middle of the
   picture, not at its top left corner.
+* Ot.Picture_uploader: with a finger, the edges and the corners of the cropping area
+  are wider (CSS variable --ot-pup-handle), and the middle of a small area moves it.
+  If you have your own copy of ot_picture_uploader.css, update it.
 * Ot.Picture_uploader: in a hidden form, the cropping was NaN. If the size of the
   picture on the screen changes, the cropping area still follows the mouse and the
   finger.

@@ -204,6 +204,10 @@ let%shared cropper
   let bl_f = mk_filter "bl" in
   let l_f = mk_filter "l" in
   let tl_f = mk_filter "tl" in
+  (* Moves the area, as the area itself. Chromium sends a touch to the closest
+     element that can be clicked, and never to one that contains it: without this
+     element, a finger in the middle of a small area moved an edge. *)
+  let middle = D.div ~a:[a_class ["ot-pup-middle"]] [] in
   let crop =
     D.div
       ~a:
@@ -212,7 +216,7 @@ let%shared cropper
         ; R.a_tabindex tabindex
         ; a_aria "label" [names.n_area]
         ]
-      [t_c; tr_c; r_c; br_c; b_c; bl_c; l_c; tl_c]
+      [middle; t_c; tr_c; r_c; br_c; b_c; bl_c; l_c; tl_c]
   in
   let _ =
     [%client
@@ -543,8 +547,18 @@ let%shared cropper
               (fun ev -> Js.to_float ev##.clientY)
               (x, y)
           )
-          [~%crop; ~%t_c; ~%tr_c; ~%r_c; ~%br_c; ~%b_c; ~%bl_c; ~%l_c; ~%tl_c]
-          listeners;
+          [ ~%middle
+          ; ~%crop
+          ; ~%t_c
+          ; ~%tr_c
+          ; ~%r_c
+          ; ~%br_c
+          ; ~%b_c
+          ; ~%bl_c
+          ; ~%l_c
+          ; ~%tl_c
+          ]
+          (move_listener :: listeners);
         List.iter2
           (fun x y ->
             List.iter
@@ -567,7 +581,7 @@ let%shared cropper
               )
               x
           )
-          [ [~%crop]
+          [ [~%crop; ~%middle]
           ; [~%t_f; ~%t_c]
           ; [~%tr_f; ~%tr_c]
           ; [~%r_f; ~%r_c]

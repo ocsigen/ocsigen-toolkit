@@ -118,15 +118,51 @@ test("a file that is not a picture", async ({ page }) => {
   ]);
 });
 
-test("with a finger", async ({ page, browserName }) => {
-  test.skip(browserName !== "chromium", "needs real touch events");
-  await openWithPicture(page);
-  const { x, y } = await box(page, ".ot-pup-preview");
-  const touch = await finger(page);
-  await touch.down(x + 195, y + 50);
-  await drag(touch, [x + 195, y + 50], [x + 155, y + 50]);
-  await touch.up();
-  await expectSent(page, "0 20 0 0");
+test.describe("with a finger", () => {
+  test.skip(({ browserName }) => browserName !== "chromium", "needs real touch events");
+
+  async function dragFinger(page, [x, y], [dx, dy]) {
+    const { x: left, y: top } = await box(page, ".ot-pup-preview");
+    const from = [left + x, top + y];
+    const touch = await finger(page);
+    await touch.down(...from);
+    await drag(touch, from, [from[0] + dx, from[1] + dy]);
+    await touch.up();
+  }
+
+  test("the edges are wide, inside and outside of the area", async ({ page }) => {
+    await openWithPicture(page);
+    await dragFinger(page, [160, 50], [-60, 0]);
+    await expectSent(page, "0 30 0 0");
+    await dragFinger(page, [190, 50], [20, 0]);
+    await expectSent(page, "0 20 0 0");
+  });
+
+  // What is sent after a move of the corner, then of the area
+  const moved = { landscape: "10 15 10 45", portrait: "35 5 20 5", square: "0 5 10 5" };
+  const moves = { landscape: [20, -10], portrait: [-10, 20], square: [-10, -20] };
+  for (const [shape, size, [x, y], , corner] of shapes)
+    test(`with a ratio, ${shape} picture`, async ({ page }) => {
+      await openWithPicture(page, "picture-uploader-square", svg(...size));
+      await dragFinger(page, [x + 20, y + 20], [20, 20]);
+      await expectSent(page, corner);
+      const preview = await box(page, ".ot-pup-preview");
+      const { x: left, y: top, width, height } = await box(page, area);
+      // Not at its center: the middle of the area is large
+      const middle = [left - preview.x + width * 0.4, top - preview.y + height * 0.6];
+      await dragFinger(page, middle, moves[shape]);
+      await expectSent(page, moved[shape]);
+    });
+
+  test("the middle of a small area moves it", async ({ page }) => {
+    await openWithPicture(page, "picture-uploader-square");
+    await page.getByRole("slider", { name: "Right edge" }).focus();
+    for (let i = 0; i < 3; i++) await page.keyboard.press("Shift+ArrowLeft");
+    await expectSent(page, "30 55 30 25");
+    // 40 pixels wide
+    await dragFinger(page, [66, 46], [30, 20]);
+    await expectSent(page, "50 40 10 40");
+  });
 });
 
 test.describe("with the keyboard", () => {

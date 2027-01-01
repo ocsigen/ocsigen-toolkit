@@ -1,4 +1,5 @@
 .ot-pup-ctrls {
+    --ot-pup-handle: 10px ; /* Width of the edges and of the corners */
     position: absolute ;
     overflow: visible ;
     top: 0px ;
@@ -8,6 +9,13 @@
     cursor: move ;
     will-change: bottom, left, right, top ;
     border: 1px solid black;
+}
+
+/* Wider for a finger. The middle of the area, at least half of its width and of its
+   height, is left to move it, except if it is very small. Outside of the area, a
+   finger also moves the edges. */
+@media (pointer: coarse) {
+    .ot-pup-ctrls { --ot-pup-handle: clamp(10px, 25%, 44px) ; }
 }
 
 .ot-no-file .ot-pup-ctrls {
@@ -26,62 +34,69 @@
     box-shadow: 0 0 0 4px white;
 }
 
-.ot-pup-ctrl { position: absolute ; }
+.ot-pup-ctrl, .ot-pup-middle { position: absolute ; }
+
+.ot-pup-middle {
+    top: var(--ot-pup-handle) ;
+    right: var(--ot-pup-handle) ;
+    bottom: var(--ot-pup-handle) ;
+    left: var(--ot-pup-handle) ;
+}
 
 .ot-pup-ctrl-t {
     top: 0px ;
-    left: 10px ;
-    right: 10px ;
-    height: 10px ;
+    left: var(--ot-pup-handle) ;
+    right: var(--ot-pup-handle) ;
+    height: var(--ot-pup-handle) ;
     cursor: n-resize ;
 }
 .ot-pup-ctrl-tr {
     right: 0px ;
     top: 0px ;
-    width: 10px ;
-    height: 10px ;
+    width: var(--ot-pup-handle) ;
+    height: var(--ot-pup-handle) ;
     cursor: ne-resize ;
 }
 .ot-pup-ctrl-r {
     right: 0px ;
-    top: 10px ;
-    bottom: 10px ;
-    width: 10px ;
+    top: var(--ot-pup-handle) ;
+    bottom: var(--ot-pup-handle) ;
+    width: var(--ot-pup-handle) ;
     cursor: e-resize ;
 }
 .ot-pup-ctrl-br {
     right: 0px ;
     bottom: 0px ;
-    width: 10px ;
-    height: 10px ;
+    width: var(--ot-pup-handle) ;
+    height: var(--ot-pup-handle) ;
     cursor: se-resize ;
 }
 .ot-pup-ctrl-b {
     bottom: 0px ;
-    left: 10px ;
-    right: 10px ;
-    height: 10px ;
+    left: var(--ot-pup-handle) ;
+    right: var(--ot-pup-handle) ;
+    height: var(--ot-pup-handle) ;
     cursor: s-resize ;
 }
 .ot-pup-ctrl-bl {
     left: 0px ;
     bottom: 0px ;
-    width: 10px ;
-    height: 10px ;
+    width: var(--ot-pup-handle) ;
+    height: var(--ot-pup-handle) ;
     cursor: sw-resize ;
 }
 .ot-pup-ctrl-l {
     left: 0px ;
-    top: 10px ;
-    bottom: 10px ;
-    width: 10px ;
+    top: var(--ot-pup-handle) ;
+    bottom: var(--ot-pup-handle) ;
+    width: var(--ot-pup-handle) ;
     cursor: w-resize ;
 }
 .ot-pup-ctrl-tl {
     left: 0px ;
     top: 0px ;
-    width: 10px ;
-    height: 10px ;
+    width: var(--ot-pup-handle) ;
+    height: var(--ot-pup-handle) ;
     cursor: nw-resize ;
 }
 
