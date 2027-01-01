@@ -131,6 +131,19 @@ let%shared cropper
   let right, set_right = Eliom.Shared.React.S.create 0. in
   let top, set_top = Eliom.Shared.React.S.create 0. in
   let bottom, set_bottom = Eliom.Shared.React.S.create 0. in
+  (* In one step: the area is not valid between two changes *)
+  let set_sides =
+    [%client
+      ( fun ~top ~right ~bottom ~left ->
+          let step = React.Step.create () in
+          ~%set_top ~step top;
+          ~%set_right ~step right;
+          ~%set_bottom ~step bottom;
+          ~%set_left ~step left;
+          React.Step.execute step
+        : top:float -> right:float -> bottom:float -> left:float -> unit
+      )]
+  in
   (* Tab goes to the area, then to its four edges, when there is a picture *)
   let has_picture, set_has_picture = Eliom.Shared.React.S.create false in
   let tabindex =
@@ -307,17 +320,11 @@ let%shared cropper
           in
           (* Not [update_left]...: they take into account the other side, which also
              moves *)
-          let left = React.S.value ~%left +. dx
-          and right = React.S.value ~%right -. dx
-          and top = React.S.value ~%top +. dy
-          and bottom = React.S.value ~%bottom -. dy in
-          (* In one step: the area is not valid between two changes *)
-          let step = React.Step.create () in
-          ~%set_left ~step left;
-          ~%set_right ~step right;
-          ~%set_top ~step top;
-          ~%set_bottom ~step bottom;
-          React.Step.execute step
+          ~%set_sides
+            ~top:(React.S.value ~%top +. dy)
+            ~right:(React.S.value ~%right -. dx)
+            ~bottom:(React.S.value ~%bottom -. dy)
+            ~left:(React.S.value ~%left +. dx)
         in
         let move_listener cx cy =
           let width, height = picture_size ~%image in
@@ -586,11 +593,11 @@ let%shared cropper
                 else height /. ratio, height
             | None -> width, height
           in
+          (* In the middle of the picture *)
+          let x = percent ((width -. w) /. 2.) width
+          and y = percent ((height -. h) /. 2.) height in
           ~%set_has_picture true;
-          ~%set_top 0.;
-          ~%set_right (percent (width -. w) width);
-          ~%set_bottom (percent (height -. h) height);
-          ~%set_left 0.
+          ~%set_sides ~top:y ~right:x ~bottom:y ~left:x
         : unit -> unit
       )]
   in
