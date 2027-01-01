@@ -23,8 +23,9 @@
 (** {2 Range selection widget}
 
     The user chooses a value in a list, with two buttons. After the last value,
-    the widget goes back to the first one. The buttons do not work with the
-    keyboard.
+    the widget goes back to the first one. With the keyboard, Tab goes to the
+    value, Up and Down do the same as the buttons, and Home and End go to the
+    first and to the last value.
 
     {%html:<!--wodoc:iframe src="../../../demo/index.html#range" title="Live demo of Ot.Range" width=375 height=177 loading=lazy-->%}
 
@@ -47,8 +48,8 @@
 
     let demo () =
       let range, day =
-        Ot.Range.make ~txt_up:"▲" ~txt_down:"▼" ~f:(Array.get days)
-          (Array.length days)
+        Ot.Range.make ~txt_up:"▲" ~txt_down:"▼" ~f:(Array.get days) ~label:"Day"
+          ~label_up:"Next day" ~label_down:"Previous day" (Array.length days)
       in
       [ range
       ; F.p
@@ -64,9 +65,17 @@ val make :
   -> ?txt_down:string
   -> ?f:(int -> string)
   -> ?lb:int
+  -> ?label:string
+  -> ?label_up:string
+  -> ?label_down:string
   -> int
   -> [> `Div] Eliom.Content.Html.elt * int Eliom.Shared.React.S.t
-(** [make ?txt_up ?txt_down ~f ~lb ub] produces a widget for picking
+(** [make ?txt_up ?txt_down ?f ?lb ub] produces a widget for picking
     one of the values in [\[lb, ub)] via "up" and "down" buttons marked
     with the text [txt_up] and [txt_down]. [f i] provides the text
-    displayed for the [i]-th value, for [i] in [\[lb, ub)]. *)
+    displayed for the [i]-th value, for [i] in [\[lb, ub)].
+
+    [label], [label_up] and [label_down] are the names of the value and of the
+    two buttons for screen readers. Without them, the value has no name, and the
+    buttons have the one that is displayed: give them if it is only a
+    symbol. *)

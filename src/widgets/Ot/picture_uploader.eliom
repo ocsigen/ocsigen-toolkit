@@ -87,20 +87,82 @@ let%client on_animation_frame f =
         );
     last := Some x
 
+[%%shared
+type crop_names =
+  { n_area : string
+  ; n_top : string
+  ; n_right : string
+  ; n_bottom : string
+  ; n_left : string
+  }
+
+let default_crop_names =
+  { n_area = "Crop area"
+  ; n_top = "Top edge"
+  ; n_right = "Right edge"
+  ; n_bottom = "Bottom edge"
+  ; n_left = "Left edge"
+  }]
+
 let%shared cropper
     ~(image : Dom_html.element Js.t Eliom.Client_value.t)
     ?(ratio : float option)
+    ?(names = default_crop_names)
     () =
-  let mk_controller style =
-    D.div ~a:[a_class ["ot-pup-ctrl"; "ot-pup-ctrl-" ^ style]] []
+  let left, set_left = Eliom.Shared.React.S.create 0. in
+  let right, set_right = Eliom.Shared.React.S.create 0. in
+  let top, set_top = Eliom.Shared.React.S.create 0. in
+  let bottom, set_bottom = Eliom.Shared.React.S.create 0. in
+  let img_w, set_img_w = Eliom.Shared.React.S.create 0. in
+  let img_h, set_img_h = Eliom.Shared.React.S.create 0. in
+  (* Tab goes to the area, then to its four edges, when there is a picture *)
+  let has_picture, set_has_picture = Eliom.Shared.React.S.create false in
+  let tabindex =
+    Eliom.Shared.React.S.map [%shared fun b -> if b then 0 else -1] has_picture
   in
-  let t_c = mk_controller "t" in
+  let mk_controller ?(a = []) style =
+    D.div ~a:(a_class ["ot-pup-ctrl"; "ot-pup-ctrl-" ^ style] :: a) []
+  in
+  (* The edges are sliders for screen readers. Their value is their distance to the
+     left or to the bottom of the picture, in percent: Right and Up increase
+     it. *)
+  let mk_edge ~name ~orientation style value =
+    let value =
+      Eliom.Shared.React.S.map
+        [%shared fun x -> [Printf.sprintf "%.0f" x]]
+        value
+    in
+    mk_controller style
+      ~a:
+        [ a_role ["slider"]
+        ; R.a_tabindex tabindex
+        ; a_aria "label" [name]
+        ; a_aria "orientation" [orientation]
+        ; a_aria "valuemin" ["0"]
+        ; a_aria "valuemax" ["100"]
+        ; R.a_aria "valuenow" value
+        ; R.a_aria "valuetext"
+            (Eliom.Shared.React.S.map
+               [%shared List.map (fun x -> x ^ "%")]
+               value
+            )
+        ]
+  in
+  let from_other_side x =
+    Eliom.Shared.React.S.map [%shared fun x -> 100. -. x] x
+  in
+  let t_c =
+    mk_edge "t" ~name:names.n_top ~orientation:"vertical" (from_other_side top)
+  in
   let tr_c = mk_controller "tr" in
-  let r_c = mk_controller "r" in
+  let r_c =
+    mk_edge "r" ~name:names.n_right ~orientation:"horizontal"
+      (from_other_side right)
+  in
   let br_c = mk_controller "br" in
-  let b_c = mk_controller "b" in
+  let b_c = mk_edge "b" ~name:names.n_bottom ~orientation:"vertical" bottom in
   let bl_c = mk_controller "bl" in
-  let l_c = mk_controller "l" in
+  let l_c = mk_edge "l" ~name:names.n_left ~orientation:"horizontal" left in
   let tl_c = mk_controller "tl" in
   let mk_filter style =
     D.div ~a:[a_class ["ot-pup-fltr"; "ot-pup-fltr-" ^ style]] []
@@ -115,15 +177,14 @@ let%shared cropper
   let tl_f = mk_filter "tl" in
   let crop =
     D.div
-      ~a:[a_class ["ot-pup-ctrls"]]
+      ~a:
+        [ a_class ["ot-pup-ctrls"]
+        ; a_role ["group"]
+        ; R.a_tabindex tabindex
+        ; a_aria "label" [names.n_area]
+        ]
       [t_c; tr_c; r_c; br_c; b_c; bl_c; l_c; tl_c]
   in
-  let left, set_left = Eliom.Shared.React.S.create 0. in
-  let right, set_right = Eliom.Shared.React.S.create 0. in
-  let top, set_top = Eliom.Shared.React.S.create 0. in
-  let bottom, set_bottom = Eliom.Shared.React.S.create 0. in
-  let img_w, set_img_w = Eliom.Shared.React.S.create 0. in
-  let img_h, set_img_h = Eliom.Shared.React.S.create 0. in
   let _ =
     [%client
       ( let open Lwt_js_events in
@@ -216,9 +277,8 @@ let%shared cropper
         in
         let plus x : float = +.x in
         let minus x : float = -.x in
-        let move_listener cx cy =
-          let dx = (cx -. !x) /. React.S.value ~%img_w in
-          let dy = (cy -. !y) /. React.S.value ~%img_h in
+        (* In percent of the size of the picture *)
+        let move dx dy =
           let dx =
             if dx > 0.
             then min (React.S.value ~%right) dx
@@ -229,13 +289,51 @@ let%shared cropper
             then min (React.S.value ~%bottom) dy
             else max (-.React.S.value ~%top) dy
           in
-          update_right dx;
-          update_left dx;
-          update_top dy;
-          update_bottom dy;
+          (* Not [update_left]...: they take into account the other side, which also
+             moves *)
+          let left = React.S.value ~%left +. dx
+          and right = React.S.value ~%right -. dx
+          and top = React.S.value ~%top +. dy
+          and bottom = React.S.value ~%bottom -. dy in
+          (* In one step: the area is not valid between two changes *)
+          let step = React.Step.create () in
+          ~%set_left ~step left;
+          ~%set_right ~step right;
+          ~%set_top ~step top;
+          ~%set_bottom ~step bottom;
+          React.Step.execute step
+        in
+        let move_listener cx cy =
+          move
+            ((cx -. !x) /. React.S.value ~%img_w)
+            ((cy -. !y) /. React.S.value ~%img_h);
           x := cx;
           y := cy;
           Js.bool true
+        in
+        (* With a ratio: how much the height changes, in percent, when the width
+           changes by one percent *)
+        let height_per_width ratio =
+          ratio *. (React.S.value ~%img_w /. React.S.value ~%img_h)
+        in
+        (* With a ratio: the part of the change that goes to each side (top,
+           right, bottom, left) *)
+        let shares = function
+          | `T -> 1., 0.5, 0., 0.5
+          | `TR -> 1., 1., 0., 0.
+          | `R -> 0.5, 1., 0.5, 0.
+          | `BR -> 0., 1., 1., 0.
+          | `B -> 0., 0.5, 1., 0.5
+          | `BL -> 0., 0., 1., 1.
+          | `L -> 0.5, 0., 0.5, 1.
+          | `TL -> 1., 0., 0., 1.
+        in
+        (* [dx] and [dy] are positive when the area grows *)
+        let resize (t, r, b, l) dx dy =
+          update_top (-.t *. dy);
+          update_bottom (b *. dy);
+          update_left (-.l *. dx);
+          update_right (r *. dx)
         in
         let mk_listener_ratio ?x_axis ?y_axis ~dir ~ratio () cx cy =
           let cx = match x_axis with None -> !x | _ -> cx in
@@ -249,31 +347,14 @@ let%shared cropper
             /. ratio /. React.S.value ~%img_w
           in
           let dx = if abs_float dx > abs_float dy then dx else dy in
-          let dy =
-            dx *. ratio *. (React.S.value ~%img_w /. React.S.value ~%img_h)
-          in
-          let t, r, b, l =
-            match dir with
-            | `T -> 1., 0.5, 0., 0.5
-            | `TR -> 1., 1., 0., 0.
-            | `R -> 0.5, 1., 0.5, 0.
-            | `BR -> 0., 1., 1., 0.
-            | `B -> 0., 0.5, 1., 0.5
-            | `BL -> 0., 0., 1., 1.
-            | `L -> 0.5, 0., 0.5, 1.
-            | `TL -> 1., 0., 0., 1.
-          in
+          let dy = dx *. height_per_width ratio in
+          let ((t, r, b, l) as shares) = shares dir in
           if
             React.S.value ~%right >= r *. dx
             && React.S.value ~%left >= l *. dx
             && React.S.value ~%top >= t *. dy
             && React.S.value ~%bottom >= b *. dy
-          then (
-            update_top (-.t *. dy);
-            update_bottom (b *. dy);
-            update_left (-.l *. dx);
-            update_right (r *. dx)
-          );
+          then resize shares dx dy;
           x := cx;
           y := cy;
           Js.bool true
@@ -299,6 +380,86 @@ let%shared cropper
           );
           Js.bool true
         in
+        (* With the keyboard, an edge moves by [delta] percent, positive to enlarge
+           the area. It stops at the end of the picture, or when the area is
+           only one percent wide or high. *)
+        let move_edge dir delta =
+          let ((t, r, b, l) as shares) =
+            match ~%ratio, dir with
+            | Some ratio, _ -> (
+                let t, r, b, l = shares dir in
+                let k = height_per_width ratio in
+                match dir with
+                | `T | `B -> t, r /. k, b, l /. k
+                | `R | `L -> t *. k, r, b *. k, l
+              )
+            | None, `T -> 1., 0., 0., 0.
+            | None, `R -> 0., 1., 0., 0.
+            | None, `B -> 0., 0., 1., 0.
+            | None, `L -> 0., 0., 0., 1.
+          in
+          let top = React.S.value ~%top
+          and right = React.S.value ~%right
+          and bottom = React.S.value ~%bottom
+          and left = React.S.value ~%left in
+          let limit =
+            List.fold_left
+              (fun limit (room, share) ->
+                if share > 0. then min limit (max 0. room /. share) else limit
+              )
+              (abs_float delta)
+              ( if delta > 0.
+                then [top, t; right, r; bottom, b; left, l]
+                else [99. -. left -. right, l +. r; 99. -. top -. bottom, t +. b]
+              )
+          in
+          let delta = if delta > 0. then limit else -.limit in
+          resize shares delta delta
+        in
+        let bind_keys elt f =
+          Lib.bind_keys (To_dom.of_element elt) (fun ev key ->
+              let step = if Js.to_bool ev##.shiftKey then 10. else 1. in
+              if React.S.value ~%has_picture then f ~step key else None
+          )
+        in
+        (* The picture is removed, or the file is not a picture *)
+        ignore
+          ( Dom_html.addEventListener ~%image Dom_html.Event.error
+              (Dom_html.handler (fun _ -> ~%set_has_picture false; Js._true))
+              Js._false
+            : Dom_html.event_listener_id
+          );
+        bind_keys ~%crop (fun ~step key ->
+            let open Dom_html.Keyboard_code in
+            match key with
+            | ArrowRight -> Some (fun () -> move step 0.)
+            | ArrowLeft -> Some (fun () -> move (-.step) 0.)
+            | ArrowDown -> Some (fun () -> move 0. step)
+            | ArrowUp -> Some (fun () -> move 0. (-.step))
+            | _ -> None
+        );
+        List.iter
+          (fun (edge, dir) ->
+            (* [delta] is positive to the right and up, as the value *)
+            let move delta =
+              let enlarged =
+                match dir with `T | `R -> delta | `B | `L -> -.delta
+              in
+              Some (fun () -> move_edge dir enlarged)
+            in
+            bind_keys edge (fun ~step key ->
+                let open Dom_html.Keyboard_code in
+                match key with
+                | ArrowRight | ArrowUp -> move step
+                | ArrowLeft | ArrowDown -> move (-.step)
+                | PageUp -> move 10.
+                | PageDown -> move (-10.)
+                | End -> move 100.
+                | Home -> move (-100.)
+                | _ -> None
+            )
+          )
+          [~%t_c, `T; ~%r_c, `R; ~%b_c, `B; ~%l_c, `L];
         let bind_handler add_trigger event rm_trigger get_x get_y (dom, handler)
             =
           Lwt.async (fun () ->
@@ -407,6 +568,7 @@ let%shared cropper
                 else bb_h /. ratio, bb_h
             | None -> bb_w, bb_h
           in
+          ~%set_has_picture true;
           ~%set_img_w (bb_w /. 100.);
           ~%set_img_h (bb_h /. 100.);
           ~%set_top 0.;
@@ -538,6 +700,7 @@ let%server mk_service name arg_deriver =
 let%shared mk_form
     ?(after_submit = fun () -> Lwt.return_unit)
     ?crop
+    ?crop_names
     ?input:(input_a, input_content = [], [])
     ?submit:(submit_a, submit_content = [], [])
     (upload : unit upload) =
@@ -548,7 +711,9 @@ let%shared mk_form
     match crop with
     | Some ratio ->
         let reset, cropping, cropper_dom =
-          cropper ?ratio ~image:[%client To_dom.of_element ~%preview] ()
+          cropper ?ratio ?names:crop_names
+            ~image:[%client To_dom.of_element ~%preview]
+            ()
         in
         Some (reset, cropping), [cropper_dom]
     | None -> None, []

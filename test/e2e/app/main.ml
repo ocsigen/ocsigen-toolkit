@@ -557,6 +557,45 @@ let buttons_page () =
       [F.txt "Open the menu"]
   ]
 
+(* The buttons of the menu show their name in "chosen". The last one asks a question
+   in a popup. *)
+let dropdown_page () =
+  let chosen, choose = React.S.create "nothing" in
+  let item name = button name (fun () -> choose name) in
+  let ask () =
+    Lwt.async (fun () ->
+        Lwt.map ignore
+          (Ot.Popup.prompt [F.txt "New name?"] [F.txt "OK"] [F.txt "Cancel"])
+    )
+  in
+  [ button "before" ignore
+  ; Ot.Buttons.dropdown
+      ~a:[F.a_id "dropdown"; F.a_style "width: 100px"]
+      ~menu:
+        [ item "open"
+        ; F.p [F.txt "Some text"]
+        ; F.input ~a:[F.a_id "search"] ()
+        ; F.Raw.button ~a:[F.a_disabled ()] [F.txt "disabled"]
+        ; item "delete"
+        ; button "rename" ask
+        ]
+      [F.txt "File"]
+  ; button "after" ignore
+  ; show "chosen" chosen
+  ]
+
+let dropdown_popup_page () =
+  let open_popup () =
+    Lwt.async (fun () ->
+        Lwt.map ignore
+          (Ot.Popup.popup ~close_on_escape:true (fun _ ->
+               Lwt.return (F.div (dropdown_page ()))
+           )
+          )
+    )
+  in
+  [button "popup" open_popup]
+
 (* One button for each side of the tip *)
 let tip_page () =
   let tip id side =
@@ -576,9 +615,24 @@ let tip_page () =
       [tip "left" `Left; tip "right" `Right; tip "center" `Center]
   ]
 
+let toggle_page () =
+  let update, set = React.E.create () in
+  let toggle, up =
+    Ot.Toggle.make ~up_txt:"On" ~down_txt:"Off" ~label:"Light" ~update ()
+  in
+  [ button "before" ignore
+  ; toggle
+  ; button "after" ignore
+  ; show "up" (React.S.map string_of_bool up)
+  ; button "set-up" (fun () -> set true)
+  ]
+
 let range_page () =
-  let range, value = Ot.Range.make ~f:(Printf.sprintf "item %d") ~lb:3 6 in
-  [range; show_int "value" value]
+  let range, value =
+    Ot.Range.make ~f:(Printf.sprintf "item %d") ~lb:3 ~label:"Item"
+      ~label_up:"Next item" ~label_down:"Previous item" 6
+  in
+  [button "before" ignore; range; button "after" ignore; show_int "value" value]
 
 let color_picker_page () =
   let update, set = React.E.create () in
@@ -586,10 +640,37 @@ let color_picker_page () =
   let text (hue, saturation, value) =
     Printf.sprintf "%d %.2f %.2f" hue saturation value
   in
-  [ picker
+  [ button "before" ignore
+  ; picker
+  ; button "after" ignore
   ; show "color" (React.S.map text color)
   ; button "red" (fun () -> set (359, 1., 1.))
   ; button "black" (fun () -> set (0, 0., 0.))
+  ; button "negative" (fun () -> set (-3, 1., 1.))
+  ]
+
+let picture_uploader_page ?ratio () =
+  let sent, set_sent = React.S.create "nothing" in
+  let upload ?progress:_ ?cropping _ =
+    let top, right, bottom, left =
+      Option.fold ~none:(0., 0., 0., 0.) ~some:React.S.value cropping
+    in
+    set_sent (Printf.sprintf "%.0f %.0f %.0f %.0f" top right bottom left);
+    Lwt.return_unit
+  in
+  let form =
+    Lwt.map
+      (fun form -> [form])
+      (Ot.Picture_uploader.mk_form ~crop:ratio
+         ~input:([], [F.txt "Choose"])
+         ~submit:([], [F.txt "Send"])
+         upload
+      )
+  in
+  [ F.div
+      ~a:[F.a_style "width: 200px; margin: 20px"]
+      [Ot.Spinner.with_spinner_no_lwt form]
+  ; show "sent" sent
   ]
 
 let form_page () =
@@ -1199,9 +1280,14 @@ let show_page () =
     | "#drawer-locked" -> drawer_page ~wrap_close:(fun _ -> ignore) `Left
     | "#drawer-slow" -> drawer_page ~transition_duration:2. `Left
     | "#buttons" -> buttons_page ()
+    | "#dropdown" -> dropdown_page ()
+    | "#dropdown-popup" -> dropdown_popup_page ()
     | "#tip" -> tip_page ()
+    | "#toggle" -> toggle_page ()
     | "#range" -> range_page ()
     | "#color-picker" -> color_picker_page ()
+    | "#picture-uploader" -> picture_uploader_page ()
+    | "#picture-uploader-square" -> picture_uploader_page ~ratio:1. ()
     | "#form" -> form_page ()
     | "#popup" -> popup_page ()
     | "#tongue" -> tongue_page ()

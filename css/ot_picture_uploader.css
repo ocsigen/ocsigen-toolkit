@@ -14,6 +14,18 @@
     border: none;
 }
 
+/* Tab does not go to the cropping area if there is no picture */
+.ot-no-file .ot-pup-crop-container {
+    visibility: hidden;
+}
+
+/* Two colors, to be visible on all the pictures */
+.ot-pup-ctrls:focus-visible,
+.ot-pup-ctrl:focus-visible {
+    outline: 2px solid #4a90d9;
+    box-shadow: 0 0 0 4px white;
+}
+
 .ot-pup-ctrl { position: absolute ; }
 
 .ot-pup-ctrl-t {

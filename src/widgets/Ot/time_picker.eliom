@@ -338,30 +338,14 @@ let%client bind_pointer
   )
 
 let%client bind_keys ~move ~validate elt =
-  let handler ev =
-    let action =
+  Lib.bind_keys elt (fun ev key ->
       let open Dom_html.Keyboard_code in
-      match of_event ev with
+      match key with
       | ArrowUp | ArrowRight -> Some (fun () -> move 1)
       | ArrowDown | ArrowLeft -> Some (fun () -> move (-1))
-      | (Enter | NumpadEnter) when not (Js.to_bool ev##.repeat) -> Some validate
+      | Enter when not (Js.to_bool ev##.repeat) -> Some validate
       | _ -> None
-    in
-    match action with
-    | Some f
-      when not
-             (Js.to_bool ev##.altKey
-             || Js.to_bool ev##.ctrlKey
-             || Js.to_bool ev##.metaKey
-             ) ->
-        f (); Js._false
-    | _ -> Js._true
-  in
-  ignore
-    ( Dom_html.addEventListener elt Dom_html.Event.keydown
-        (Dom_html.handler handler) Js._false
-      : Dom_html.event_listener_id
-    )
+  )
 
 (* The widget *)
 
