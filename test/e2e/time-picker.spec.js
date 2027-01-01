@@ -31,3 +31,23 @@ test("each dial has its own identifier", async ({ page }) => {
   expect(ids).toHaveLength(4);
   expect(new Set(ids).size).toBe(4);
 });
+
+test("with the keyboard", async ({ page }) => {
+  await open(page, "time-picker");
+  const time = page.locator("#first-time");
+  await page.locator("#first [role=slider]").focus();
+  // Numpad2 is an arrow, without NumLock
+  for (const [key, expected] of [
+    ["ArrowUp", "11:30"],
+    ["Numpad8", "12:30"],
+    ["ArrowLeft", "11:30"],
+    ["Numpad2", "10:30"],
+    ["Control+ArrowUp", "10:30"],
+    ["NumpadEnter", "10:30"],
+    ["ArrowRight", "10:35"],
+    ["Enter", "10:35"],
+  ]) {
+    await page.keyboard.press(key);
+    await expect(time).toHaveText(expected);
+  }
+});

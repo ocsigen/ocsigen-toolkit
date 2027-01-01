@@ -92,6 +92,28 @@ val new_id : string -> string
 (** [new_id prefix] is a new identifier for an element created on the client:
     [prefix], then a number that is never used again. *)
 
+val has_modifier : Dom_html.keyboardEvent Js.t -> bool
+(** Is Alt, Ctrl or Meta pressed? The browser has shortcuts with these keys. *)
+
+val bind_keys :
+     #Dom_html.eventTarget Js.t
+  -> (   Dom_html.keyboardEvent Js.t
+      -> Dom_html.Keyboard_code.t
+      -> (unit -> unit) option
+     )
+  -> unit
+(** [bind_keys elt f] calls [f] for the keys pressed in [elt], without Alt, Ctrl
+    or Meta. If [f] returns an action, it is executed instead of the default
+    action of the browser. [f] is not called if the default action is already
+    prevented: an element inside [elt] has used the key. The keys of the numeric
+    keypad are given as the other ones: [Enter], [ArrowUp]... *)
+
+val is_form_control : Dom_html.element Js.t Js.opt -> bool
+(** Is this target of an event an [<input>], a [<textarea>], a [<select>] or an
+    element with attribute [contenteditable]? They use the arrow keys. *)
+
+val is_right_to_left : #Dom_html.element Js.t -> bool
+
 (**/**)
 
 [%%shared.start]
@@ -99,3 +121,10 @@ val new_id : string -> string
 module List : sig
   val iteri2 : (int -> 'a -> 'b -> unit) -> 'a list -> 'b list -> unit
 end
+
+(**/**)
+
+val aria_label : string option -> [> `Aria] Eliom.Content.Html.attrib list
+(** The attribute [aria-label], if there is a name for screen readers. *)
+
+(**/**)

@@ -322,10 +322,6 @@ let add_months date n =
   let first = CalendarLib.Date.(add (first_day date) (Period.month n)) in
   add_days first (min d (month_length first) - 1)
 
-let is_right_to_left elt =
-  let style = Dom_html.window##getComputedStyle (To_dom.of_element elt) in
-  Js.to_string style##.direction = "rtl"
-
 (* The day that gets the focus after a key *)
 let day_of_key ~intl ~right_to_left ev date =
   let add_days n = Some (add_days date n)
@@ -473,12 +469,7 @@ let make :
     in
     let handle f = Dom.preventDefault ev; f () in
     ( match List.find_opt is_target (React.S.value days) with
-    | Some {date; cell; _}
-      when not
-             (Js.to_bool ev##.altKey
-             || Js.to_bool ev##.ctrlKey
-             || Js.to_bool ev##.metaKey
-             ) -> (
+    | Some {date; cell; _} when not (Lib.has_modifier ev) -> (
         let open Dom_html.Keyboard_code in
         match of_event ev with
         | Enter | NumpadEnter | Space ->
@@ -486,7 +477,10 @@ let make :
         | _ ->
             Option.iter
               (fun date -> handle (fun () -> move_to date))
-              (day_of_key ~intl ~right_to_left:(is_right_to_left body) ev date)
+              (day_of_key ~intl
+                 ~right_to_left:(Lib.is_right_to_left (To_dom.of_element body))
+                 ev date
+              )
       )
     | _ -> ()
     );

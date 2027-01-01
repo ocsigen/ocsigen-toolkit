@@ -131,6 +131,44 @@ let%client new_id =
     incr last;
     Printf.sprintf "%s-%d" prefix !last
 
+let%client has_modifier ev =
+  Js.to_bool ev##.altKey || Js.to_bool ev##.ctrlKey || Js.to_bool ev##.metaKey
+
+let%client bind_keys elt action =
+  let handler ev =
+    if has_modifier ev || Js.to_bool ev##.defaultPrevented
+    then Js._true
+    else
+      (* Not [Keyboard_code.of_event]: it does not see the arrows of the numeric
+         keypad *)
+      match action ev (Dom_html.Keyboard_code.of_key_code ev##.keyCode) with
+      | Some f -> f (); Js._false
+      | None -> Js._true
+  in
+  ignore
+    ( Dom_html.addEventListener elt Dom_html.Event.keydown
+        (Dom_html.handler handler) Js._false
+      : Dom_html.event_listener_id
+    )
+
+let%client is_form_control target =
+  match Dom_html.opt_tagged target with
+  | Some (Dom_html.Textarea _ | Dom_html.Input _ | Dom_html.Select _) -> true
+  (* In the open list of a <select> with appearance: base-select *)
+  | Some (Dom_html.Option _) -> true
+  | _ ->
+      Js.Opt.case target
+        (fun () -> false)
+        (fun x -> Js.to_bool (x##hasAttribute (Js.string "contenteditable")))
+
+let%client is_right_to_left elt =
+  let style = Dom_html.window##getComputedStyle elt in
+  Js.to_string style##.direction = "rtl"
+
+let%shared aria_label = function
+  | Some label -> [Eliom.Content.Html.F.a_aria "label" [label]]
+  | None -> []
+
 [%%shared
 module List = struct
   let iteri2 f l1 l2 =
