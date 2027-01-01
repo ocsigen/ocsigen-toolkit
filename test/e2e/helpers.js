@@ -45,51 +45,59 @@ async function open(page, widget) {
 }
 
 // A finger on the screen: real touch events in Chromium, simulated ones in
-// the other browsers
+// the other browsers. [time] is the time of the event, in ms since the epoch: by
+// default, the current one.
 async function finger(page, id = 0) {
   const wait = (ms) => (ms ? page.waitForTimeout(ms) : undefined);
   if (page.context().browser().browserType().name() === "chromium") {
     const cdp = await page.context().newCDPSession(page);
-    const send = (type, touchPoints) =>
-      cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+    const send = (type, touchPoints, time) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints,
+        timestamp: time && time / 1000,
+      });
     return {
-      down: (x, y) => send("touchStart", [{ x, y, id }]),
-      move: (x, y) => send("touchMove", [{ x, y, id }]),
-      up: () => send("touchEnd", []),
+      down: (x, y, time) => send("touchStart", [{ x, y, id }], time),
+      move: (x, y, time) => send("touchMove", [{ x, y, id }], time),
+      up: (time) => send("touchEnd", [], time),
       cancel: () => send("touchCancel", []),
       wait,
     };
   }
   let last;
-  const send = (type, x, y) => {
+  const send = (type, x, y, time) => {
     last = [x, y];
     return page.evaluate(
-      ([type, x, y, id]) => {
+      ([type, x, y, id, time]) => {
         // As in the browsers, if the element is removed from the page, the next
         // events go to the one that is under the finger
         if (type === "pointerdown" || !window.touched.isConnected)
           window.touched = document.elementFromPoint(x, y);
-        window.touched.dispatchEvent(
-          new PointerEvent(type, {
-            bubbles: true,
-            cancelable: true,
-            composed: true,
-            pointerId: id + 10,
-            pointerType: "touch",
-            isPrimary: id === 0,
-            buttons: type === "pointerup" ? 0 : 1,
-            clientX: x,
-            clientY: y,
-          }),
-        );
+        const event = new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          pointerId: id + 10,
+          pointerType: "touch",
+          isPrimary: id === 0,
+          buttons: type === "pointerup" ? 0 : 1,
+          clientX: x,
+          clientY: y,
+        });
+        if (time)
+          Object.defineProperty(event, "timeStamp", {
+            value: time - performance.timeOrigin,
+          });
+        window.touched.dispatchEvent(event);
       },
-      [type, x, y, id],
+      [type, x, y, id, time],
     );
   };
   return {
-    down: (x, y) => send("pointerdown", x, y),
-    move: (x, y) => send("pointermove", x, y),
-    up: () => send("pointerup", ...last),
+    down: (x, y, time) => send("pointerdown", x, y, time),
+    move: (x, y, time) => send("pointermove", x, y, time),
+    up: (time) => send("pointerup", ...last, time),
     cancel: () => send("pointercancel", ...last),
     // Simulated events are much faster than the ones of a finger
     wait: (ms) => wait(Math.max(ms, 15)),
@@ -118,23 +126,22 @@ async function swipe(page, from, to, { hold = 200, ...options } = {}) {
 const fast = { steps: 5, every: 0, hold: 0 };
 
 // A swipe with exact times: [points] are [time in ms, x, y], and [up] is the time
-// of the release. Only in Chromium.
+// of the release.
 async function timed(page, points, up) {
-  const cdp = await page.context().newCDPSession(page);
+  const f = await finger(page);
   const start = Date.now();
-  const send = async (type, time, touchPoints) => {
+  const at = async (time) => {
     await page.waitForTimeout(Math.max(0, start + time - Date.now()));
-    const timestamp = (start + time) / 1000;
-    await cdp.send("Input.dispatchTouchEvent", { type, timestamp, touchPoints });
+    return start + time;
   };
   for (const [i, [time, x, y]] of points.entries())
-    await send(i ? "touchMove" : "touchStart", time, [{ x, y, id: 0 }]);
-  await send("touchEnd", up, []);
+    await (i ? f.move : f.down)(x, y, await at(time));
+  await f.up(await at(up));
 }
 
 // A swipe at an exact speed, in px/ms: one move every 16 ms, and the release 4 ms
 // after the last one. The finger stops during [pause] ms after the move
-// [pauseAfter]. Only in Chromium.
+// [pauseAfter].
 function flick(page, [x, y], [dx, dy], moves, { pause = 0, pauseAfter = 1 } = {}) {
   const points = [];
   for (let i = 0; i <= moves; i++) {
