@@ -162,4 +162,27 @@ async function expectAt(page, selector, expected) {
   }).toPass({ timeout: 3000 });
 }
 
-module.exports = { test, expect, open, finger, drag, swipe, fast, timed, flick, box, expectAt };
+// Checks that the element that has the focus shows it
+async function expectFocusVisible(page) {
+  const { outline, width } = await page.evaluate(() => {
+    const style = getComputedStyle(document.activeElement);
+    return { outline: style.outlineStyle, width: parseFloat(style.outlineWidth) };
+  });
+  expect(outline).not.toBe("none");
+  expect(width).toBeGreaterThan(0);
+}
+
+module.exports = {
+  test,
+  expect,
+  open,
+  finger,
+  drag,
+  swipe,
+  fast,
+  timed,
+  flick,
+  box,
+  expectAt,
+  expectFocusVisible,
+};

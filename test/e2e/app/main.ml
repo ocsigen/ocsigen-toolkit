@@ -576,6 +576,18 @@ let tip_page () =
       [tip "left" `Left; tip "right" `Right; tip "center" `Center]
   ]
 
+let toggle_page () =
+  let update, set = React.E.create () in
+  let toggle, up =
+    Ot.Toggle.make ~up_txt:"On" ~down_txt:"Off" ~label:"Light" ~update ()
+  in
+  [ button "before" ignore
+  ; toggle
+  ; button "after" ignore
+  ; show "up" (React.S.map string_of_bool up)
+  ; button "set-up" (fun () -> set true)
+  ]
+
 let range_page () =
   let range, value = Ot.Range.make ~f:(Printf.sprintf "item %d") ~lb:3 6 in
   [range; show_int "value" value]
@@ -1200,6 +1212,7 @@ let show_page () =
     | "#drawer-slow" -> drawer_page ~transition_duration:2. `Left
     | "#buttons" -> buttons_page ()
     | "#tip" -> tip_page ()
+    | "#toggle" -> toggle_page ()
     | "#range" -> range_page ()
     | "#color-picker" -> color_picker_page ()
     | "#form" -> form_page ()
