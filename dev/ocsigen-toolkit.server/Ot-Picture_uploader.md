@@ -2,7 +2,7 @@
 
 ### Picture uploader widget
 
-`Picture_uploader` allows the user to see a picture before sending it to the server. Also, controllers can be added to allow the user to specify a cropping area, with a mouse, a finger or the keyboard. No cropping is actually done on the client side, it MUST be handled on server side: the function that sends the file receives the whole file, and the part to remove on each side, in percent.
+`Picture_uploader` allows the user to see a picture before sending it to the server. Also, controllers can be added to allow the user to specify a cropping area, with a mouse, a finger or the keyboard. No cropping is actually done on the client side, it MUST be handled on server side: the function that sends the file receives the whole file, and the part to remove on each side, in percent. If the browser cannot display the file, the cropping area is hidden, and there is nothing to remove, even with a ratio.
 
 [Live demo of Ot.Picture_uploader](../../../demo/index.html#picture-uploader)
 

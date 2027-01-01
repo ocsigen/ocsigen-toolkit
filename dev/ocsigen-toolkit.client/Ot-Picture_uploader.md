@@ -2,7 +2,7 @@
 
 ### Picture uploader widget
 
-`Picture_uploader` allows the user to see a picture before sending it to the server. Also, controllers can be added to allow the user to specify a cropping area, with a mouse, a finger or the keyboard. No cropping is actually done on the client side, it MUST be handled on server side: the function that sends the file receives the whole file, and the part to remove on each side, in percent.
+`Picture_uploader` allows the user to see a picture before sending it to the server. Also, controllers can be added to allow the user to specify a cropping area, with a mouse, a finger or the keyboard. No cropping is actually done on the client side, it MUST be handled on server side: the function that sends the file receives the whole file, and the part to remove on each side, in percent. If the browser cannot display the file, the cropping area is hidden, and there is nothing to remove, even with a ratio.
 
 [Live demo of Ot.Picture_uploader](../../../demo/index.html#picture-uploader)
 
@@ -103,7 +103,7 @@ val cropper :
   unit ->
   (unit -> unit) * cropping * [> `Div ] Eliom.Content.Html.elt
 ```
-` let (reset, cropping, cropper_dom) = cropper ~image () ` ` reset ` is function to call to reset the current cropper status ` cropping ` are current cropping parameters ` cropper_dom ` is the div containing cropping controllers ` ?ratio ` is the height of the cropping area divided by its width. At the start, the area is then the largest possible one, in the middle of the picture. ` ?names ` are the names of these controllers, for screen readers
+` let (reset, cropping, cropper_dom) = cropper ~image () ` ` reset ` is function to call to reset the current cropper status ` cropping ` are current cropping parameters ` cropper_dom ` is the div containing cropping controllers If the browser cannot display ` image ` (event `error`), the cropping area is hidden until the next call of ` reset `. ` ?ratio ` is the height of the cropping area divided by its width. At the start, the area is then the largest possible one, in the middle of the picture. ` ?names ` are the names of these controllers, for screen readers
 
 ```ocaml
 val bind_input : 
