@@ -557,6 +557,45 @@ let buttons_page () =
       [F.txt "Open the menu"]
   ]
 
+(* The buttons of the menu show their name in "chosen". The last one asks a question
+   in a popup. *)
+let dropdown_page () =
+  let chosen, choose = React.S.create "nothing" in
+  let item name = button name (fun () -> choose name) in
+  let ask () =
+    Lwt.async (fun () ->
+        Lwt.map ignore
+          (Ot.Popup.prompt [F.txt "New name?"] [F.txt "OK"] [F.txt "Cancel"])
+    )
+  in
+  [ button "before" ignore
+  ; Ot.Buttons.dropdown
+      ~a:[F.a_id "dropdown"; F.a_style "width: 100px"]
+      ~menu:
+        [ item "open"
+        ; F.p [F.txt "Some text"]
+        ; F.input ~a:[F.a_id "search"] ()
+        ; F.Raw.button ~a:[F.a_disabled ()] [F.txt "disabled"]
+        ; item "delete"
+        ; button "rename" ask
+        ]
+      [F.txt "File"]
+  ; button "after" ignore
+  ; show "chosen" chosen
+  ]
+
+let dropdown_popup_page () =
+  let open_popup () =
+    Lwt.async (fun () ->
+        Lwt.map ignore
+          (Ot.Popup.popup ~close_on_escape:true (fun _ ->
+               Lwt.return (F.div (dropdown_page ()))
+           )
+          )
+    )
+  in
+  [button "popup" open_popup]
+
 (* One button for each side of the tip *)
 let tip_page () =
   let tip id side =
@@ -1241,6 +1280,8 @@ let show_page () =
     | "#drawer-locked" -> drawer_page ~wrap_close:(fun _ -> ignore) `Left
     | "#drawer-slow" -> drawer_page ~transition_duration:2. `Left
     | "#buttons" -> buttons_page ()
+    | "#dropdown" -> dropdown_page ()
+    | "#dropdown-popup" -> dropdown_popup_page ()
     | "#tip" -> tip_page ()
     | "#toggle" -> toggle_page ()
     | "#range" -> range_page ()

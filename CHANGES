@@ -154,6 +154,10 @@
   its page is already dead (the user has left it, for example). Before, it never
   returned.
 * Ot.Buttons.dropdown: one touch outside closes the menu. It needed two.
+* Ot.Buttons.dropdown: the menu works with the keyboard: Enter, Space or Down opens
+  it, Tab and the arrows move in it, Escape closes it. If you have your own copy
+  of ot_buttons.css, update it: without the rules with aria-expanded, the menu does
+  not appear.
 * Ot.Toggle: works with the keyboard (Tab and arrows) and screen readers (new
   argument label).
 * Ot.Picture_uploader: the cropping area and its edges work with the keyboard (Tab

@@ -3,7 +3,13 @@
 (** {2 Button with a menu}
 
     The menu opens when the mouse is over the button, or with a tap on a touch
-    screen. It uses only CSS: there is no way to open it with the keyboard.
+    screen.
+
+    With the keyboard, Enter, Space or Down opens the menu when the button has the
+    focus. Tab and the arrows go to its links, buttons and form fields. In a form
+    field, the arrows keep their usual effect. Escape closes the menu, and it also
+    closes when the focus leaves it, or when the user chooses a link or a button. To keep it open after a choice, for example if
+    the menu contains a calendar, stop the propagation of the event [click].
 
     {%html:<!--wodoc:iframe src="../../../demo/index.html#buttons" title="Live demo of Ot.Buttons" width=375 height=230 loading=lazy-->%}
 
@@ -39,4 +45,6 @@ val dropdown :
   -> div_content elt list
   -> div_content elt
 (** [dropdown ~menu content] creates a dropdown button with [content] as the
-    button's content and [menu] as the menu's content. *)
+    button's content and [menu] as the menu's content. [content] is already in an
+    element with the role of a button: it should not contain another button or
+    a link. *)
