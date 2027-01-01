@@ -584,7 +584,7 @@ let%shared cropper
       top right bottom left
   , div
       ~a:[a_class ["ot-pup-crop-container"]]
-      [t_f; tr_f; r_f; br_f; b_f; bl_f; l_f; t_f; tl_f; crop] )
+      [t_f; tr_f; r_f; br_f; b_f; bl_f; l_f; tl_f; crop] )
 
 let%shared input ?(a = []) content =
   let content = (content :> Html_types.label_content_fun elt list) in
