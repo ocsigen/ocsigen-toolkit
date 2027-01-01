@@ -168,6 +168,8 @@
   arguments label, label_up and label_down).
 * Ot.Color_picker: the current color always has a mark, on the nearest cell. The
   initial color often had none.
+* Ot.Color_picker: works with the keyboard (Tab and arrows) and screen readers (new
+  argument labels). A change of color is also much faster.
 * Ot.Form.int_input, Ot.Form.optional_int_input: without ~max, they can be created
   on the server. The client could not read max_int.
 * Ot.Form.int_input, Ot.Form.optional_int_input: min and max also apply to what

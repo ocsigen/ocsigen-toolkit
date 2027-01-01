@@ -601,10 +601,13 @@ let color_picker_page () =
   let text (hue, saturation, value) =
     Printf.sprintf "%d %.2f %.2f" hue saturation value
   in
-  [ picker
+  [ button "before" ignore
+  ; picker
+  ; button "after" ignore
   ; show "color" (React.S.map text color)
   ; button "red" (fun () -> set (359, 1., 1.))
   ; button "black" (fun () -> set (0, 0., 0.))
+  ; button "negative" (fun () -> set (-3, 1., 1.))
   ]
 
 let form_page () =
