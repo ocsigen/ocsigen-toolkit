@@ -589,8 +589,11 @@ let toggle_page () =
   ]
 
 let range_page () =
-  let range, value = Ot.Range.make ~f:(Printf.sprintf "item %d") ~lb:3 6 in
-  [range; show_int "value" value]
+  let range, value =
+    Ot.Range.make ~f:(Printf.sprintf "item %d") ~lb:3 ~label:"Item"
+      ~label_up:"Next item" ~label_down:"Previous item" 6
+  in
+  [button "before" ignore; range; button "after" ignore; show_int "value" value]
 
 let color_picker_page () =
   let update, set = React.E.create () in

@@ -164,6 +164,8 @@
   If you change its height and its margin-top, the height includes the padding.
 * Ot.Range: with ~f and ~lb, the text was not the one of the value, or an exception
   was raised.
+* Ot.Range: works with the keyboard (Up, Down, Home and End) and screen readers (new
+  arguments label, label_up and label_down).
 * Ot.Color_picker: the current color always has a mark, on the nearest cell. The
   initial color often had none.
 * Ot.Form.int_input, Ot.Form.optional_int_input: without ~max, they can be created
