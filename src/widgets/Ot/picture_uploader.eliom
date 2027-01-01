@@ -442,10 +442,30 @@ let%shared cropper
               if React.S.value ~%has_picture then f ~step key else None
           )
         in
-        (* The picture is removed, or the file is not a picture *)
+        (* If the browser cannot display the file, nothing is cropped. The area is
+           hidden until [reset], because its edges would be over the next
+           elements of the page.
+           With an empty source, the picture is removed, or the application
+           displays it in another way: Safari then sends this event each time the
+           element is put in the page, maybe after [reset]. *)
+        let has_source () =
+          Js.Opt.case
+            (~%image##getAttribute (Js.string "src"))
+            (fun () -> false)
+            (fun src -> src##.length > 0)
+        in
         ignore
           ( Dom_html.addEventListener ~%image Dom_html.Event.error
-              (Dom_html.handler (fun _ -> ~%set_has_picture false; Js._true))
+              (Dom_html.handler (fun _ ->
+                   ~%set_has_picture false;
+                   if has_source ()
+                   then (
+                     ~%set_sides ~top:0. ~right:0. ~bottom:0. ~left:0.;
+                     crop##.style##.visibility := Js.string "hidden"
+                   );
+                   Js._true
+               )
+              )
               Js._false
             : Dom_html.event_listener_id
           );
@@ -600,6 +620,7 @@ let%shared cropper
           let x = percent ((width -. w) /. 2.) width
           and y = percent ((height -. h) /. 2.) height in
           ~%set_has_picture true;
+          (To_dom.of_element ~%crop)##.style##.visibility := Js.string "";
           ~%set_sides ~top:y ~right:x ~bottom:y ~left:x
         : unit -> unit
       )]

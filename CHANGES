@@ -173,6 +173,9 @@
 * Ot.Picture_uploader: with the mouse or a finger, the cropping area cannot be empty
   any more: it stops at 1%, as with the keyboard. With a ratio, a fast move goes as
   far as the limit. It stopped before.
+* Ot.Picture_uploader: if the browser cannot display the chosen file, the cropping
+  area is hidden, and nothing is cropped. The cropping of the previous picture was
+  sent, and the area was over the submit button.
 * Ot.Picture_uploader: in a hidden form, the cropping was NaN. If the size of the
   picture on the screen changes, the cropping area still follows the mouse and the
   finger.
