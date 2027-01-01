@@ -165,6 +165,9 @@
   of mk_form).
 * Ot.Picture_uploader: a fast move of a small cropping area does not enlarge it any
   more.
+* Ot.Picture_uploader: in a hidden form, the cropping was NaN. If the size of the
+  picture on the screen changes, the cropping area still follows the mouse and the
+  finger.
 * Ot.Tip: with ot-tip-left and ot-tip-right, ot-tip-src was at the wrong side of
   the tip, far from the element. The default class, ot-tip-container, has the
   same style as ot-tip-menu: the tip was not next to the element.

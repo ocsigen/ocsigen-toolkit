@@ -1,14 +1,16 @@
 "use strict";
 const { test, expect, open, finger, drag, box, expectFocusVisible } = require("./helpers");
 
-// Displayed with this size
-const picture = {
+const svg = (width, height) => ({
   name: "picture.svg",
   mimeType: "image/svg+xml",
   buffer: Buffer.from(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="200" height="100" fill="teal"/></svg>',
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="teal"/></svg>`,
   ),
-};
+});
+
+// Displayed with this size
+const picture = svg(200, 100);
 
 const area = ".ot-pup-ctrls";
 const send = (page) => page.getByRole("button", { name: "Send" });
@@ -56,6 +58,44 @@ test("with the mouse and a ratio", async ({ page }) => {
   await expectSent(page, "10 35 10 25");
   await dragMouse(page, [125, 50], [-20, 0]);
   await expectSent(page, "20 45 20 25");
+});
+
+for (const [widget, expected] of [
+  ["picture-uploader", "0 0 0 0"],
+  ["picture-uploader-square", "0 50 0 0"],
+])
+  test(`${widget}: a picture loaded in a hidden form`, async ({ page }) => {
+    await open(page, widget);
+    await page.evaluate(() => (document.body.style.display = "none"));
+    await page.locator(".ot-pup-input").setInputFiles(picture);
+    await expect(page.locator(area)).toHaveAttribute("tabindex", "0");
+    await page.evaluate(() => (document.body.style.display = ""));
+    await expectSent(page, expected);
+  });
+
+test("the size of the picture changes after its loading", async ({ page }) => {
+  await openWithPicture(page);
+  await page.evaluate(() => (document.body.firstElementChild.style.width = "100px"));
+  await dragMouse(page, [97, 25], [-20, 0]);
+  await expectSent(page, "0 20 0 0");
+});
+
+test("a file that is not a picture", async ({ page }) => {
+  await open(page, "picture-uploader");
+  await page.locator(".ot-pup-input").setInputFiles({
+    name: "text.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("text"),
+  });
+  await expect(page.locator(".ot-no-file")).toHaveCount(0);
+  await dragMouse(page, [50, 1], [20, 5]);
+  const values = page.getByRole("slider");
+  expect(await values.evaluateAll((l) => l.map((e) => e.ariaValueNow))).toEqual([
+    "100",
+    "100",
+    "0",
+    "0",
+  ]);
 });
 
 test("with a finger", async ({ page, browserName }) => {
