@@ -100,22 +100,55 @@ test("the size of the picture changes after its loading", async ({ page }) => {
   await expectSent(page, "0 20 0 0");
 });
 
+test("an edge stops before the opposite one", async ({ page }) => {
+  await openWithPicture(page);
+  await dragMouse(page, [195, 50], [-210, 0]);
+  await expectSent(page, "0 99 0 0");
+});
+
+test("with a ratio, a fast move goes as far as possible", async ({ page }) => {
+  await openWithPicture(page, "picture-uploader-square");
+  await dragMouse(page, [145, 95], [-20, -20]);
+  await expectSent(page, "0 35 20 25");
+  await dragMouse(page, [125, 75], [200, 200]);
+  await expectSent(page, "0 25 0 25");
+  await dragMouse(page, [145, 95], [-160, -150]);
+  await expectSent(page, "0 74 98 25");
+});
+
 test("a file that is not a picture", async ({ page }) => {
-  await open(page, "picture-uploader");
+  await openWithPicture(page, "picture-uploader-square");
+  await expectSent(page, "0 25 0 25");
   await page.locator(".ot-pup-input").setInputFiles({
     name: "text.txt",
     mimeType: "text/plain",
     buffer: Buffer.from("text"),
   });
-  await expect(page.locator(".ot-no-file")).toHaveCount(0);
-  await dragMouse(page, [50, 1], [20, 5]);
-  const values = page.getByRole("slider");
-  expect(await values.evaluateAll((l) => l.map((e) => e.ariaValueNow))).toEqual([
-    "100",
-    "100",
-    "0",
-    "0",
-  ]);
+  // Nothing is over the button
+  await expect(page.locator(area)).toBeHidden();
+  await expectSent(page, "0 0 0 0");
+  await page.locator(".ot-pup-input").setInputFiles(picture);
+  await expect(page.locator(area)).toBeVisible();
+  await expectSent(page, "0 25 0 25");
+});
+
+// An application can display the picture in another way, with the image over it.
+// When this image is put in the page again, Safari sends an error.
+test("an image without source", async ({ page }) => {
+  await open(page, "picture-uploader-square");
+  await page.evaluate(async () => {
+    const image = document.querySelector(".ot-pup-preview");
+    document.querySelector(".ot-no-file").classList.remove("ot-no-file");
+    image.style.cssText = "width: 200px; height: 100px";
+    image.parentNode.prepend(image);
+    // Calls reset
+    image.dispatchEvent(new Event("load"));
+    await new Promise((r) => setTimeout(r, 100));
+    image.dispatchEvent(new Event("error"));
+  });
+  await expect(page.locator(area)).toBeVisible();
+  const { width, height } = await box(page, area);
+  expect([width, height]).toEqual([100, 100]);
 });
 
 test.describe("with a finger", () => {

@@ -288,26 +288,46 @@ let%shared cropper
                )
                ~%left
             );
-        let update_top dy =
-          ~%set_top
-          @@ min (100. -. React.S.value ~%bottom)
-          @@ max (React.S.value ~%top +. dy) 0.
+        (* Makes the area larger by [delta] percent, or smaller if it is negative.
+           [t], [r], [b] and [l] are the parts of [delta] that go to the top, to the
+           right, to the bottom and to the left. It stops at the end of the
+           picture, or when the area is only one percent wide or high. *)
+        let resize (t, r, b, l) delta =
+          let top = React.S.value ~%top
+          and right = React.S.value ~%right
+          and bottom = React.S.value ~%bottom
+          and left = React.S.value ~%left in
+          let limit =
+            List.fold_left
+              (fun limit (room, share) ->
+                if share > 0. then min limit (max 0. room /. share) else limit
+              )
+              (abs_float delta)
+              ( if delta > 0.
+                then [top, t; right, r; bottom, b; left, l]
+                else [99. -. left -. right, l +. r; 99. -. top -. bottom, t +. b]
+              )
+          in
+          if limit > 0.
+          then
+            let delta = if delta > 0. then limit else -.limit in
+            (* [max], because of the rounding *)
+            ~%set_sides
+              ~top:(max 0. (top -. (t *. delta)))
+              ~right:(max 0. (right -. (r *. delta)))
+              ~bottom:(max 0. (bottom -. (b *. delta)))
+              ~left:(max 0. (left -. (l *. delta)))
         in
-        let update_bottom dy =
-          ~%set_bottom
-          @@ min (100. -. React.S.value ~%top)
-          @@ max (React.S.value ~%bottom -. dy) 0.
+        let one_side = function
+          | `T -> 1., 0., 0., 0.
+          | `R -> 0., 1., 0., 0.
+          | `B -> 0., 0., 1., 0.
+          | `L -> 0., 0., 0., 1.
         in
-        let update_right dx =
-          ~%set_right
-          @@ min (100. -. React.S.value ~%left)
-          @@ max (React.S.value ~%right -. dx) 0.
-        in
-        let update_left dx =
-          ~%set_left
-          @@ min (100. -. React.S.value ~%right)
-          @@ max (React.S.value ~%left +. dx) 0.
-        in
+        let update_top dy = resize (one_side `T) (-.dy) in
+        let update_right dx = resize (one_side `R) dx in
+        let update_bottom dy = resize (one_side `B) dy in
+        let update_left dx = resize (one_side `L) (-.dx) in
         let plus x : float = +.x in
         let minus x : float = -.x in
         (* In percent of the size of the picture *)
@@ -322,7 +342,7 @@ let%shared cropper
             then min (React.S.value ~%bottom) dy
             else max (-.React.S.value ~%top) dy
           in
-          (* Not [update_left]...: they take into account the other side, which also
+          (* Not [update_left]...: they are limited by the other side, which also
              moves *)
           ~%set_sides
             ~top:(React.S.value ~%top +. dy)
@@ -355,13 +375,6 @@ let%shared cropper
           | `L -> 0.5, 0., 0.5, 1.
           | `TL -> 1., 0., 0., 1.
         in
-        (* [dx] and [dy] are positive when the area grows *)
-        let resize (t, r, b, l) dx dy =
-          update_top (-.t *. dy);
-          update_bottom (b *. dy);
-          update_left (-.l *. dx);
-          update_right (r *. dx)
-        in
         let mk_listener_ratio ?x_axis ?y_axis ~dir ~ratio () cx cy =
           let cx = match x_axis with None -> !x | _ -> cx in
           let cy = match y_axis with None -> !y | _ -> cy in
@@ -376,15 +389,11 @@ let%shared cropper
               (match y_axis with Some f -> f (cy -. !y) | None -> cy -. !y)
               (ratio *. width)
           in
-          let dx = if abs_float dx > abs_float dy then dx else dy in
-          let dy = dx *. height_per_width ratio in
-          let ((t, r, b, l) as shares) = shares dir in
-          if
-            React.S.value ~%right >= r *. dx
-            && React.S.value ~%left >= l *. dx
-            && React.S.value ~%top >= t *. dy
-            && React.S.value ~%bottom >= b *. dy
-          then resize shares dx dy;
+          let t, r, b, l = shares dir in
+          let k = height_per_width ratio in
+          resize
+            (t *. k, r, b *. k, l)
+            (if abs_float dx > abs_float dy then dx else dy);
           x := cx;
           y := cy;
           Js.bool true
@@ -412,40 +421,20 @@ let%shared cropper
           Js.bool true
         in
         (* With the keyboard, an edge moves by [delta] percent, positive to enlarge
-           the area. It stops at the end of the picture, or when the area is
-           only one percent wide or high. *)
+           the area *)
         let move_edge dir delta =
-          let ((t, r, b, l) as shares) =
-            match ~%ratio, dir with
-            | Some ratio, _ -> (
+          let sides =
+            match ~%ratio with
+            | None -> one_side dir
+            | Some ratio -> (
                 let t, r, b, l = shares dir in
                 let k = height_per_width ratio in
                 match dir with
                 | `T | `B -> t, r /. k, b, l /. k
                 | `R | `L -> t *. k, r, b *. k, l
               )
-            | None, `T -> 1., 0., 0., 0.
-            | None, `R -> 0., 1., 0., 0.
-            | None, `B -> 0., 0., 1., 0.
-            | None, `L -> 0., 0., 0., 1.
           in
-          let top = React.S.value ~%top
-          and right = React.S.value ~%right
-          and bottom = React.S.value ~%bottom
-          and left = React.S.value ~%left in
-          let limit =
-            List.fold_left
-              (fun limit (room, share) ->
-                if share > 0. then min limit (max 0. room /. share) else limit
-              )
-              (abs_float delta)
-              ( if delta > 0.
-                then [top, t; right, r; bottom, b; left, l]
-                else [99. -. left -. right, l +. r; 99. -. top -. bottom, t +. b]
-              )
-          in
-          let delta = if delta > 0. then limit else -.limit in
-          resize shares delta delta
+          resize sides delta
         in
         let bind_keys elt f =
           Lib.bind_keys (To_dom.of_element elt) (fun ev key ->
@@ -453,10 +442,30 @@ let%shared cropper
               if React.S.value ~%has_picture then f ~step key else None
           )
         in
-        (* The picture is removed, or the file is not a picture *)
+        (* If the browser cannot display the file, nothing is cropped. The area is
+           hidden until [reset], because its edges would be over the next
+           elements of the page.
+           With an empty source, the picture is removed, or the application
+           displays it in another way: Safari then sends this event each time the
+           element is put in the page, maybe after [reset]. *)
+        let has_source () =
+          Js.Opt.case
+            (~%image##getAttribute (Js.string "src"))
+            (fun () -> false)
+            (fun src -> src##.length > 0)
+        in
         ignore
           ( Dom_html.addEventListener ~%image Dom_html.Event.error
-              (Dom_html.handler (fun _ -> ~%set_has_picture false; Js._true))
+              (Dom_html.handler (fun _ ->
+                   ~%set_has_picture false;
+                   if has_source ()
+                   then (
+                     ~%set_sides ~top:0. ~right:0. ~bottom:0. ~left:0.;
+                     crop##.style##.visibility := Js.string "hidden"
+                   );
+                   Js._true
+               )
+              )
               Js._false
             : Dom_html.event_listener_id
           );
@@ -611,6 +620,7 @@ let%shared cropper
           let x = percent ((width -. w) /. 2.) width
           and y = percent ((height -. h) /. 2.) height in
           ~%set_has_picture true;
+          (To_dom.of_element ~%crop)##.style##.visibility := Js.string "";
           ~%set_sides ~top:y ~right:x ~bottom:y ~left:x
         : unit -> unit
       )]
