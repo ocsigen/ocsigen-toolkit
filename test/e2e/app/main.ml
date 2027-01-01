@@ -610,6 +610,30 @@ let color_picker_page () =
   ; button "negative" (fun () -> set (-3, 1., 1.))
   ]
 
+let picture_uploader_page ?ratio () =
+  let sent, set_sent = React.S.create "nothing" in
+  let upload ?progress:_ ?cropping _ =
+    let top, right, bottom, left =
+      Option.fold ~none:(0., 0., 0., 0.) ~some:React.S.value cropping
+    in
+    set_sent (Printf.sprintf "%.0f %.0f %.0f %.0f" top right bottom left);
+    Lwt.return_unit
+  in
+  let form =
+    Lwt.map
+      (fun form -> [form])
+      (Ot.Picture_uploader.mk_form ~crop:ratio
+         ~input:([], [F.txt "Choose"])
+         ~submit:([], [F.txt "Send"])
+         upload
+      )
+  in
+  [ F.div
+      ~a:[F.a_style "width: 200px; margin: 20px"]
+      [Ot.Spinner.with_spinner_no_lwt form]
+  ; show "sent" sent
+  ]
+
 let form_page () =
   let number id (widget, value) =
     let text = function Ok n -> string_of_int n | Error () -> "error" in
@@ -1221,6 +1245,8 @@ let show_page () =
     | "#toggle" -> toggle_page ()
     | "#range" -> range_page ()
     | "#color-picker" -> color_picker_page ()
+    | "#picture-uploader" -> picture_uploader_page ()
+    | "#picture-uploader-square" -> picture_uploader_page ~ratio:1. ()
     | "#form" -> form_page ()
     | "#popup" -> popup_page ()
     | "#tongue" -> tongue_page ()
