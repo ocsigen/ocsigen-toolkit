@@ -100,6 +100,22 @@ test("the size of the picture changes after its loading", async ({ page }) => {
   await expectSent(page, "0 20 0 0");
 });
 
+test("an edge stops before the opposite one", async ({ page }) => {
+  await openWithPicture(page);
+  await dragMouse(page, [195, 50], [-210, 0]);
+  await expectSent(page, "0 99 0 0");
+});
+
+test("with a ratio, a fast move goes as far as possible", async ({ page }) => {
+  await openWithPicture(page, "picture-uploader-square");
+  await dragMouse(page, [145, 95], [-20, -20]);
+  await expectSent(page, "0 35 20 25");
+  await dragMouse(page, [125, 75], [200, 200]);
+  await expectSent(page, "0 25 0 25");
+  await dragMouse(page, [145, 95], [-160, -150]);
+  await expectSent(page, "0 74 98 25");
+});
+
 test("a file that is not a picture", async ({ page }) => {
   await open(page, "picture-uploader");
   await page.locator(".ot-pup-input").setInputFiles({
