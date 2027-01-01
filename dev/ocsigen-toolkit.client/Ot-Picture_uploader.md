@@ -8,7 +8,7 @@
 
 [Open the demo in its own page](https://ocsigen.org/ocsigen-toolkit/dev/demo/#picture-uploader), or see [its style sheet](https://github.com/ocsigen/ocsigen-toolkit/blob/master/doc/demo/picture_uploader.css).
 
-This demo uses [`mk_form`](./#val-mk_form). It does not send anything: it shows what an application would send. To send the file to an Eliom service, use the functions `mk_service` and `ocaml_service_upload`. `~crop:(Some 1.)` asks for a square.
+This demo uses [`mk_form`](./#val-mk_form). It does not send anything: it shows what an application would send. To send the file to an Eliom service, use the functions `mk_service` and `ocaml_service_upload`. `~crop:(Some 1.)` asks for a square: at the start, the largest one, in the middle of the picture.
 
 With the keyboard, Tab goes to the cropping area, then to its four edges, if there is a picture. The arrows move them by one percent of the picture, or by ten percent with Shift. On an edge, Page Up and Page Down also move by ten percent, and Home and End go as far as possible.
 
@@ -103,7 +103,7 @@ val cropper :
   unit ->
   (unit -> unit) * cropping * [> `Div ] Eliom.Content.Html.elt
 ```
-` let (reset, cropping, cropper_dom) = cropper ~image () ` ` reset ` is function to call to reset the current cropper status ` cropping ` are current cropping parameters ` cropper_dom ` is the div containing cropping controllers ` ?names ` are the names of these controllers, for screen readers
+` let (reset, cropping, cropper_dom) = cropper ~image () ` ` reset ` is function to call to reset the current cropper status ` cropping ` are current cropping parameters ` cropper_dom ` is the div containing cropping controllers ` ?ratio ` is the height of the cropping area divided by its width. At the start, the area is then the largest possible one, in the middle of the picture. ` ?names ` are the names of these controllers, for screen readers
 
 ```ocaml
 val bind_input : 
